@@ -40,18 +40,62 @@ header .mode{width:auto;border-radius:22px;padding:0 15px;font-size:14px}
 .count,.reaction{background:#201632;border:1px solid #aa96e855;padding:11px 18px;border-radius:20px;text-align:center}.reaction{position:fixed;z-index:5;top:8px;left:50%;translate:-50%;width:max-content;max-width:96vw;font-size:14px;animation:pop .25s}
 .times,.faces{gap:6px;flex-wrap:wrap;margin:16px 0}.faces button{padding:0;width:17%;font-size:24px}.times button{flex:1 0 28%;padding:0 5px}.times [aria-pressed=true],.faces [aria-pressed=true]{background:#5a468e;border-color:#c1b1ff}
 .upload{border:1px dashed #b291ee77;border-radius:12px;cursor:pointer;padding:9px;gap:14px}.upload input{display:none}
-.duel{position:fixed;inset:0;z-index:40;width:100%;height:100%;border:0;padding:0;border-radius:0;overflow:hidden;isolation:isolate;background:#130d25!important;flex-direction:column;animation:openDuel 6.44s both}
-.sunset,.dust{position:absolute;inset:0;z-index:-2;background:radial-gradient(circle at 50% 55%,#ffefae 0 13vmin,transparent 13.3vmin),linear-gradient(#130e2c 10%,#912f55 36%,#ff9656 58%,#612940 79%,#100c22 90%);animation:drift 6.44s ease-out both}
-.sunset:after{content:'';position:absolute;inset:0;background:#21132e;clip-path:polygon(0 56%,9% 59%,12% 46%,18% 46%,22% 62%,31% 63%,37% 71%,56% 74%,68% 65%,78% 63%,81% 47%,84% 47%,85% 56%,87% 43%,92% 43%,94% 60%,100% 57%,100% 100%,0 100%)}
-.dust{z-index:-1;background:repeating-linear-gradient(174deg,transparent 0 32px,#ffc18726 33px,transparent 35px 84px);animation:wind 1s linear infinite}
-.duel:before,.duel:after{position:absolute;left:0;right:0;content:'';height:10%;background:#0c0816}.duel:before{top:0}.duel:after{bottom:0}
-.duel small,.duel em{position:absolute;color:#ffe0a7;letter-spacing:5px;top:14%;font:700 clamp(14px,2vw,24px) Georgia}.duel em{top:auto;bottom:14%;font:14px 'Segoe UI';letter-spacing:1px}
-.versus{width:min(98vw,1140px);position:relative;gap:14%}.fighter{width:41%;flex-direction:column;gap:12px;animation:ride 1.2s both;--from:-110vw;--light:#fff4c7}.fighter.b{--from:110vw;--light:#eac3ff;animation-delay:.55s}
-.portrait{width:min(29vw,33vh);aspect-ratio:1;border:5px solid var(--light);border-radius:50%;box-shadow:0 0 0 6px #30162c,0 0 62px var(--light);background:radial-gradient(#8d5572,#210e28);font-size:min(19vw,22vh);overflow:hidden}
-.fighter strong{font:bold clamp(17px,4vw,59px) Georgia;text-shadow:0 3px 8px #000;max-width:100%;overflow-wrap:anywhere}.fighter>span{background:#21132eef;color:var(--light);border-block:2px solid;border-radius:3px;padding:7px 12px;font-size:clamp(12px,1.8vw,23px);font-weight:800}.versus b{position:absolute;font:italic 1000 min(10vw,14vh) Impact,'Arial Black',sans-serif;color:#421c32;text-shadow:2px 3px #ffd67c;animation:impact .55s 1.7s both}
-@keyframes ride{from{translate:var(--from);rotate:-13deg}80%{translate:0;scale:1.12}}
-@keyframes wind{from{transform:scale(1.5) translateX(-10%)}to{transform:scale(1.5) translateX(10%)}}
-@keyframes drift{from{scale:1.35}to{scale:1}}
+.duel{position:fixed;inset:0;z-index:40;width:100%;height:100%;border:0;padding:0;border-radius:0;overflow:hidden;isolation:isolate;background:#130d25!important;animation:openDuel 6.44s both;--face:min(21vw,30vh);--plate:32vw}
+.horizon{position:absolute;inset:0;overflow:hidden}
+.dawn{clip-path:polygon(0 0,100% 0,0 100%);background:radial-gradient(circle at 24% 27%,#ffebb7 0%,#ffb862 18%,#d44944 49%,#461733 82%)}
+.dusk{clip-path:polygon(100% 0,100% 100%,0 100%);background:radial-gradient(circle at 76% 69%,#c9aeff 0%,#7758c2 21%,#302057 54%,#0d102d 83%)}
+.horizon:before{content:'';position:absolute;inset:-30%;background:repeating-linear-gradient(165deg,transparent 0 57px,#fffded30 58px,transparent 60px 76px,#ffe9c51c 77px,transparent 84px 146px);animation:rush 1.6s linear infinite}
+.dusk:before{animation-direction:reverse}
+.horizon:after{content:'';position:absolute;inset:0;background:linear-gradient(#692132bb,#290f28);clip-path:polygon(0 49%,6% 51%,7% 37%,11% 37%,13% 53%,20% 56%,24% 68%,27% 67%,30% 56%,33% 56%,36% 69%,45% 70%,55% 88%,68% 76%,73% 77%,78% 53%,81% 52%,83% 67%,87% 65%,90% 43%,94% 42%,96% 62%,100% 57%,100% 100%,0 100%)}
+.dusk:after{background:linear-gradient(#321a5f88,#0a0a21)}
+.duel .slash{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 6px #fff3cb) drop-shadow(0 0 15px #ffad56);animation:cut .55s .2s both}
+.slash g{animation:crackle .6s steps(3) infinite alternate}.slash circle{animation:spark 1.9s ease-out infinite}
+.fighter{position:absolute;width:var(--plate);height:var(--face);--light:#fff4cc;--from:-85vw;animation:arrive .83s .24s both;color:var(--light)}
+.fighter.w{left:24%;top:27%;translate:-50% -50%}
+.fighter.b{left:76%;top:68%;translate:-50% -50%;--light:#ede3ff;--from:85vw;animation-delay:.74s}
+.portrait{width:var(--face);height:100%;border:solid clamp(3px,.65vmin,9px) var(--light);border-radius:50%;box-shadow:0 0 0 .6vmin #23132e,0 0 5vmin var(--light);background:radial-gradient(#995769,#331128);font-size:calc(var(--face)*.68);overflow:hidden}
+.b .portrait{background:radial-gradient(#564994,#1c1136)}
+.fighter strong,.fighter>span{position:absolute;background:#170f28f5;border:2px solid var(--light);box-shadow:0 .55vmin 0 #170d29aa;border-radius:1vmin}
+.fighter strong{width:100%;top:110%;padding:.5vh .4vw;font:bold min(2.8vw,4.6vh)/1.22 Georgia;overflow-wrap:anywhere}
+.fighter strong.long{font-size:min(1.85vw,3.5vh)}
+.fighter>span{padding:1vh 1.8vw;display:flex;align-items:center;gap:1vw;font:800 min(2.4vw,4.6vh)/1 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+.w>span{left:94%}.b>span{right:94%}.fighter small{font:700 min(1.12vw,2.2vh) 'Segoe UI';letter-spacing:.14em}
+.versus{position:absolute;font:italic 1000 min(12vw,19vh)/1 Impact,'Arial Black',sans-serif;letter-spacing:-.035em;padding-right:.1em;color:#fff3ce;-webkit-text-stroke:.65vmin #210f2b;paint-order:stroke fill;text-shadow:0 .9vmin #210f2b,0 1.3vmin #ff8052;rotate:-8deg;animation:impact .53s 1.35s both}
+.duel em{position:absolute;bottom:4%;left:4%;font:14px 'Segoe UI';color:#fff6e8;letter-spacing:1px;text-shadow:0 1px 4px #180c26}
+@keyframes arrive{from{transform:translateX(var(--from)) rotate(-12deg)}80%{transform:scale(1.07)}to{transform:none}}
+@keyframes rush{from{translate:-15% 0}to{translate:15% 0}}
+@keyframes cut{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes crackle{from{opacity:.2}to{opacity:1}}
+@keyframes spark{from{translate:-4% 4%;opacity:0}30%{opacity:1}to{translate:8% -8%;opacity:0}}
 @keyframes openDuel{0%,100%{opacity:0}6%,94%{opacity:1}}
-@media(max-width:560px){.captured{display:none}.setup button{padding:0 9px}.setup{gap:6px}.identity{max-width:46vw}.clock{font-size:16px}.fighter>span{padding:6px}.duel small{top:21%}.duel em{bottom:21%}}
-@media(prefers-reduced-motion:reduce){.duel,.duel *{animation:none!important}}
+@media(max-aspect-ratio:1/1){
+.duel{--face:min(34vw,23vh);--plate:46vw}.fighter.w{left:27%;top:24%}.fighter.b{left:73%;top:70%}
+.fighter strong{font-size:4vw;padding:1vh .4vw}.fighter strong.long{font-size:2.75vw}
+.fighter>span{font-size:5vw;flex-direction:column;padding:1vh 4vw}.fighter small{font-size:2.4vw}
+.versus{font-size:min(18vw,14vh)}.fighter.w{top:21%}.w>span{left:97%}.b>span{right:97%}
+}
+@media(max-width:560px){.captured{display:none}.setup button{padding:0 9px}.setup{gap:6px}.identity{max-width:46vw}.clock{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.duel,.duel *,.duel *:before{animation:none!important}}
+.finish{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:4;overflow:hidden;border-radius:10px;animation:nightfall 2.82s both}
+.blast{position:absolute;width:12.5%;height:12.5%;margin:-6.25% 0 0 -6.25%}
+.shard,.shard>div,.blast i,.core,.shock{position:absolute;inset:0;display:grid;place-items:center}
+.shard,.blast i{animation:scatter 1.12s cubic-bezier(.09,.64,.27,1) both}
+.blast i:before{content:'';width:8%;height:18%;border-radius:60%;background:currentColor;box-shadow:0 0 8px 2px currentColor}
+.core,.shock{border-radius:50%;animation:burstLight .68s .31s both;background:radial-gradient(#fff,#ffdd78 23%,#ff782079 48%,transparent 70%)}
+.shock{background:none;border:2px solid #fff0ae;box-shadow:0 0 14px #ff7920;animation:shockwave .8s .32s both}
+.tile .doomed{animation:collapseKing 2.82s both}
+.rumble{animation:quake .35s .32s}
+.finish strong{position:relative;z-index:2;font:italic 1000 calc(var(--s)*.113)/1 Impact,'Arial Black',sans-serif;letter-spacing:.01em;color:#fff4cc;text-shadow:0 .05em #471b32,0 .09em #ff9846,0 .12em .2em #240a30;-webkit-text-stroke:.033em #401630;paint-order:stroke fill;rotate:-6deg;animation:mateTitle 2.82s both}
+@keyframes nightfall{0%,18%,100%{background:transparent}38%,87%{background:#160920aa}}
+@keyframes mateTitle{0%,28%{opacity:0;scale:3}40%{scale:.8;opacity:1}46%{scale:1.06}52%,88%{scale:1;opacity:1}100%{scale:.75;opacity:0}}
+@keyframes scatter{0%{opacity:0}2%{opacity:1}55%{opacity:1}100%{transform:translate(var(--tx),var(--ty)) rotate(var(--spin)) scale(.22);opacity:0}}
+@keyframes collapseKing{0%{opacity:1}10%{scale:1.2;filter:brightness(3)}12%,94%{opacity:0}100%{opacity:1}}
+@keyframes burstLight{0%{scale:.1}30%{scale:3.8}100%{opacity:0;scale:2}}
+@keyframes shockwave{from{scale:.3}to{scale:6;opacity:0}}
+@keyframes quake{20%,60%{translate:-4px 2px}40%,80%{translate:4px -3px}}
+@media(prefers-reduced-motion:reduce){.blast{display:none}.finish{background:#160920aa}}
+.fire{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}
+.finish{overflow:visible}.blast{pointer-events:none}.finish strong{font-size:calc(var(--s)*.133)}
+@media(prefers-reduced-motion:reduce){.fire{display:none}}
+body:has(.finish){overflow-x:clip}
+
