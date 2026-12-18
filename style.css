@@ -98,4 +98,46 @@ header .mode{width:auto;border-radius:22px;padding:0 15px;font-size:14px}
 .finish{overflow:visible}.blast{pointer-events:none}.finish strong{font-size:calc(var(--s)*.133)}
 @media(prefers-reduced-motion:reduce){.fire{display:none}}
 body:has(.finish){overflow-x:clip}
+.choices button{padding:0 5px;font-size:15px}
+.brilliantMark{width:1.25em;height:1.25em;vertical-align:middle;object-fit:cover;clip-path:circle(47.5% at 49.5% 49.5%)}
+.tile b .brilliantMark,.medal .brilliantMark{width:107%;height:107%;position:absolute;inset:-3.5%}
+.echo .brilliantMark{width:1em;height:1em;filter:drop-shadow(0 4px 8px #184c53)}
+.rated{display:inline-flex;gap:4px;align-items:center;justify-content:center}
+.flight,.popFX,.popFX>div{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center}
+.flight,.popFX{overflow:hidden;border-radius:10px;z-index:3;isolation:isolate}
+.flight svg{width:100%;height:100%}.flight path{stroke-dasharray:1;animation:trace .57s both}
+.vanish,.splash{position:absolute;width:12.5%;height:12.5%;translate:-50% -50%;display:grid;place-items:center}
+.vanish{animation:tumble .62s both}.vanish .piece{width:88%;height:88%}
+.splash:before{content:'';position:absolute;inset:0;border-radius:50%;border:3px solid var(--ink);animation:shockwave .48s .28s both}
+.splash i{position:absolute;height:14%;width:4%;background:var(--ink);box-shadow:0 0 6px var(--ink);animation:flick .46s .28s both}
+.lively .land{animation:dash .38s cubic-bezier(.23,.58,.41,1.12) both}.lively .leap{animation-name:hop}
+.lively .tile b{width:35%;height:35%;right:0;animation:pop .27s .29s backwards;box-shadow:0 2px 4px #140b35a6}
+.lively .tile b.badgeDelay{animation:showBadge 1.94s backwards}
+@keyframes showBadge{0%,98%{opacity:0}100%{opacity:1}}
+@keyframes trace{from{stroke-dashoffset:1}50%{stroke-dashoffset:0}to{stroke-dashoffset:-1}}
+@keyframes dash{from{transform:translate(var(--x),var(--y))}55%{filter:drop-shadow(0 6px 6px #1a0a4877);transform:translate(calc(.32 * var(--x)),calc(.32 * var(--y))) scale(1.18)}86%{transform:scale(1.12,.86)}}
+@keyframes hop{from{transform:translate(var(--x),var(--y))}50%{transform:translate(calc(.5 * var(--x)),calc(.5 * var(--y) - 43%)) rotate(-12deg) scale(1.24)}86%{transform:scale(1.16,.88)}}
+@keyframes tumble{0%,35%{transform:translateY(0)}to{opacity:0;transform:translate(76%,-72%) rotate(115deg) scale(.2);filter:blur(2px)}}
+@keyframes flick{from{opacity:0;transform:translateY(-100%)}30%{opacity:1}to{opacity:0;transform:translateY(-650%) scale(.3)}}
+.comic{background:radial-gradient(circle at 50% 46%,#120f2cdd 0%,#120f2c88 46%,transparent 74%);animation:comicFade 1.86s both}
+.comic:before{content:'';position:absolute;inset:-30%;background:repeating-conic-gradient(from 43deg,transparent 0 6deg,var(--hue) 6.6deg,transparent 7deg 13deg);opacity:.36;mask-image:radial-gradient(transparent 13%,black 37%,transparent 65%);animation:spin 10s linear infinite}
+.popFX .ripple{inset:36% 40% 44%;box-shadow:0 0 15px var(--hue),inset 0 0 15px var(--hue);border:3px solid var(--hue);border-radius:100%;animation:shockwave .7s .35s both}
+.popFX .spokes{translate:0 -4%}.spokes i{position:absolute;width:1.1%;height:6%;border-radius:50%;background:#fff;box-shadow:0 0 14px 4px var(--hue);animation:flick .76s .3s both}
+.popFX .fly{animation:sendMark 1.98s both}
+.medal{position:relative;border-radius:50%;width:22%;aspect-ratio:1;background:var(--hue);color:#14112c;font:1000 calc(var(--s)*.123)/1 'Arial Black',sans-serif;display:grid;place-items:center;box-shadow:0 0 0 3px white,0 0 32px 5px var(--hue)}
+.callout{align-content:center;gap:calc(var(--s)*.017);transform:translateY(17%) rotate(-4deg);animation:caption 1.72s both;z-index:1}
+.callout strong{font:italic 1000 calc(var(--s)*.076)/1 Impact,'Arial Black',sans-serif;color:white;-webkit-text-stroke:calc(var(--s)*.009) #15122a;paint-order:stroke fill;text-shadow:0 .095em var(--hue),0 .14em .12em #130827}
+.callout small{font-weight:800;color:var(--hue);background:#17142e;padding:.35em .8em;border-radius:6px;font-size:clamp(11px,calc(var(--s)*.032),23px)}
+.popFX .offering{inset:25% 16% 51% 60%;rotate:18deg;animation:offer 1.55s both;filter:drop-shadow(0 0 12px #62fff2)}
+.Blunder .medal,.Terrible .medal{animation:rattle .14s .36s 5}
+.Confusing .medal{animation:wobble .5s .32s 2 alternate}
+.Great .medal{animation:cheer .43s .38s 2}
+.Missed .ripple{border-style:dashed}.Brilliant .medal{background:#18aaa3}
+@keyframes wobble{from{rotate:-24deg}to{rotate:24deg}}
+@keyframes cheer{50%{scale:1.12;translate:0 -10%}}
+@keyframes offer{0%,25%{opacity:0;scale:0;rotate:-110deg}47%,80%{opacity:1;scale:1}100%{opacity:0;scale:.4;translate:14% -68%}}
+@keyframes comicFade{0%,10%,100%{opacity:0}25%,74%{opacity:1}}
+@keyframes caption{0%,22%{opacity:0;scale:1.6}33%{scale:.93;opacity:1}40%,84%{opacity:1;scale:1}100%{opacity:0;scale:.8}}
+@keyframes sendMark{0%,12%{opacity:0;transform:translateY(-4%) scale(2) rotate(-38deg)}23%{opacity:1;transform:translateY(-4%) scale(.9) rotate(6deg)}30%,72%{transform:translateY(-4%) scale(1)}83%{transform:translate(calc(var(--bx)*.48),calc(var(--by)*.5 - 9%)) scale(.67)}98%,100%{transform:translate(var(--bx),var(--by)) scale(.198)}}
+@media(prefers-reduced-motion:reduce){.flight,.popFX{display:none}}
 
