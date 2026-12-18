@@ -25,4 +25,12 @@ aside{width:clamp(320px,26vw,390px);height:calc(var(--s) + 8px);display:flex;fle
 footer button{padding-inline:5px;font-size:14px;gap:5px;white-space:nowrap}footer .resign{color:#ffadc0;background:#fa608312}footer button:last-child{flex:1.25}
 .row button{height:auto;min-height:38px;flex-wrap:wrap;line-height:1.2;padding-block:4px}
 .scene span{text-align:center;letter-spacing:3px}
+header .mode{width:auto;border-radius:22px;padding:0 15px;font-size:14px}
+.mode[aria-pressed=true],.choices button[aria-pressed=true]{color:#231538;background:#cfb6ff}
+.choices{display:flex;gap:6px;margin-top:20px}.choices button{flex:1}
+.pref{justify-content:space-between}.pref span{color:#b7afca}.pref[aria-pressed=true] span{color:#86efcb}.hint{font-size:14px}
+@media(min-width:851px){main.plain{padding-left:0}}
+@media(max-width:850px){.plain section{margin-left:0}.plain{--s:min(calc(100vw - 38px),570px)}}
+@media(max-width:510px){header{gap:5px;padding:0 10px}.brand{font-size:20px;gap:4px}.brand svg{width:22px}header button{width:33px;height:33px}header .mode{font-size:13px;padding:0 9px;gap:5px}.mode svg{width:15px}}
+@media(max-width:360px){.mode svg{display:none}}
 
