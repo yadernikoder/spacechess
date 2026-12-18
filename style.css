@@ -33,4 +33,25 @@ header .mode{width:auto;border-radius:22px;padding:0 15px;font-size:14px}
 @media(max-width:850px){.plain section{margin-left:0}.plain{--s:min(calc(100vw - 38px),570px)}}
 @media(max-width:510px){header{gap:5px;padding:0 10px}.brand{font-size:20px;gap:4px}.brand svg{width:22px}header button{width:33px;height:33px}header .mode{font-size:13px;padding:0 9px;gap:5px}.mode svg{width:15px}}
 @media(max-width:360px){.mode svg{display:none}}
-
+.setup,.upload,.times,.faces,.duel,.versus,.fighter,.portrait{display:flex;align-items:center;justify-content:center}
+.setup{gap:10px;margin:12px 0 0}.setup button{height:36px;background:#211a40;font-size:14px}.setup+main{min-height:calc(100svh - 124px);padding-block:16px}
+.setup .photo{width:24px;height:24px;border-radius:50%}.avatar{font-size:24px;overflow:hidden;flex-shrink:0}.photo{width:100%;height:100%;object-fit:cover}.identity{min-width:0}.identity b,.identity small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.clock{font:600 19px 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}.clock.low{color:#ffabb8}.active .clock.low{background:#a22141;color:white;border-color:#ff92ad;box-shadow:0 0 22px #f22b5a55}
+.count,.reaction{background:#201632;border:1px solid #aa96e855;padding:11px 18px;border-radius:20px;text-align:center}.reaction{position:fixed;z-index:5;top:8px;left:50%;translate:-50%;width:max-content;max-width:96vw;font-size:14px;animation:pop .25s}
+.times,.faces{gap:6px;flex-wrap:wrap;margin:16px 0}.faces button{padding:0;width:17%;font-size:24px}.times button{flex:1 0 28%;padding:0 5px}.times [aria-pressed=true],.faces [aria-pressed=true]{background:#5a468e;border-color:#c1b1ff}
+.upload{border:1px dashed #b291ee77;border-radius:12px;cursor:pointer;padding:9px;gap:14px}.upload input{display:none}
+.duel{position:fixed;inset:0;z-index:40;width:100%;height:100%;border:0;padding:0;border-radius:0;overflow:hidden;isolation:isolate;background:#130d25!important;flex-direction:column;animation:openDuel 6.44s both}
+.sunset,.dust{position:absolute;inset:0;z-index:-2;background:radial-gradient(circle at 50% 55%,#ffefae 0 13vmin,transparent 13.3vmin),linear-gradient(#130e2c 10%,#912f55 36%,#ff9656 58%,#612940 79%,#100c22 90%);animation:drift 6.44s ease-out both}
+.sunset:after{content:'';position:absolute;inset:0;background:#21132e;clip-path:polygon(0 56%,9% 59%,12% 46%,18% 46%,22% 62%,31% 63%,37% 71%,56% 74%,68% 65%,78% 63%,81% 47%,84% 47%,85% 56%,87% 43%,92% 43%,94% 60%,100% 57%,100% 100%,0 100%)}
+.dust{z-index:-1;background:repeating-linear-gradient(174deg,transparent 0 32px,#ffc18726 33px,transparent 35px 84px);animation:wind 1s linear infinite}
+.duel:before,.duel:after{position:absolute;left:0;right:0;content:'';height:10%;background:#0c0816}.duel:before{top:0}.duel:after{bottom:0}
+.duel small,.duel em{position:absolute;color:#ffe0a7;letter-spacing:5px;top:14%;font:700 clamp(14px,2vw,24px) Georgia}.duel em{top:auto;bottom:14%;font:14px 'Segoe UI';letter-spacing:1px}
+.versus{width:min(98vw,1140px);position:relative;gap:14%}.fighter{width:41%;flex-direction:column;gap:12px;animation:ride 1.2s both;--from:-110vw;--light:#fff4c7}.fighter.b{--from:110vw;--light:#eac3ff;animation-delay:.55s}
+.portrait{width:min(29vw,33vh);aspect-ratio:1;border:5px solid var(--light);border-radius:50%;box-shadow:0 0 0 6px #30162c,0 0 62px var(--light);background:radial-gradient(#8d5572,#210e28);font-size:min(19vw,22vh);overflow:hidden}
+.fighter strong{font:bold clamp(17px,4vw,59px) Georgia;text-shadow:0 3px 8px #000;max-width:100%;overflow-wrap:anywhere}.fighter>span{background:#21132eef;color:var(--light);border-block:2px solid;border-radius:3px;padding:7px 12px;font-size:clamp(12px,1.8vw,23px);font-weight:800}.versus b{position:absolute;font:italic 1000 min(10vw,14vh) Impact,'Arial Black',sans-serif;color:#421c32;text-shadow:2px 3px #ffd67c;animation:impact .55s 1.7s both}
+@keyframes ride{from{translate:var(--from);rotate:-13deg}80%{translate:0;scale:1.12}}
+@keyframes wind{from{transform:scale(1.5) translateX(-10%)}to{transform:scale(1.5) translateX(10%)}}
+@keyframes drift{from{scale:1.35}to{scale:1}}
+@keyframes openDuel{0%,100%{opacity:0}6%,94%{opacity:1}}
+@media(max-width:560px){.captured{display:none}.setup button{padding:0 9px}.setup{gap:6px}.identity{max-width:46vw}.clock{font-size:16px}.fighter>span{padding:6px}.duel small{top:21%}.duel em{bottom:21%}}
+@media(prefers-reduced-motion:reduce){.duel,.duel *{animation:none!important}}
