@@ -140,4 +140,15 @@ body:has(.finish){overflow-x:clip}
 @keyframes caption{0%,22%{opacity:0;scale:1.6}33%{scale:.93;opacity:1}40%,84%{opacity:1;scale:1}100%{opacity:0;scale:.8}}
 @keyframes sendMark{0%,12%{opacity:0;transform:translateY(-4%) scale(2) rotate(-38deg)}23%{opacity:1;transform:translateY(-4%) scale(.9) rotate(6deg)}30%,72%{transform:translateY(-4%) scale(1)}83%{transform:translate(calc(var(--bx)*.48),calc(var(--by)*.5 - 9%)) scale(.67)}98%,100%{transform:translate(var(--bx),var(--by)) scale(.198)}}
 @media(prefers-reduced-motion:reduce){.flight,.popFX{display:none}}
+main.welcome{padding:20px 12px;min-height:100svh;text-align:center}
+.welcome article{padding:0;width:min(410px,100%);box-shadow:0 20px 90px #12072588;border-radius:26px;background:#17142f}
+.loginCopy{padding:0 clamp(20px,6vw,37px) 32px}.loginCopy h1{font-size:clamp(36px,8vw,48px);letter-spacing:-2px;margin:0}.loginCopy p{margin:14px auto 24px;max-width:295px}
+.welcome a,.signout{display:flex;align-items:center;justify-content:center;gap:9px;text-decoration:none;border-radius:12px;min-height:52px;font-weight:700}
+.welcome small{display:block;margin:20px auto 0;max-width:260px;color:#b5afcc;line-height:1.55}.signout{color:#e0caff;background:#ffffff0a}
+.crest{position:relative;isolation:isolate;display:flex;align-items:flex-end;justify-content:center;height:clamp(147px,26vh,225px);padding-bottom:9px;background:radial-gradient(ellipse at bottom,#8956b6 0%,#503489 37%,#20173f 88%);mask-image:linear-gradient(#000 76%,transparent)}
+.crest>span{position:absolute;inset:0;z-index:-1;background-image:radial-gradient(#fffd 1px,transparent 1.5px),radial-gradient(#ffe4a9 1px,transparent 1.5px);background-size:47px 43px,89px 71px;transform:rotate(12deg) scale(1.3)}
+.crest>svg{position:absolute;top:12%;height:35%;width:auto;color:#ffebc7;fill:#ffebc7;filter:drop-shadow(0 0 18px #ffbb88)}
+.crest>div{width:33%;height:74%;filter:drop-shadow(0 6px 5px #241c42);animation:floatHero 3s infinite alternate ease-in-out}.crest>div:first-of-type{scale:-1 1;animation-delay:-2s}
+.crest .piece{height:100%;width:100%}
+@keyframes floatHero{to{translate:0 -6px}}
 
