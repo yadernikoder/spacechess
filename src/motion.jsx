@@ -5,6 +5,7 @@ const locate=(sq,black)=>{
  return [(black?7-x:x)+.5,(black?7-y:y)+.5]
 }
 export function Mark({grade,marks}){
+ if(grade==='Best')return <span className="bestStar">★</span>
  return grade==='Brilliant'?<img className="brilliantMark" alt="!!" src="./brilliant.png"/>:marks[grade]
 }
 export function Trail({move,black}){

@@ -236,3 +236,5 @@ button.finale.still,button.finale.still *{animation:none}
 .land,.lively .leap{animation-duration:.27s;animation-timing-function:cubic-bezier(.25,.62,.4,1)}
 @keyframes dash{from{transform:translate(var(--x),var(--y))}to{transform:translate(0,0)}}
 @media(prefers-reduced-motion:reduce){.land,.lively .leap{animation:none}}
+.tile b.quietGrade{animation:none;transition:none}
+.bestStar{color:#fff;font-family:Arial,sans-serif;line-height:1;text-shadow:0 1px 2px #13233199}

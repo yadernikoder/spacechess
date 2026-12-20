@@ -4,8 +4,8 @@ export const guide={
  Brilliant:['#46f9e3','!!','A sound piece sacrifice for an advantage or forced mate'],
  Wonderful:['#f9ce62','★','The only clear win, at least two pawns ahead of the next move'],
  Great:['#70bfff','!','A difficult standout move, free capture or only way to stay equal'],
- Best:['#93ed8c','◆','One of the top three Stockfish lines without a significant loss'],
- Fork:['#ef9cff','⑂','Attacks at least two non-pawns and cannot be legally captured in reply'],
+ Best:['#93ed8c','★','One of the top three Stockfish lines without a significant loss'],
+ Fork:['#ef9cff','⑂','The attacker is safe and threatens two targets. Check counts, and other captures must gain material after a recapture.'],
  Good:['#91e8a0','✓','Keeps the position close to the best line'],
  'Slight Inaccuracy':['#ffe790','?!','Gives up 0.4 to under 1 pawn of evaluation'],
  Bad:['#ffba63','?','Gives up 1 to 2 pawns of evaluation'],
@@ -28,8 +28,23 @@ export function safeFork(c,move,replies=c.moves({verbose:true})){
  // A pinned piece can attack a square geometrically but may not be able to move there.
  const fen=c.fen().split(' ')
  fen[1]=move.color;fen[3]='-'
- const legal=new Chess(fen.join(' ')).moves({square:move.to,verbose:true})
- return targets.filter(p=>p.type==='k'||legal.some(m=>m.to===p.square)).length>=2
+ const probe=new Chess(fen.join(' '))
+ const legal=probe.moves({square:move.to,verbose:true})
+ let threats=0
+ for(const target of targets){
+ if(target.type==='k')threats++
+ else {
+ const capture=legal.find(m=>m.to===target.square)
+ if(!capture)continue
+ // Account for defenders revealed by the capture, including legal king recaptures.
+ probe.move(capture)
+ const taken=probe.moves({verbose:true}).some(r=>takesAttacker(r,capture))
+ probe.undo()
+ if(!taken||val[target.type]>val[capture.promotion||capture.piece])threats++
+ }
+ if(threats>=2)return true
+ }
+ return false
 }
 function exposed(board,color){
  const fen=board.fen().split(' ')

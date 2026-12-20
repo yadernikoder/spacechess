@@ -30,7 +30,23 @@ for(const [fen,san,expected] of [
  const g=gradePosition({fen,san},[{move:m.from+m.to,value:0}])
  assert.equal(g.grade==='Fork'||g.extra.includes('Fork'),expected,fen)
 }
-console.log('Safe fork tests passed')
+const scandi=new Chess()
+for(const move of ['e4','d5','exd5','Qxd5','Nc3'])scandi.move(move)
+const fen=scandi.fen()
+const check=scandi.move('Qe5+')
+assert.equal(safeFork(scandi,check),false)
+for(const lines of [[{move:'d5e5',value:0}],[{move:'d5d8',value:200},{move:'d5e5',value:0}]]){
+ const grade=gradePosition({fen,san:'Qe5+'},lines)
+ assert.ok(!grade.detail.includes('Fork'))
+}
+scandi.move('Be2')
+scandi.move('Qxc3')
+assert.deepEqual(scandi.moves().filter(m=>m.includes('xc3')).sort(),['bxc3','dxc3'])
+for(const [type,expected] of [['q',true],['n',false]]){
+ const defended=new Chess('3k4/8/5p2/4'+type+'3/1N6/8/8/6K1 w - - 0 1')
+ assert.equal(safeFork(defended,defended.move('Nc6+')),expected)
+}
+console.log('Safe fork and Qe5+ regression tests passed')
 const trade=new Chess()
 for(const move of ['e4','e5','Nf3','Nc6','Bb5','a6','Bxc6'])trade.move(move)
 assert.equal(gradePosition({fen:trade.fen(),san:'dxc6',recaptured:'n'},[{move:'d7c6',value:10},{move:'b7c6',value:4}]).grade,'Best')
