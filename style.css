@@ -151,4 +151,43 @@ main.welcome{padding:20px 12px;min-height:100svh;text-align:center}
 .crest>div{width:33%;height:74%;filter:drop-shadow(0 6px 5px #241c42);animation:floatHero 3s infinite alternate ease-in-out}.crest>div:first-of-type{scale:-1 1;animation-delay:-2s}
 .crest .piece{height:100%;width:100%}
 @keyframes floatHero{to{translate:0 -6px}}
+.welcome .crest{height:clamp(110px,21vh,176px)}
+.welcome .loginCopy{padding-bottom:20px}
+.loginCopy h1{font-size:clamp(33px,7vw,43px)}
+.loginCopy p{margin:8px auto 17px}
+.loginForm{text-align:left;display:grid;gap:14px}
+.loginForm label{font-size:14px;font-weight:600;color:#e1d9f7}
+.loginForm label div{display:flex;align-items:center;gap:10px;margin-top:6px;border:1px solid #ccc0fc44;background:#100e23;border-radius:12px;padding:0 12px}
+.loginForm label div:focus-within{outline:2px solid #cbb2ff}
+.loginForm svg{width:18px;flex-shrink:0;color:#c4b5e4}
+.loginForm input{border:0;padding:0;background:none;outline:none;color:white;min-width:0;font-size:16px;font-weight:400}
+.loginForm button{margin:0}.loginForm .primary{margin-top:5px;height:48px}
+.loginForm label button{width:30px;height:32px;background:none;border:none;padding:0}
+.loginCopy .switchLogin{margin:9px auto 0;border:0;color:#d1bbff;background:transparent;font-size:15px}
+.authError{font-size:14px;color:#ffb8bd;line-height:1.4}.loginCopy small{margin-top:4px}
+@media(max-height:690px){.welcome .crest{height:85px}.loginForm{gap:9px}.loginCopy p{margin:2px auto 10px}.loginForm input{height:41px}}
+.aurora{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
+.aurora:before,.aurora:after{content:'';position:absolute;inset:-24%;background:radial-gradient(ellipse 42% 17% at 20% 47%,#5afde333,transparent 80%),radial-gradient(ellipse 56% 16% at 72% 56%,#eb7fff33,transparent 80%);animation:lights 14s ease-in-out infinite alternate;rotate:-14deg}
+.aurora:after{animation-delay:-8s;rotate:13deg}
+.aurora i{position:absolute;background:linear-gradient(90deg,transparent,#e9fcff);width:14vmin;height:1.5px;rotate:148deg;filter:drop-shadow(0 0 5px #a7eaff);animation:meteor 17s infinite linear both}
+@keyframes lights{to{translate:6% -15%;scale:1.3;rotate:-5deg}}
+@keyframes meteor{0%{transform:translateX(-14vmin) scaleX(.1);opacity:0}2%{opacity:.9}6%,100%{transform:translateX(63vmin) scaleX(1.3);opacity:0}}
+.comet{position:absolute;width:100%;height:100%;inset:0}
+.lively .tile.selected:before,.lively .tile.check:before{content:'';position:absolute;inset:1%;border-radius:50%;background:repeating-conic-gradient(#fff 0deg 8deg,transparent 8deg 30deg);mask:radial-gradient(closest-side,transparent 86%,#000 88%);animation:spin 5s linear infinite}
+.lively .tile.selected{background:radial-gradient(circle,#f4feff,#71e4ec);box-shadow:inset 0 0 15px #139fb766}
+.lively .tile.selected .piece{filter:drop-shadow(0 7px 4px #00505e77);translate:0 -7%}
+.lively .tile.check{animation:danger 1s ease-in-out infinite alternate}
+.lively .tile.dot:after{background:#4221658c;box-shadow:0 0 0 4px #fff5,0 0 16px #fff9;animation:pop .18s both}
+@keyframes danger{to{box-shadow:inset 0 0 26px #fa1733,0 0 15px #f8386d; background:#ffb399}}
+.popFX .orbit{inset:24% 28% 32%;border:2px dashed var(--hue);border-radius:50%;filter:drop-shadow(0 0 5px var(--hue));animation:orbit 1.66s both;mask-image:conic-gradient(#000,transparent 17%,#000 25%,transparent 42%,#000 50%,transparent 67%,#000 75%,transparent 92%,#000)}
+.popFX .inner{inset:28% 32% 36%;border-width:4px;animation-direction:reverse}
+.popFX .prism{opacity:0;background:linear-gradient(118deg,transparent 35%,var(--hue) 48%,#fff 50%,var(--hue) 53%,transparent 65%);animation:sweep 1s .09s both;mix-blend-mode:screen}
+@keyframes orbit{0%,12%{opacity:0;scale:.5}32%,75%{opacity:.84}100%{opacity:0;rotate:230deg;scale:1.4}}
+@keyframes sweep{0%{translate:-84% 0;opacity:0}45%{opacity:.62}100%{translate:84% 0;opacity:0}}
+.Brilliant .medal:after{content:'';position:absolute;inset:-14%;border-radius:50%;box-shadow:inset 0 0 18px #fff,0 0 36px #49ffed;animation:brillGlow .45s .3s 3 alternate}
+@keyframes brillGlow{to{scale:1.15;opacity:.2}}
+.fish{background:linear-gradient(90deg,#17102d,#32294b)}.fish div{background:linear-gradient(to top,#f3eaff,#fff);box-shadow:0 -2px 9px #a1f9fbbb}.fish:after{content:'';position:absolute;top:50%;left:0;width:100%;height:2px;background:#9d8abd}
+.fish strong{font:800 10px 'Segoe UI';letter-spacing:-.4px}.fish strong.leadBlack{top:5px;bottom:auto;color:white}
+@media(max-width:850px){.bar.fish{width:22px;right:calc(100% + 10px)}.fish strong{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.aurora,.lively .tile:before{display:none}}
 

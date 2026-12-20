@@ -1,0 +1,61 @@
+import {Chess} from '../chess.js'
+export async function handleGame(db,id,body){
+ const {action,code,ply,move,cheats,casual,profile,seconds}=body
+ const error=(error)=>Response.json({error})
+ const key=id
+ async function player(){
+ const elo=await db.prepare('select elo from ratings where id=?').bind(id).first('elo')??1200
+ const name=typeof profile?.name==='string'?profile.name.replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,16):''
+ const pic=String(profile?.pic??'')
+ return {name:name||'Knight',elo,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
+ }
+ if(action==='create'){
+ const ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
+ const clock=ms?{w:ms,b:ms,start:0}:null
+ const players={w:await player()}
+ const code=crypto.randomUUID().slice(0,8).toUpperCase()
+ await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({signed:true,w:key,clock,players,ids:{w:id},moves:[],cheats:cheats===true,casual:casual===true&&cheats!==true})).run()
+ return Response.json({code,clock,players,side:'w',moves:[],ready:false,cheats:cheats===true,casual:casual===true&&cheats!==true})
+ }
+ if(!/^[A-F0-9]{8}$/.test(code))return error('Check your lobby code')
+ const row=await db.prepare('select * from games where code=?').bind(code).first()
+ if(!row)return error('Lobby not found')
+ const s=JSON.parse(row.state)
+ if(!s.signed)return error('This guest lobby has ended. Create a new lobby.')
+ let changed=false,delta
+ if(action==='join'&&!s.b&&s.w!==key){s.b=key;s.players??={};s.ids??={};s.ids.b=id;s.players.b=await player();s.begin=Date.now()+7000;if(s.clock)s.clock.start=s.begin;changed=true}
+ const side=s.w===key?'w':s.b===key?'b':null
+ if(!side)return error(s.b?'Lobby full':'Join the lobby first')
+ const now=Date.now(),turn=s.moves.length%2?'b':'w',t=s.clock
+ const elapsed=t?.start?Math.max(0,now-t.start):0
+ const timeout=t?.start&&elapsed>=t[turn]&&!s.end
+ if(timeout||action==='move'||action==='resign'){
+ if(!s.b||s.end||(!timeout&&s.moves.length!==ply))return error('Game changed. Try again.')
+ const c=new Chess()
+ for(const m of s.moves)c.move(m)
+ if(c.isGameOver())return error('Game finished')
+ if(t){t[turn]=Math.max(0,t[turn]-elapsed);if(!timeout&&action==='move'&&now<t.start)return error('Wait for the countdown')}
+ if(timeout)s.end=(turn==='w'?'Black':'White')+' wins on time'
+ else if(action==='resign')s.end=(side==='w'?'Black':'White')+' wins by resignation'
+ else{
+ if(c.turn()!==side)return error('Wait for your turn')
+ if(!move||typeof move!=='object'||!move.from||!move.to)return error('Invalid move')
+ try{s.moves.push(c.move(move).san)}catch{return error('Invalid move')}
+ }
+ if(t)t.start=s.end||c.isGameOver()?0:now
+ if((s.end||c.isGameOver())&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){
+ const actual=s.end?(s.end.startsWith('White')?1:0):c.isCheckmate()?(c.turn()==='w'?0:1):0.5
+ delta=Math.round(24*(actual-1/(1+10**((s.players.b.elo-s.players.w.elo)/400))))
+ s.players.w.elo+=delta
+ s.players.b.elo-=delta
+ }
+ changed=true
+ }
+ if(changed){
+ const update=db.prepare('update games set state=?,rev=rev+1 where code=? and rev=?').bind(JSON.stringify(s),code,row.rev)
+ const adjust=(playerId,d)=>db.prepare('insert into ratings(id,elo) select ?,1200+? where exists(select 1 from games where code=? and rev=?) on conflict(id) do update set elo=ratings.elo+?').bind(playerId,d,code,row.rev,d)
+ const r=delta===undefined?await update.run():(await db.batch([adjust(s.ids.w,delta),adjust(s.ids.b,-delta),update]))[2]
+ if(!r.meta.changes)return error('Game changed. Try again.')
+ }
+ return Response.json({code,side,clock:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,ready:!!s.b,moves:s.moves,end:s.end})
+}

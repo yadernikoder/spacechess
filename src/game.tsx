@@ -1,0 +1,273 @@
+// @ts-nocheck
+"use client"
+import {Aurora} from './particles'
+import {memo,useState as state,useEffect as effect,useMemo,useRef} from 'react'
+import {MoonStar,Settings,Volume2,VolumeX,Plus,Users,History,RotateCw,Copy,Flag,ChevronLeft,ChevronRight,ChevronsLeft,ChevronsRight,Info,Clock3,X,Swords,Crown,RefreshCw,Sparkles,DoorOpen,Link2} from 'lucide-react'
+import {Evaluation} from './stockfish'
+import {Mark,Trail,Reaction} from './motion'
+import {Fire} from './fire'
+import {Profile,Duel,Face,format,useCountdown} from './round'
+import {Chess} from '../chess.js'
+import {Piece,Sky,Castle} from './art'
+const Background=memo(Sky)
+const colors={Good:'#91e8a0',Great:'#70bfff',Brilliant:'#46f9e3',Confusing:'#cf99ff',Bad:'#ffda6c',Terrible:'#ff914f',Blunder:'#ff627e','Missed Chance':'#ffab76'}
+const marks={Good:'✓',Great:'!',Brilliant:'!!',Confusing:'?!',Bad:'?',Terrible:'×',Blunder:'??','Missed Chance':'M'}
+const names={r:'ROOK',q:'QUEEN',n:'KNIGHT',b:'BISHOP',k:'KING',p:'PAWN'}
+const empty={moves:[],side:'w'}
+let ac
+const tracks={}
+function stopClip(channel='voice'){
+ const a=tracks[channel]
+ if(a){a.pause();a.currentTime=0;delete tracks[channel]}
+}
+function clip(id,channel='voice'){
+ stopClip(channel)
+ const a=tracks[channel]=new Audio('./sounds/'+id+'.mp3')
+ a.volume=id==='blast'?.64:.84
+ a.play().catch(()=>{})
+}
+function sound(notes){
+ try{ac??=new AudioContext();ac.resume()
+ notes.forEach((f,i)=>{let o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.078
+ o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.135,t);g.gain.exponentialRampToValueAtTime(.0001,t+.36);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.4)})}catch{}
+}
+function KingBurst({color,black,square}){
+ const x=square.charCodeAt(0)-97,y=8-Number(square[1])
+ return <div className="finish" aria-live="polite">
+ <div className="blast" style={{left:((black?7-x:x)+.5)*12.5+'%',top:((black?7-y:y)+.5)*12.5+'%'}}>
+ <Fire/><div className="shock"/><div className="core"/>
+ {Array.from({length:44},(_,i)=>{
+ const a=(i*137.508)*Math.PI/180,d=95+(i*71%210)
+ const style={'--tx':Math.round(Math.cos(a)*d)+'%','--ty':Math.round(Math.sin(a)*d)+'%','--spin':(i%2?-1:1)*(100+i*11)+'deg',animationDelay:(.32+(i%6)*.013)+'s'}
+ if(i<12){const point=j=>(50+80*Math.cos(j*Math.PI/6))+'% '+(50+80*Math.sin(j*Math.PI/6))+'%'
+ const angle=(i+.5)*Math.PI/6
+ return <div key={i} className="shard" style={{...style,'--tx':Math.cos(angle)*d*.68+'%','--ty':Math.sin(angle)*d*.68+'%'}}><div style={{clipPath:'polygon(50% 50%,'+point(i)+','+point(i+1)+')'}}><Piece p={{color,type:'k'}}/></div></div>}
+ return <i key={i} style={{...style,color:['#fff7dd','#ff9740','#ffe265'][i%3]}}/>
+ })}
+ </div><strong>CHECKMATE!</strong></div>
+}
+function Scene({scene,close}){
+ const {text,p,color,tag}=scene
+ return <button className={"scene "+(text.includes("SAC THE")?"sac "+p.type:color===colors.Blunder?"fail":text==="CHECKMATE!"?"mate":"")} style={{'--accent':color}} onClick={close}><div className="rays"/><div className="ring"/>{Array.from({length:36},(_,i)=><i key={i} style={{transform:'rotate('+i*10+'deg)',animationDelay:i%6*.03+'s'}}/>)}
+ <span>{tag}</span><div className="hero"><Piece p={p}/></div><strong>{text}</strong>{text.includes("SAC THE")&&<div className="echo"><Mark grade="Brilliant" marks={marks}/></div>}<small>Tap to skip</small></button>
+}
+export default function Game({account,elo,username,signOut,send}){
+ const [room,set]=state(empty),[select,pick]=state(''),[rev,flip]=state(false),[modal,show]=state(''),[code,input]=state(''),[msg,say]=state(''),[promotion,promote]=state(null),[grades,rate]=state([]),[scene,play]=state(null),[audio,mute]=state(true),[movies,toggle]=state(true),[cursor,seek]=state(null),[offline,disconnect]=state(false),[busy,block]=state(false)
+ const switching=useRef(false),log=useRef(),toast=useRef(),pending=useRef(false),start=useRef(null),last=useRef(0),worker=useRef(),current=useRef(room),options=useRef()
+ const [bar,showBar]=state(true),[labels,showLabels]=state(true)
+ const cheats=room.cheats===true,casual=room.casual===true,analyze=cheats||casual,mode=cheats?'Cheats':casual?'Casual':'Normal'
+ const withBar=cheats&&bar,withRatings=analyze&&labels
+ options.current={movies:analyze&&movies,audio};current.current=room
+ let {moves,side,ready}=room,n=moves.length,pos=cursor??n,online=!!room.code,black=(side==='b')!==rev
+ const [chess,hist]=useMemo(()=>{let c=new Chess(),h=moves.slice(0,pos).map(m=>c.move(m));return [c,h]},[moves,pos])
+ let turn=chess.turn(),previous=hist.at(-1),result=pos===n&&room.end|| (chess.isCheckmate()?(turn==='w'?'Black':'White')+' wins by checkmate':chess.isStalemate()?'Draw by stalemate':chess.isThreefoldRepetition()?'Draw by repetition':chess.isInsufficientMaterial()?'Draw by insufficient material':chess.isDraw()?'Draw by fifty-move rule':'')
+ const [burst,explode]=state(null)
+ effect(()=>{
+ if(!burst)return
+ const blast=setTimeout(()=>{if(options.current.audio)clip('blast','blast')},320)
+ const bell=setTimeout(()=>{if(options.current.audio)clip('end','board')},1130)
+ const t=setTimeout(()=>{explode(null);cine('CHECKMATE!',burst.p,'#ffdb89',burst.result)},2820)
+ return()=>{clearTimeout(blast);clearTimeout(bell);clearTimeout(t);stopClip('blast')}
+ },[burst])
+ const [profile,saveProfile]=state({name:'Knight',pic:'0',elo:1200}),[seconds,limit]=state(0),[now,tick]=state(0),[duel,faceoff]=state(null),[intro,introSet]=state(null)
+ const offset=useRef(0),seen=useRef(''),waiting=useRef(false)
+ const time=room.clock,liveTurn=n%2?'b':'w',at=now+offset.current
+ const startIn=time?.start?Math.max(0,time.start-at):0
+ const left=s=>time?Math.max(0,time[s]-(s===liveTurn&&time.start?Math.max(0,at-time.start):0)):null
+ const remaining=left(liveTurn),expired=time&&time.start&&remaining<=0
+ const pair={w:room.players?.w||profile,b:room.players?.b||{name:'Night Rider',pic:'9',elo:1200}}
+ const introOn=intro??(analyze&&movies)
+ function endIntro(){stopClip();faceoff(null)}
+ function beginDuel(players,duration=6440){
+ faceoff({players,duration})
+ if(audio)clip('duel')
+ }
+ effect(()=>{if(!duel)return;let t=setTimeout(endIntro,duel.duration);return()=>clearTimeout(t)},[duel])
+ effect(()=>{
+ if(!time?.start||room.end)return
+ const t=setInterval(()=>tick(Date.now()),65)
+ return()=>clearInterval(t)
+ },[time,room.end])
+ useCountdown(liveTurn,remaining,!!(audio&&time?.start&&!startIn&&!room.end&&!busy),room.code||room.epoch)
+ effect(()=>{if(expired&&!online&&!room.end)set({...room,clock:{...time,[liveTurn]:0,start:0},end:(liveTurn==='w'?'Black':'White')+' wins on time'})},[expired])
+ effect(()=>{if(online&&room.players?.[side]){
+ const elo=room.players[side].elo
+ if(profile.elo!==elo){saveProfile(p=>({...p,elo}));}
+ }},[room.players])
+ function fresh(localSeconds){
+ const ms=localSeconds*1000
+ const start=Date.now()+(introOn?6700:0)
+ offset.current=0;tick(Date.now())
+ replace({...empty,cheats,casual,epoch:Date.now(),clock:ms?{w:ms,b:ms,start}:null})
+ if(introOn)beginDuel(pair)
+ }
+ let allowed=!result&&!startIn&&!expired&&cursor===null&&(!online||ready&&turn===side)
+ let legal=select?chess.moves({square:select,verbose:true}):[],rating=grades[pos-1]
+ function toastMsg(t){say(t);clearTimeout(toast.current);toast.current=setTimeout(()=>say(''),2800)}
+ function cine(text,p,color,tag,grade){
+ if(!options.current.movies)return
+ play({text,p,color,tag,grade,id:Date.now()})
+ stopClip()
+ if(options.current.audio){
+ const id=tag.startsWith('Terrible')?'terrible':text==='CHECKMATE!'?'mate':text.startsWith('SAC THE')?p.type:tag.startsWith('Great')?'great':null
+ if(id&&['terrible','mate','great','b','q','r','n'].includes(id))clip(id)
+ else if(text!=='LEVEL UP!'&&text!=='DRAW')sound(color===colors.Blunder?[294,220,146,73]:[294,440,587,740])
+ }
+ }
+ effect(()=>{if(scene){let id=setTimeout(()=>play(null),scene.text==="CHECKMATE!"?15800:2150);return()=>clearTimeout(id)}},[scene])
+ effect(()=>{
+ const pid=account
+ saveProfile({name:localStorage['nickname:'+pid]||username,pic:localStorage['picture:'+pid]||String(parseInt(pid[0],16)%10),elo})
+ if(localStorage.duel)introSet(localStorage.duel==='on')
+ toggle(localStorage.movies!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches);mute(localStorage.sound!=='off')
+ const id=(location.hash.slice(1)||new URLSearchParams(location.search).get('lobby')||'').toUpperCase()
+ if(/^[A-F0-9]{8}$/.test(id)){input(id);if(localStorage[account+':seat:'+id])request('poll',{},id);else show('join')}
+ },[])
+ function replace(r){
+ explode(null)
+ endIntro();stopClip('board')
+ set(r);pick('');seek(null);show('');flip(false);play(null);disconnect(false);promote(null)
+ history.replaceState(null,'',location.pathname+(r.code?'#'+r.code:''))
+ }
+ async function request(action,extra={},id=room.code){
+ if(pending.current&&action!=='poll')return
+ const polling=action==='poll',snapshot=current.current
+ if(!polling){pending.current=true;block(true)}
+ try{
+ const sent=Date.now()
+ const r=await send({action,seconds,profile:action==='create'||action==='join'?profile:undefined,cheats,casual,code:id,ply:n,...extra})
+ if(polling&&snapshot!==current.current)return
+ if(r.error){if(!polling||!snapshot.code)toastMsg(r.error);if(!snapshot.code&&polling)show('join');return}
+ if(r.now&&(!snapshot.ready||snapshot.code!==r.code||r.moves.length!==snapshot.moves.length))offset.current=r.now-(Date.now()+sent)/2
+ tick(Date.now())
+ disconnect(false);localStorage[account+':seat:'+r.code]='yes'
+ if(action==='create'||action==='join'||!snapshot.code)replace(r)
+ else if(r.moves.length>snapshot.moves.length||r.ready!==snapshot.ready||r.end!==snapshot.end){set(r);pick('');seek(null)}
+ }catch{if(polling&&snapshot.code)disconnect(true);else toastMsg('Connection failed. Try again.')}
+ finally{if(!polling){pending.current=false;block(false)}}
+ }
+ effect(()=>{if(online&&!room.end&&!chess.isGameOver()){let t=setInterval(async()=>{if(waiting.current||pending.current)return;waiting.current=true;try{await request('poll')}finally{waiting.current=false}},time?650:1500);return()=>clearInterval(t)}},[room,cursor])
+ effect(()=>{
+ rate([]);last.current=0;worker.current=null
+ if(!analyze)return
+ const w=new Worker('./analyze.js',{type:'module'});worker.current=w
+ w.onmessage=({data:g})=>{
+ let r=current.current
+ if(r.moves[g.index]!==g.san)return
+ rate(a=>{let b=a.slice();b[g.index]=g;return b})
+ if(g.index===r.moves.length-1&&!r.end&&g.index>=initial){
+ let c=new Chess();let m=r.moves.map(s=>c.move(s)).at(-1)
+ if(c.isGameOver())return
+ let title={Bad:'NOT LIKE THIS!',Good:'NICE MOVE!', 'Missed Chance':'MISSED CHANCE!',Blunder:'OH NO. MY PIECE!',Brilliant:'GALAXY BRAIN!',Great:'WHAT A MOVE!',Terrible:'THAT HURT.',Confusing:'THE PLOT THICKENS…'}[g.grade]
+ if(g.grade==='Brilliant')title='SAC THE '+names[g.sac||m.piece]+'!'
+ if(g.grade==='Good')return
+ if(title)cine(title,{type:g.sac||m.piece,color:m.color},colors[g.grade],g.missed?'Mate in one • '+g.missed:g.grade+'   '+marks[g.grade],g.grade)
+ }}
+ let initial=n
+ return()=>w.terminate()
+ },[room.code,room.epoch,analyze])
+ effect(()=>{
+ if(n>last.current){
+ let c=new Chess(),m
+ moves.forEach((s,index)=>{let fen=c.fen();m=c.move(s);if(index>=last.current)worker.current?.postMessage({index,fen,san:s})})
+ if(n===last.current+1&&!switching.current){
+ faceoff(null);play(null)
+ stopClip()
+ if(options.current.audio&&!c.isGameOver())clip(m.promotion?'promotion':c.inCheck()?'check':m.captured?'capture':'move','board')
+ let p={type:m.promotion||m.piece,color:m.color}
+ if(c.isCheckmate()){
+ const king=c.board().flat().find(v=>v?.type==='k'&&v.color===c.turn())
+ explode({square:king.square,color:king.color,p,result})
+
+ }else if(c.isGameOver()){if(options.current.audio)clip('end','board');cine('DRAW',p,'#ffdb89',result)}
+ else if(m.promotion)cine('LEVEL UP!',p,'#f3a7ff','Promotion')
+ else if(m.isKingsideCastle()||m.isQueensideCastle())cine('FORTRESS MODE',p,'#afa2ff','Castling')
+ else if(m.isEnPassant())cine('WHERE DID IT GO?',p,'#94ebfc','En passant')
+ else if(m.captured==='q')cine('QUEEN DOWN!',p,'#ff9eca','Royal capture')
+ }
+ last.current=n
+ }
+ if(log.current)log.current.scrollTop=log.current.scrollHeight
+ switching.current=false
+ },[moves,analyze])
+ effect(()=>{
+ if(ready&&!n&&!room.end&&seen.current!==room.code){
+ seen.current=room.code
+ const duration=room.begin?Math.min(6440,room.begin-Date.now()-offset.current):6440
+ if(introOn&&duration>500)beginDuel(pair,duration)
+ }
+ },[ready,room.code])
+ effect(()=>{if(room.end){endIntro();play(null);show('');if(options.current.audio)clip('end','board')}},[room.end])
+ function move(from,to,promotion){
+ if(!allowed||busy)return
+ let obj={from,to,promotion}
+ if(!promotion&&chess.moves({square:from,verbose:true}).some(m=>m.to===to&&m.promotion)){promote(obj);show('promotion');return}
+ pick('');show('')
+ if(online)request('move',{move:obj})
+ else{const c=new Chess(chess.fen()),san=c.move(obj).san
+ const stamp=Date.now()
+ if(time&&stamp>=time.start+time[turn])return
+ const next={...room,moves:[...moves,san]}
+ if(time){let full=new Chess();next.moves.forEach(m=>full.move(m));next.clock={...time,[turn]:time[turn]-(stamp-time.start),start:full.isGameOver()?0:stamp};tick(stamp)}
+ set(next)}
+ }
+ function tap(sq){
+ if(!allowed){toastMsg(startIn?'Wait for the countdown':cursor!==null?'Return to live play':result||(!ready?'Share your lobby code first':'Waiting for your friend'));return}
+ if(legal.some(m=>m.to===sq))move(select,sq)
+ else pick(select!==sq&&chess.get(sq)?.color===turn?sq:'')
+ }
+ function visit(i){stopClip();play(null);explode(null);pick('');seek(i===n?null:i)}
+ function player(b){
+ const s=b?'b':'w',user=pair[s],shown=online?!!room.players?.[s]:!b
+ const active=((time?liveTurn:turn)==='b')===b&&!result&&!room.end
+ return <div className={'player '+(active?'active':'')}><div className={'avatar '+(b?'dark':'')}>{shown?<Face pic={user.pic}/>:<Piece p={{type:b?'n':'k',color:b?'b':'w'}}/>}</div><div className="identity"><b>{shown?user.name:online?((side==='b')===b?'You':ready?'Friend':'Waiting for friend'):(b?'Black':'White')}</b><small>{shown?(b?'Black':'White')+' · '+user.elo+(online&&s===side?' · You':''):active?'To move':'Local player'}</small></div><div className="captured">{hist.filter(m=>m.color===(b?'b':'w')&&m.captured).map((m,i)=><Piece key={i} p={{type:m.captured,color:b?'w':'b'}}/>)}</div><span className={'clock '+(time&&left(s)<=10000?'low':'')}><Clock3 size={17}/>{format(left(s))}</span></div>
+ }
+ function copy(link){let v=link?location.origin+location.pathname+'#'+room.code:room.code;navigator.clipboard.writeText(v).then(()=>toastMsg(link?'Invite link copied':'Code copied'),()=>prompt('Copy invitation',v))}
+ const reset=()=>online?replace({...empty,epoch:Date.now()}):fresh(seconds)
+ return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>
+ <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button className="mode" title="Game mode" disabled={busy} aria-pressed={analyze} onClick={()=>show('mode')}><Sparkles/>{mode}</button><button title="Sound" aria-pressed={audio} onClick={()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Settings" onClick={()=>show('settings')}><Settings/></button></header>
+ {!online&&<div className="setup"><button onClick={()=>show('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>show('time')}><Clock3/>{seconds?format(seconds*1000):'Untimed'}</button></div>}
+ <main className={withBar?'':'plain'}><section>{player(!black)}
+ <div className="wrap">{withBar&&<Evaluation chess={chess} black={black}/>}
+ <div className={'board'+(burst?' rumble':'')+(analyze?' lively':'')}>{Array.from({length:64},(_,i)=>{
+ let x=i%8,y=i>>3,sq='abcdefgh'[black?7-x:x]+(black?y+1:8-y),p=chess.get(sq),dest=previous?.to===sq,valid=legal.some(m=>m.to===sq)
+ return <button key={sq} aria-label={sq+(p?' '+names[p.type]:'')} className={'tile '+((x+y)%2?'shade ':'')+(select===sq?'selected ':dest||sq===previous?.from?'last ':'')+(valid?(p?'target':'dot'):'')+(p?.type==='k'&&p.color===turn&&chess.inCheck()?' check':'')} onClick={()=>tap(sq)}
+ onDragStart={e=>{if(!allowed||p?.color!==turn){e.preventDefault();return}pick(sq);start.current=sq;e.dataTransfer.setData('text/plain',sq)}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(valid&&start.current===select)move(select,sq)}}>
+ {!x&&<small>{sq[1]}</small>}{y===7&&<em>{sq[0]}</em>}
+ {p&&<div draggable={true} key={dest?pos:'p'} className={burst?.square===sq?'doomed':dest?'land'+(previous.piece==='n'?' leap':''):''} style={dest?{'--x':(previous.from.charCodeAt(0)-sq.charCodeAt(0))*(black?-100:100)+'%','--y':(sq[1]-previous.from[1])*(black?-100:100)+'%'}:{}}><Piece p={p}/></div>}
+ {withRatings&&dest&&rating&&<b className={scene?.grade&&casual?"badgeDelay":""} title={rating.missed?'Missed Chance • '+rating.missed:rating.grade} style={{background:colors[rating.grade]}}><Mark grade={rating.grade} marks={marks}/></b>}</button>})}</div>
+ {analyze&&previous&&cursor===null&&!result&&<Trail key={pos} move={previous} black={black}/>}
+ {casual&&scene?.grade&&previous&&cursor===null&&!result&&<Reaction key={scene.id} move={previous} black={black} scene={scene} marks={marks}/>}
+ {burst&&<KingBurst square={burst.square} color={burst.color} black={black}/>}</div>{player(black)}</section>
+ <aside><article className="lobby"><Castle/><div className="intro"><small><Swords size={16}/> {online?mode.toUpperCase()+' LOBBY':'MULTIPLAYER'}</small><h1>{online?'Lobby '+room.code:'Play with friends'}</h1></div>
+ {online?<><button className="primary" onClick={()=>copy(true)}><Link2/>Copy invite link</button><button onClick={()=>copy(false)}><Copy/>Copy code</button></>:<><button className="primary" onClick={()=>n?show('create'):request('create')} disabled={busy}><Plus/>Create lobby</button><button onClick={()=>show('join')}><Users/>Join lobby</button></>}</article>
+ <article className="history"><h2><History/>Move history<button title="Move ratings" onClick={()=>show('ratings')}><Info/></button></h2>
+ <div ref={log} className="log">{!n?<div className="blank"><Swords size={37}/><b>{online&&!ready?'Waiting for a friend':'No moves yet'}</b><span>{online&&!ready?'Share your invite link to start.':'White makes the first move.'}</span></div>:Array.from({length:Math.ceil(n/2)},(_,i)=><div className="row" key={i}>{i+1}.{[2*i,2*i+1].map(j=>{let g=grades[j]?.grade;return moves[j]&&<button key={j} className={j===pos-1?'current':''} onClick={()=>visit(j+1)}>{moves[j]} {withRatings&&<small className="rated" style={{color:colors[g]}}>{g&&<Mark grade={g} marks={marks}/> } {grades[j]?.missed?'Missed Chance · '+grades[j].missed:g||'…'}</small>}</button>})}</div>)}</div>
+ <nav>{[ChevronsLeft,ChevronLeft,ChevronRight,ChevronsRight].map((I,i)=><button key={i} title={['Start','Previous','Next','Latest'][i]} disabled={i<2?!pos:pos===n} onClick={()=>visit([0,pos-1,pos+1,n][i])}><I/></button>)}</nav></article>
+ <footer>{!online&&!result&&cursor===null&&<button className="resign" onClick={()=>show('resign')}><Flag/>Resign</button>}<button title="Flip board" onClick={()=>flip(!rev)}><RotateCw/>Flip</button><button className={online&&ready&&!result&&cursor===null?'resign':''} onClick={()=>cursor!==null?visit(n):show(online?(ready&&!result?'resign':'leave'):'reset')}>{online?<Flag/>:<RefreshCw/>}{cursor!==null?'Live':online?(ready&&!result?'Resign':'Leave'):'New game'}</button></footer>
+ </aside></main>
+ {!burst&&(msg||offline||result||cursor!==null)&&<button className="toast" onClick={()=>cursor!==null?visit(n):result?show(online?'leave':'reset'):say('')}>{msg||(offline?'Reconnecting…':result||'Reviewing • Return to game')}</button>}
+ {modal&&<div className="overlay" onClick={()=>show('')}><article onClick={e=>e.stopPropagation()}><button title="Close" className="close" onClick={()=>show('')}><X/></button>
+ <h2>{{profile:'Player profile',time:'Time control',mode:'Game mode',cinema:'Cutscene theater',ratings:'Move ratings',join:'Join lobby',settings:'Settings',promotion:'Promote pawn',reset:'New local game?',resign:'Resign game?',leave:'Leave lobby?',create:'Start online game?'}[modal]}</h2>
+ {modal==='profile'?<Profile profile={profile} save={p=>{localStorage['nickname:'+account]=p.name;localStorage['picture:'+account]=p.pic;saveProfile(p);show('')}}/>:
+ modal==='time'?<><p>Choose a clock for your next local game or online lobby.</p><div className="times">{[0,10,30,60,180,300,600].map(t=><button key={t} aria-pressed={seconds===t} onClick={()=>limit(t)}>{t?format(t*1000):'Untimed'}</button>)}</div>
+ <button className="primary" onClick={()=>n||time?show('reset'):fresh(seconds)}>Start local game</button>
+ <button onClick={()=>{show('');if(n||time)show('create');else request('create')}}>Create lobby</button><button onClick={()=>show('')}>Done</button></>:
+ modal==='join'?<form onSubmit={e=>{e.preventDefault();request('join',{},code.trim().split(/#|[?&]lobby=/).at(-1).toUpperCase())}}><p>{n?'Joining replaces the local game. ':''}Enter a lobby code or invite link.</p><input autoFocus placeholder="Lobby code" value={code} onChange={e=>input(e.target.value)}/><button className="primary" disabled={busy||!code.trim()}>Join lobby</button></form>:
+ modal==='mode'?<>
+ {online?<p>This is a <b>{mode}</b> lobby. The host sets the mode for both players before creating a lobby.</p>:<>
+ <div className="choices">{['Normal','Casual','Cheats'].map(v=><button key={v} aria-pressed={mode===v} onClick={()=>{if(v!==mode){switching.current=analyze!==(v!=='Normal');stopClip();play(null);set({...room,cheats:v==='Cheats',casual:v==='Casual'})}}}>{v}</button>)}</div>
+ <p>{cheats?'Play with the Stockfish 19 evaluation bar, move ratings and memes.':casual?'See moves, rating badges and memes right on the board. The evaluation bar stays hidden.':'Play with standard chess sounds and move history. Move analysis is off.'} New lobbies use this mode for both players.</p></>}
+ {analyze&&<>{[['Stockfish 19 eval bar',bar,showBar],['Move ratings',labels,showLabels],['Meme cutscenes',movies,toggle]].filter(([label])=>cheats||label!=='Stockfish 19 eval bar').map(([label,value,change])=><button className="pref" key={label} aria-pressed={value} onClick={()=>{if(label==='Meme cutscenes')localStorage.movies=value?'off':'on';change(!value)}}>{label}<span>{value?'On':'Off'}</span></button>)}<p className="hint">These switches only affect your screen.</p></>}
+ <button className="pref" aria-pressed={introOn} onClick={()=>{localStorage.duel=introOn?'off':'on';introSet(!introOn)}}>Opening standoff<span>{introOn?'On':'Off'}</span></button>
+ <button onClick={()=>beginDuel(pair)}>Preview standoff</button>
+ <button onClick={()=>show('ratings')}><Info/>All move ratings</button><button className="primary" onClick={()=>show('')}>Done</button></>:
+ modal==='ratings'?<><p>Casual and Cheats show ratings after each move. Stockfish 19 Lite evaluates the board in Cheats mode. Positive scores favor White. Move badges use a separate quick analysis that can miss deeper tactics.</p><a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener" style={{color:'#cbb2ff'}}>Stockfish source · GPL v3</a>{Object.keys(colors).map((g,i)=><p key={g}><b style={{color:colors[g]}}><Mark grade={g} marks={marks}/> {g}</b> · {['Solid move','Standout choice','Strong sacrifice','Slight setback','Missed opportunity','Costly mistake','Major loss','Passed up mate in one'][i]}</p>)}</>:
+ modal==='cinema'?<>{[['NOT LIKE THIS!','b','Bad'],['MISSED CHANCE!','k','Missed Chance'],['THAT HURT.','p','Terrible'],['WHAT A MOVE!','p','Great'],['SAC THE BISHOP!','b','Brilliant'],['SAC THE ROOK!','r','Brilliant'],['SAC THE QUEEN!','q','Brilliant'],['SAC THE KNIGHT!','n','Brilliant'],['OH NO. MY PIECE!','b','Blunder'],['THE PLOT THICKENS…','p','Confusing'],['CHECKMATE!','k','Checkmate']].map(([text,type,tag])=><button key={text} onClick={()=>cine(text,{type,color:'w'},colors[tag]||'#ffdb89',tag+' '+(marks[tag]||''))}>{text}</button>)}</>:modal==='settings'?<><button onClick={()=>show('mode')}><Sparkles/>Game mode · {mode}</button>{analyze&&movies&&<button onClick={()=>show('cinema')}><Swords/>Cutscene theater</button>}<button onClick={()=>show('ratings')}><Info/>Move ratings</button><p>Play both colors locally or create an online game with a friend.</p><button className="signout" onClick={signOut}>Log out · {username}</button></>:
+ modal==='promotion'?<nav>{['q','r','b','n'].map(t=><button key={t} title={names[t]} onClick={()=>move(promotion.from,promotion.to,t)}><Piece p={{type:t,color:turn}}/></button>)}</nav>:
+ <><p>{modal==='resign'?(online?'Your friend wins this game.':(turn==='w'?'White':'Black')+' resigns and the other side wins.'):online?'Return to local play.':'This will replace your current game.'}</p><button className="primary" disabled={busy} onClick={()=>{show('');if(modal==='resign'&&!online){pick('');set({...room,clock:time?{...time,[turn]:remaining,start:0}:null,end:(turn==='w'?'Black':'White')+' wins by resignation'})}else if(modal==='resign'||modal==='create')request(modal);else reset()}}>Confirm</button></>}
+ </article></div>}
+ {startIn>0&&!duel&&<div className="toast count">Starts in {Math.ceil(startIn/1000)}</div>}
+ {duel&&<Duel pair={duel.players} close={endIntro}/>}
+ {casual&&scene?.grade?null:scene&&time?.start&&!result?<button className="reaction" style={{color:scene.color}} onClick={()=>{stopClip();play(null)}}>{scene.text} · {scene.tag}</button>:scene&&<Scene key={scene.id} scene={scene} close={()=>{stopClip();play(null)}}/>}</>
+}

@@ -1,0 +1,10 @@
+create schema if not exists spacechess;
+revoke all on schema spacechess from public, anon, authenticated;
+set local search_path to spacechess;
+create table accounts (id text primary key, username text unique not null, display_name text not null, salt text not null, verifier text not null);
+create table sessions (digest text primary key, player text not null references accounts(id) on delete cascade, expires bigint not null);
+create index sessions_expiry on sessions(expires);
+create table limits (bucket text primary key, attempts integer not null, expires bigint not null);
+create table games (code text primary key, state text not null, rev integer not null);
+create table ratings (id text primary key, elo integer not null);
+revoke all on all tables in schema spacechess from public, anon, authenticated;
