@@ -5,7 +5,7 @@ export const guide={
  Wonderful:['#f9ce62','★','The only clear win, at least two pawns ahead of the next move'],
  Great:['#70bfff','!','A difficult standout move, free capture or only way to stay equal'],
  Best:['#93ed8c','◆','One of the top three Stockfish lines without a significant loss'],
- Fork:['#ef9cff','⑂','One piece attacks two or more valuable targets'],
+ Fork:['#ef9cff','⑂','Attacks at least two non-pawns and cannot be legally captured in reply'],
  Good:['#91e8a0','✓','Keeps the position close to the best line'],
  'Slight Inaccuracy':['#ffe790','?!','Gives up 0.4 to under 1 pawn of evaluation'],
  Bad:['#ffba63','?','Gives up 1 to 2 pawns of evaluation'],
@@ -16,13 +16,28 @@ export const guide={
 }
 const val={k:10000,q:900,r:500,b:320,n:320,p:100}
 const uci=m=>m.from+m.to+(m.promotion||'')
+// A defended attacker still fails the safety test if it can be taken.
+function takesAttacker(reply,move){
+ return !!reply.captured&&(reply.to===move.to||
+   reply.isEnPassant()&&reply.to[0]+reply.from[1]===move.to)
+}
+export function safeFork(c,move,replies=c.moves({verbose:true})){
+ if(!replies.length||replies.some(r=>takesAttacker(r,move)))return false
+ const targets=c.board().flat().filter(p=>p&&p.color===c.turn()&&p.type!=='p'&&c.attackers(p.square,move.color).includes(move.to))
+ if(targets.length<2)return false
+ // A pinned piece can attack a square geometrically but may not be able to move there.
+ const fen=c.fen().split(' ')
+ fen[1]=move.color;fen[3]='-'
+ const legal=new Chess(fen.join(' ')).moves({square:move.to,verbose:true})
+ return targets.filter(p=>p.type==='k'||legal.some(m=>m.to===p.square)).length>=2
+}
 function exposed(board,color){
  const fen=board.fen().split(' ')
  if(fen[1]!==color){fen[1]=color;fen[3]='-'}
  const c=new Chess(fen.join(' '))
  const result=new Map()
  for(const m of c.moves({verbose:true})){
- if(!m.captured||m.captured==='k')continue
+ if(!m.captured||m.captured==='k'||m.isEnPassant())continue
  c.move(m)
  const trade=c.moves({verbose:true}).some(r=>r.to===m.to&&r.captured)?val[m.promotion||m.piece]:0
  c.undo()
@@ -31,7 +46,7 @@ function exposed(board,color){
  }
  return result
 }
-export function gradePosition({fen,san,index},lines){
+export function gradePosition({fen,san,index,recaptured},lines){
  const c=new Chess(fen),before=new Chess(fen),move=c.move(san)
  const missed=move.san.endsWith('#')?null:before.moves().find(s=>s.endsWith('#'))
  const rank=lines.findIndex(l=>l.move===uci(move))
@@ -39,9 +54,8 @@ export function gradePosition({fen,san,index},lines){
  const gap=rank===0&&lines.length>1?actual-lines[1].value:0
  const second=lines[1]?.value
  const reply=c.moves({verbose:true})
- const free=move.captured&&!reply.some(r=>r.to===move.to&&r.captured)
- const targets=c.board().flat().filter(p=>p&&p.color===c.turn()&&p.type!=='p'&&c.attackers(p.square,move.color).includes(move.to))
- const fork=targets.length>=2
+ const free=move.captured&&(!recaptured||val[move.captured]-val[recaptured]>=150)&&!reply.some(r=>takesAttacker(r,move))
+ const fork=safeFork(c,move,reply)
  let sac
  if(!c.isGameOver()){
  const old=before.inCheck()?new Map():exposed(before,c.turn())
@@ -84,7 +98,7 @@ export function createRanker(){
  lines=[];complete=null;depth=0
  sf.postMessage('setoption name MultiPV value '+job.count)
  sf.postMessage('position fen '+job.fen)
- sf.postMessage('go depth 10 movetime 950')
+ sf.postMessage('go depth 10 movetime 650')
  }
  sf.onerror=()=>{failed=true;sf.terminate();if(job)unavailable(job);queue.splice(0).forEach(unavailable)}
  sf.onmessage=({data:s})=>{
@@ -104,7 +118,7 @@ export function createRanker(){
  if(depth!==m[1]){depth=m[1];lines=[]}
  const v=Number(m[4])
  lines[Number(m[2])-1]={move:m[5],value:m[3]==='mate'?Math.sign(v)*(30000-Math.abs(v)):v}
- if(lines.length===job.count&&new Set(lines.filter(Boolean).map(l=>l.move)).size===job.count)complete=lines.slice()
+ if(Number(m[2])===job.count&&lines.length===job.count&&new Set(lines.filter(Boolean).map(l=>l.move)).size===job.count)complete=lines.slice()
  }
  sf.postMessage('uci')
  return api

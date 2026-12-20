@@ -7,21 +7,35 @@ export function Fire(){
  const canvas=ref.current,c=canvas.getContext('2d'),begin=performance.now()
  let frame,seed=139
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
- const sparks=Array.from({length:235},()=>({a:rand()*Math.PI*2,v:2+rand()*8,size:.008+.028*rand(),delay:rand()*.19,life:.7+rand()*1.6}))
- const clouds=sparks.slice(0,56)
+ const sparks=Array.from({length:125},()=>({a:rand()*Math.PI*2,v:2+rand()*8,size:.008+.028*rand(),delay:rand()*.19,life:.7+rand()*1.6}))
+ const clouds=sparks.slice(0,26)
+ const sprites=new Map()
  function glow(x,y,r,stops){
- const grad=c.createRadialGradient(x,y,0,x,y,r)
+ const key=stops[0]
+ let sprite=sprites.get(key)
+ if(!sprite){
+ sprite=document.createElement('canvas')
+ sprite.width=sprite.height=128
+ const g=sprite.getContext('2d'),grad=g.createRadialGradient(64,64,0,64,64,64)
  stops.forEach((s,i)=>grad.addColorStop(i/(stops.length-1),s))
- c.fillStyle=grad;c.fillRect(x-r,y-r,2*r,2*r)
+ g.fillStyle=grad;g.fillRect(0,0,128,128);sprites.set(key,sprite)
  }
+ c.drawImage(sprite,x-r,y-r,2*r,2*r)
+ }
+ let rect
  function render(stamp){
  const t=(stamp-begin)/1000-.32
- if(t>2.5){c.clearRect(0,0,canvas.width,canvas.height);return}
+ if(t>2.5){c.resetTransform();c.clearRect(0,0,canvas.width,canvas.height);return}
  frame=requestAnimationFrame(render)
  if(t<0)return
- if(canvas.width!==innerWidth||canvas.height!==innerHeight){canvas.width=innerWidth;canvas.height=innerHeight}
- const rect=canvas.parentElement.getBoundingClientRect(),u=rect.width
- c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height)
+ const scale=Math.min(1,1024/Math.max(innerWidth,innerHeight))
+ const width=Math.round(innerWidth*scale),height=Math.round(innerHeight*scale)
+ if(!rect||canvas.width!==width||canvas.height!==height){
+ canvas.width=width;canvas.height=height
+ rect=canvas.parentElement.getBoundingClientRect()
+ }
+ const u=rect.width
+ c.setTransform(scale,0,0,scale,0,0);c.clearRect(0,0,innerWidth+1,innerHeight+1)
  c.translate(rect.left+u/2,rect.top+u/2);c.scale(u,u)
  c.globalCompositeOperation='source-over'
  for(const p of clouds){

@@ -4,28 +4,31 @@ export function Comet({x,y,a,b,knight,capture,color}){
  useEffect(()=>{
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
  const ctx=ref.current.getContext('2d'),begin=performance.now()
+ const size=Math.min(600,Math.ceil(ref.current.getBoundingClientRect().width)||480)
+ ref.current.width=ref.current.height=size
+ ctx.scale(size/800,size/800)
+ const theta=Math.atan2(b-y,a-x),sin=Math.sin(theta),cos=Math.cos(theta)
  let frame,seed=47
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
  const heat=capture?'#ff9b44':color==='w'?'#ffd977':'#8cfbff'
  const point=t=>[100*(x+(a-x)*t),100*(y+(b-y)*t)-(knight?170*t*(1-t):0)]
- const dust=Array.from({length:capture?164:84},(_,i)=>{
- const hit=i< (capture?100:24),p=rand(),angle=rand()*Math.PI*2,speed=hit?(25+rand()*145):10+rand()*40
+ const dust=Array.from({length:capture?74:32},(_,i)=>{
+ const hit=i< (capture?48:12),p=rand(),angle=rand()*Math.PI*2,speed=hit?(25+rand()*145):10+rand()*40
  return {origin:point(hit?1:p),delay:hit?.29+rand()*.06:p*.29,duration:.24+rand()*(hit?.62:.34),dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed,r:1+rand()*3,hit}
  })
  function draw(stamp){
  const t=(stamp-begin)/1000
  ctx.clearRect(0,0,800,800)
- if(t>1.3)return
+ if(t>1.22)return
  frame=requestAnimationFrame(draw)
  ctx.globalCompositeOperation='lighter'
  ctx.lineCap='round'
- for(const sign of [-1,1]){
+ if(t<.55)for(const sign of [-1,1]){
  ctx.beginPath()
  for(let k=0;k<=32;k++){
  const p=Math.max(0,Math.min(1,(t-.24+.24*k/32)/.31)),[u,v]=point(p)
  const wobble=Math.sin(p*10)*Math.sin(p*Math.PI)*21*sign
- const theta=Math.atan2(b-y,a-x)
- ctx.lineTo(u-Math.sin(theta)*wobble,v+Math.cos(theta)*wobble)
+ ctx.lineTo(u-sin*wobble,v+cos*wobble)
  }
  ctx.strokeStyle=heat;ctx.globalAlpha=.87;ctx.lineWidth=3;ctx.stroke()
  }
@@ -50,7 +53,7 @@ export function Comet({x,y,a,b,knight,capture,color}){
  frame=requestAnimationFrame(draw)
  return()=>cancelAnimationFrame(frame)
  },[x,y,a,b,knight,capture,color])
- return <canvas width="800" height="800" ref={ref} className="comet"/>
+ return <canvas ref={ref} className="comet"/>
 }
 export function Aurora(){
  return <div className="aurora" aria-hidden="true">

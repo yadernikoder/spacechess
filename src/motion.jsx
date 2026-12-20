@@ -9,14 +9,9 @@ export function Mark({grade,marks}){
 }
 export function Trail({move,black}){
  const [x,y]=locate(move.from,black),[a,b]=locate(move.to,black)
- const dx=(a-x)*100,dy=(b-y)*100
- const line='M '+x*100+' '+y*100+(move.piece==='n'?' q '+dx*.5+' '+(dy*.5-85)+' '+dx+' '+dy:' l '+dx+' '+dy)
  const cy=move.isEnPassant()?y:b
  return <div className="flight" aria-hidden="true">
- <Comet x={x} y={y} a={a} b={b} knight={move.piece==='n'} capture={!!move.captured} color={move.color}/><svg viewBox="0 0 800 800"><g fill="none" strokeLinecap="round">
- <path pathLength="1" d={line} stroke="#ffe087" strokeWidth="20" opacity=".55"/>
- <path pathLength="1" d={line} stroke="white" strokeWidth="5"/>
- </g></svg>
+ <Comet x={x} y={y} a={a} b={b} knight={move.piece==='n'} capture={!!move.captured} color={move.color}/>
  {move.captured&&<div className="vanish" style={{left:a*12.5+'%',top:cy*12.5+'%'}}><Piece p={{color:move.color==='w'?'b':'w',type:move.captured}}/></div>}
  <div className="splash" style={{left:a*12.5+'%',top:b*12.5+'%','--ink':move.captured?'#ff7448':'#fff3ab'}}>{Array.from({length:12},(_,i)=><i key={i} style={{rotate:i*30+'deg'}}/>)}</div>
  </div>

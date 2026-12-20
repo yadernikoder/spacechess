@@ -221,3 +221,18 @@ button.finale.surrender{--tone:#ffda91;--mist:#964b246e}
 @keyframes finBreak{0%{opacity:0;transform:translateY(0)}9%{opacity:1}100%{opacity:0;transform:translateY(var(--dist)) rotate(160deg)}}
 button.finale.still,button.finale.still *{animation:none}
 .finale.still .finStage i{display:none}
+/* Keep the moving surfaces close to the size of the board. */
+.aurora:before,.aurora:after{animation:none;inset:0}
+.stars i:nth-child(even){animation:none;opacity:.55}
+.aurora i{filter:none}
+.overlay,.scene,button.finale{backdrop-filter:none}
+.rays{width:112vmax;height:112vmax;animation:none}
+.comic:before{inset:0;animation:none}
+.popFX .prism{mix-blend-mode:normal}
+.popFX .orbit{filter:none}
+.popFX .inner{display:none}
+.flight,.popFX{contain:layout paint}
+.flight>svg{display:none}
+.land,.lively .leap{animation-duration:.27s;animation-timing-function:cubic-bezier(.25,.62,.4,1)}
+@keyframes dash{from{transform:translate(var(--x),var(--y))}to{transform:translate(0,0)}}
+@media(prefers-reduced-motion:reduce){.land,.lively .leap{animation:none}}

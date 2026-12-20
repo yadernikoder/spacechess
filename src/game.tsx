@@ -3,14 +3,14 @@
 import {Aurora} from './particles'
 import {memo,useState as state,useEffect as effect,useMemo,useRef} from 'react'
 import {MoonStar,Settings,Volume2,VolumeX,Plus,Users,History,RotateCw,Copy,Flag,ChevronLeft,ChevronRight,ChevronsLeft,ChevronsRight,Info,Clock3,X,Swords,Crown,RefreshCw,Sparkles,DoorOpen,Link2} from 'lucide-react'
-import {Evaluation} from './stockfish'
+import {Evaluation as Meter} from './stockfish'
 import {Mark,Trail,Reaction} from './motion'
 import {Fire} from './fire'
 import {Profile,Duel,Face,format,useCountdown} from './round'
 import {Chess} from '../chess.js'
 import {Piece,Sky,Castle} from './art'
-const Background=memo(Sky)
-import {guide,createRanker} from '../analyze.js'
+const Background=memo(Sky),Evaluation=memo(Meter)
+import {guide} from '../analyze.js'
 import {Finale} from './finale'
 const colors=Object.fromEntries(Object.entries(guide).map(([k,v])=>[k,v[0]]))
 const marks=Object.fromEntries(Object.entries(guide).map(([k,v])=>[k,v[1]]))
@@ -59,10 +59,12 @@ export default function Game({account,elo,username,signOut,send}){
  const [bar,showBar]=state(true),[labels,showLabels]=state(true)
  const cheats=room.cheats===true,casual=room.casual===true,analyze=cheats||casual,mode=cheats?'Cheats':casual?'Casual':'Normal'
  const withBar=cheats&&bar,withRatings=analyze&&labels
- options.current={movies:analyze&&movies,audio};current.current=room
+ current.current=room
  let {moves,side,ready}=room,n=moves.length,pos=cursor??n,online=!!room.code,black=(side==='b')!==rev
- const [chess,hist]=useMemo(()=>{let c=new Chess(),h=moves.slice(0,pos).map(m=>c.move(m));return [c,h]},[moves,pos])
- let turn=chess.turn(),previous=hist.at(-1),result=pos===n&&room.end|| (chess.isCheckmate()?(turn==='w'?'Black':'White')+' wins by checkmate':chess.isStalemate()?'Draw by stalemate':chess.isThreefoldRepetition()?'Draw by repetition':chess.isInsufficientMaterial()?'Draw by insufficient material':chess.isDraw()?'Draw by fifty-move rule':'')
+ const [live,all,gameOver]=useMemo(()=>{const c=new Chess();return [c,moves.map(m=>c.move(m)),c.isGameOver()]},[moves])
+ const [chess,hist]=useMemo(()=>pos===n?[live,all]:[new Chess(all[pos].before),all.slice(0,pos)],[all,pos])
+ options.current={movies:analyze&&movies,audio,live,all,cursor}
+ let turn=chess.turn(),previous=hist.at(-1),result=useMemo(()=>pos===n&&room.end|| (chess.isCheckmate()?(turn==='w'?'Black':'White')+' wins by checkmate':chess.isStalemate()?'Draw by stalemate':chess.isThreefoldRepetition()?'Draw by repetition':chess.isInsufficientMaterial()?'Draw by insufficient material':chess.isDraw()?'Draw by fifty-move rule':''),[chess,room.end,pos,n])
  const [burst,explode]=state(null)
  const [ending,finish]=state(null)
  function finale(loser){
@@ -96,12 +98,19 @@ export default function Game({account,elo,username,signOut,send}){
  }
  effect(()=>{if(!duel)return;let t=setTimeout(endIntro,duel.duration);return()=>clearTimeout(t)},[duel])
  effect(()=>{
- if(!time?.start||room.end)return
- const t=setInterval(()=>tick(Date.now()),65)
- return()=>clearInterval(t)
- },[time,room.end])
- useCountdown(liveTurn,remaining,!!(audio&&time?.start&&!startIn&&!room.end&&!busy),room.code||room.epoch)
- effect(()=>{if(expired&&!online&&!room.end)set({...room,clock:{...time,[liveTurn]:0,start:0},end:(liveTurn==='w'?'Black':'White')+' wins on time'})},[expired])
+ if(!time?.start||room.end||gameOver)return
+ let t
+ const update=()=>{
+ const stamp=Date.now(),delay=time.start-stamp-offset.current
+ const ms=delay>0?delay:time[liveTurn]+delay
+ tick(stamp)
+ if(ms>0)t=setTimeout(update,Math.max(16,ms%(ms<=10000?100:1000)+3))
+ }
+ update()
+ return()=>clearTimeout(t)
+ },[time,room.end,liveTurn,gameOver])
+ useCountdown(liveTurn,remaining,!!(audio&&time?.start&&!startIn&&!room.end&&!busy&&!gameOver),room.code||room.epoch)
+ effect(()=>{if(expired&&!gameOver&&!online&&!room.end)set({...room,clock:{...time,[liveTurn]:0,start:0},end:(liveTurn==='w'?'Black':'White')+' wins on time'})},[expired])
  effect(()=>{if(online&&room.players?.[side]){
  const elo=room.players[side].elo
  if(profile.elo!==elo){saveProfile(p=>({...p,elo}));}
@@ -114,7 +123,7 @@ export default function Game({account,elo,username,signOut,send}){
  if(introOn)beginDuel(pair)
  }
  let allowed=!result&&!startIn&&!expired&&cursor===null&&(!online||ready&&turn===side)
- let legal=select?chess.moves({square:select,verbose:true}):[],rating=grades[pos-1]
+ let legal=useMemo(()=>select?chess.moves({square:select,verbose:true}):[],[select,chess]),rating=grades[pos-1]
  function toastMsg(t){say(t);clearTimeout(toast.current);toast.current=setTimeout(()=>say(''),2800)}
  function cine(text,p,color,tag,grade){
  if(!options.current.movies)return
@@ -158,21 +167,21 @@ export default function Game({account,elo,username,signOut,send}){
  }catch{if(polling&&snapshot.code)disconnect(true);else toastMsg('Connection failed. Try again.')}
  finally{if(!polling){pending.current=false;block(false)}}
  }
- effect(()=>{if(online&&!room.end&&!chess.isGameOver()){let t=setInterval(async()=>{if(waiting.current||pending.current)return;waiting.current=true;try{await request('poll')}finally{waiting.current=false}},time?650:1500);return()=>clearInterval(t)}},[room,cursor])
+ effect(()=>{if(online&&!room.end&&!gameOver){let t=setInterval(async()=>{if(waiting.current||pending.current)return;waiting.current=true;try{await request('poll')}finally{waiting.current=false}},time?650:1000);return()=>clearInterval(t)}},[room,cursor])
  effect(()=>{
  rate([]);last.current=0;worker.current=null
  if(!analyze)return
- const w=createRanker();worker.current=w
+ const w=new Worker('./rank-worker.js?v=smooth11');worker.current=w
  w.onmessage=({data:g})=>{
  let r=current.current
  if(r.moves[g.index]!==g.san)return
  rate(a=>{let b=a.slice();b[g.index]=g;return b})
  if(g.index===r.moves.length-1&&!r.end&&g.index>=initial){
- let c=new Chess();let m=r.moves.map(s=>c.move(s)).at(-1)
- if(c.isGameOver())return
+ const {live:c,all,cursor}=options.current,m=all[g.index]
+ if(cursor!==null||!m||c.isGameOver())return
  let title={Bad:'NOT LIKE THIS!',Good:'NICE MOVE!', 'Missed Chance':'MISSED CHANCE!',Blunder:'OH NO. MY PIECE!',Brilliant:'GALAXY BRAIN!',Great:'WHAT A MOVE!',Terrible:'THAT HURT.',Wonderful:'WONDERFUL!',Best:'BEST MOVE!',Fork:'DOUBLE TROUBLE!',Worst:'WORST MOVE!', 'Slight Inaccuracy':'SO CLOSE!'}[g.grade]
  if(g.grade==='Brilliant')title='SAC THE '+names[g.sac||m.piece]+'!'
- if(g.grade==='Good'||g.grade==='Best'&&m.piece==='p'&&g.index<2)return
+ if(g.grade==='Good'||g.grade==='Best'||g.grade==='Slight Inaccuracy')return
  if(title)cine(title,{type:g.sac||m.piece,color:m.color},colors[g.grade],g.missed?'Mate in one • '+g.missed:g.grade+'   '+marks[g.grade],g.grade)
  }}
  let initial=n
@@ -180,8 +189,12 @@ export default function Game({account,elo,username,signOut,send}){
  },[room.code,room.epoch,analyze])
  effect(()=>{
  if(n>last.current){
- let c=new Chess(),m
- moves.forEach((s,index)=>{let fen=c.fen();m=c.move(s);if(index>=last.current)worker.current?.postMessage({index,fen,san:s})})
+ const c=live,m=all[n-1]
+ for(let index=last.current;index<n;index++){
+ const prior=all[index-1]
+ worker.current?.postMessage({index,fen:all[index].before,san:moves[index],
+ recaptured:prior?.to===all[index].to?prior?.captured:undefined})
+ }
  if(n===last.current+1&&!switching.current){
  faceoff(null);play(null)
  stopClip()
@@ -221,11 +234,17 @@ export default function Game({account,elo,username,signOut,send}){
  const stamp=Date.now()
  if(time&&stamp>=time.start+time[turn])return
  const next={...room,moves:[...moves,san]}
- if(time){let full=new Chess();next.moves.forEach(m=>full.move(m));next.clock={...time,[turn]:time[turn]-(stamp-time.start),start:full.isGameOver()?0:stamp};tick(stamp)}
+ if(time){
+ const key=c.fen().split(' ').slice(0,4).join(' ')+' '
+ const repeated=all.filter(m=>m.before.startsWith(key)).length>=2
+ next.clock={...time,[turn]:time[turn]-(stamp-time.start),start:c.isGameOver()||repeated?0:stamp}
+ tick(stamp)
+ }
  set(next)}
  }
  function tap(sq){
  if(!allowed){toastMsg(startIn?'Wait for the countdown':cursor!==null?'Return to live play':result||(!ready?'Share your lobby code first':'Waiting for your friend'));return}
+ if(scene?.grade)play(null)
  if(legal.some(m=>m.to===sq))move(select,sq)
  else pick(select!==sq&&chess.get(sq)?.color===turn?sq:'')
  }
@@ -237,20 +256,23 @@ export default function Game({account,elo,username,signOut,send}){
  }
  function copy(link){let v=link?location.origin+location.pathname+'#'+room.code:room.code;navigator.clipboard.writeText(v).then(()=>toastMsg(link?'Invite link copied':'Code copied'),()=>prompt('Copy invitation',v))}
  const reset=()=>online?replace({...empty,epoch:Date.now()}):fresh(seconds)
- return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>
- <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button className="mode" title="Game mode" disabled={busy} aria-pressed={analyze} onClick={()=>show('mode')}><Sparkles/>{mode}</button><button title="Sound" aria-pressed={audio} onClick={()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Settings" onClick={()=>show('settings')}><Settings/></button></header>
- {!online&&<div className="setup"><button onClick={()=>show('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>show('time')}><Clock3/>{seconds?format(seconds*1000):'Untimed'}</button></div>}
- <main className={withBar?'':'plain'}><section>{player(!black)}
- <div className="wrap">{withBar&&<Evaluation chess={chess} black={black}/>}
+ const boardTiles=useMemo(()=>(
  <div className={'board'+(burst?' rumble':'')+(analyze?' lively':'')}>{Array.from({length:64},(_,i)=>{
  let x=i%8,y=i>>3,sq='abcdefgh'[black?7-x:x]+(black?y+1:8-y),p=chess.get(sq),dest=previous?.to===sq,valid=legal.some(m=>m.to===sq)
  return <button key={sq} aria-label={sq+(p?' '+names[p.type]:'')} className={'tile '+((x+y)%2?'shade ':'')+(select===sq?'selected ':dest||sq===previous?.from?'last ':'')+(valid?(p?'target':'dot'):'')+(p?.type==='k'&&p.color===turn&&chess.inCheck()?' check':'')} onClick={()=>tap(sq)}
  onDragStart={e=>{if(!allowed||p?.color!==turn){e.preventDefault();return}pick(sq);start.current=sq;e.dataTransfer.setData('text/plain',sq)}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(valid&&start.current===select)move(select,sq)}}>
  {!x&&<small>{sq[1]}</small>}{y===7&&<em>{sq[0]}</em>}
  {p&&<div draggable={true} key={dest?pos:'p'} className={burst?.square===sq?'doomed':dest?'land'+(previous.piece==='n'?' leap':''):''} style={dest?{'--x':(previous.from.charCodeAt(0)-sq.charCodeAt(0))*(black?-100:100)+'%','--y':(sq[1]-previous.from[1])*(black?-100:100)+'%'}:{}}><Piece p={p}/></div>}
- {withRatings&&dest&&rating&&<b className={scene?.grade&&casual?"badgeDelay":""} title={rating.missed?'Missed Chance • '+rating.missed:rating.detail||rating.grade} style={{background:colors[rating.grade]}}><Mark grade={rating.grade} marks={marks}/></b>}</button>})}</div>
+ {withRatings&&dest&&rating&&<b className={scene?.grade&&analyze?"badgeDelay":""} title={rating.missed?'Missed Chance • '+rating.missed:rating.detail||rating.grade} style={{background:colors[rating.grade]}}><Mark grade={rating.grade} marks={marks}/></b>}</button>})}</div>
+ ),[room,chess,black,select,allowed,busy,burst,withRatings,rating,scene,analyze,cursor,!!startIn])
+ return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>
+ <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button className="mode" title="Game mode" disabled={busy} aria-pressed={analyze} onClick={()=>show('mode')}><Sparkles/>{mode}</button><button title="Sound" aria-pressed={audio} onClick={()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Settings" onClick={()=>show('settings')}><Settings/></button></header>
+ {!online&&<div className="setup"><button onClick={()=>show('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>show('time')}><Clock3/>{seconds?format(seconds*1000):'Untimed'}</button></div>}
+ <main className={withBar?'':'plain'}><section>{player(!black)}
+ <div className="wrap">{withBar&&<Evaluation chess={chess} black={black}/>}
+ {boardTiles}
  {analyze&&previous&&cursor===null&&!result&&<Trail key={pos} move={previous} black={black}/>}
- {casual&&scene?.grade&&previous&&cursor===null&&!result&&<Reaction key={scene.id} move={previous} black={black} scene={scene} marks={marks}/>}
+ {analyze&&scene?.grade&&previous&&cursor===null&&!result&&<Reaction key={scene.id} move={previous} black={black} scene={scene} marks={marks}/>}
  {burst&&<KingBurst square={burst.square} color={burst.color} black={black}/>}</div>{player(black)}</section>
  <aside><article className="lobby"><Castle/><div className="intro"><small><Swords size={16}/> {online?mode.toUpperCase()+' LOBBY':'MULTIPLAYER'}</small><h1>{online?'Lobby '+room.code:'Play with friends'}</h1></div>
  {online?<><button className="primary" onClick={()=>copy(true)}><Link2/>Copy invite link</button><button onClick={()=>copy(false)}><Copy/>Copy code</button></>:<><button className="primary" onClick={()=>n?show('create'):request('create')} disabled={busy}><Plus/>Create lobby</button><button onClick={()=>show('join')}><Users/>Join lobby</button></>}</article>
@@ -283,5 +305,5 @@ export default function Game({account,elo,username,signOut,send}){
  {startIn>0&&!duel&&<div className="toast count">Starts in {Math.ceil(startIn/1000)}</div>}
  {ending&&<Finale ending={ending} close={()=>finish(null)}/>}
  {duel&&<Duel pair={duel.players} close={endIntro}/>}
- {casual&&scene?.grade?null:scene&&time?.start&&!result?<button className="reaction" style={{color:scene.color}} onClick={()=>{stopClip();play(null)}}>{scene.text} · {scene.tag}</button>:scene&&<Scene key={scene.id} scene={scene} close={()=>{stopClip();play(null)}}/>}</>
+ {analyze&&scene?.grade?null:scene&&time?.start&&!result?<button className="reaction" style={{color:scene.color}} onClick={()=>{stopClip();play(null)}}>{scene.text} · {scene.tag}</button>:scene&&<Scene key={scene.id} scene={scene} close={()=>{stopClip();play(null)}}/>}</>
 }

@@ -13,6 +13,28 @@ const {createRanker}=await import('./analyze.js'),{Chess}=await import('./chess.
 const w=createRanker()
 
 const assert=require('node:assert/strict')
+const {safeFork,gradePosition}=await import('./analyze.js')
+for(const [fen,san,expected] of [
+ ['3k4/8/8/4r3/1N6/8/8/6K1 w - - 0 1','Nc6+',true],
+ ['3k4/1p6/8/4r3/1N6/8/8/6K1 w - - 0 1','Nc6+',false], // b7 pawn
+ ['3k4/1p6/8/1B2r3/1N6/8/8/6K1 w - - 0 1','Nc6+',false], // defended knight
+ ['3k4/2p5/8/4r3/1N6/8/8/6K1 w - - 0 1','Nc6+',true],
+ ['3k4/1p6/8/4r3/1N6/8/8/1R4K1 w - - 0 1','Nc6+',false],
+ ['1k6/1p1r4/8/4r3/1N6/8/8/1R4K1 w - - 0 1','Nc6',true], // b7 pawn pinned
+ ['6k1/8/8/3r1r2/3p4/8/4P3/6K1 w - - 0 1','e4',false], // en passant
+ ['6k1/8/8/3r1r2/8/8/4P3/6K1 w - - 0 1','e4',true],
+ ['4r1k1/8/8/3n1n2/8/4P3/8/4K3 w - - 0 1','e4',false] // pinned attacker
+]){
+ const c=new Chess(fen),m=c.move(san)
+ assert.equal(safeFork(c,m),expected,fen)
+ const g=gradePosition({fen,san},[{move:m.from+m.to,value:0}])
+ assert.equal(g.grade==='Fork'||g.extra.includes('Fork'),expected,fen)
+}
+console.log('Safe fork tests passed')
+const trade=new Chess()
+for(const move of ['e4','e5','Nf3','Nc6','Bb5','a6','Bxc6'])trade.move(move)
+assert.equal(gradePosition({fen:trade.fen(),san:'dxc6',recaptured:'n'},[{move:'d7c6',value:10},{move:'b7c6',value:4}]).grade,'Best')
+console.log('Equal recapture test passed')
 const games=[
  ['5r1k/6pp/4Q2N/8/8/8/8/6K1 w - - 0 1','Qg8+','Brilliant'],
  ['3k4/8/8/4r3/1N6/8/8/6K1 w - - 0 1','Nc6+','Fork'],
