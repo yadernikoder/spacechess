@@ -10,8 +10,10 @@ import {Profile,Duel,Face,format,useCountdown} from './round'
 import {Chess} from '../chess.js'
 import {Piece,Sky,Castle} from './art'
 const Background=memo(Sky)
-const colors={Good:'#91e8a0',Great:'#70bfff',Brilliant:'#46f9e3',Confusing:'#cf99ff',Bad:'#ffda6c',Terrible:'#ff914f',Blunder:'#ff627e','Missed Chance':'#ffab76'}
-const marks={Good:'✓',Great:'!',Brilliant:'!!',Confusing:'?!',Bad:'?',Terrible:'×',Blunder:'??','Missed Chance':'M'}
+import {guide,createRanker} from '../analyze.js'
+import {Finale} from './finale'
+const colors=Object.fromEntries(Object.entries(guide).map(([k,v])=>[k,v[0]]))
+const marks=Object.fromEntries(Object.entries(guide).map(([k,v])=>[k,v[1]]))
 const names={r:'ROOK',q:'QUEEN',n:'KNIGHT',b:'BISHOP',k:'KING',p:'PAWN'}
 const empty={moves:[],side:'w'}
 let ac
@@ -62,6 +64,16 @@ export default function Game({account,elo,username,signOut,send}){
  const [chess,hist]=useMemo(()=>{let c=new Chess(),h=moves.slice(0,pos).map(m=>c.move(m));return [c,h]},[moves,pos])
  let turn=chess.turn(),previous=hist.at(-1),result=pos===n&&room.end|| (chess.isCheckmate()?(turn==='w'?'Black':'White')+' wins by checkmate':chess.isStalemate()?'Draw by stalemate':chess.isThreefoldRepetition()?'Draw by repetition':chess.isInsufficientMaterial()?'Draw by insufficient material':chess.isDraw()?'Draw by fifty-move rule':'')
  const [burst,explode]=state(null)
+ const [ending,finish]=state(null)
+ function finale(loser){
+ endIntro();play(null);show('');say('');pick('')
+ const animated=movies&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+ finish({loser,animated})
+ if(options.current.audio){
+ clip('end','board')
+ if(animated)sound(loser?[392,330,262,196]:[392,587,784,1175])
+ }
+ }
  effect(()=>{
  if(!burst)return
  const blast=setTimeout(()=>{if(options.current.audio)clip('blast','blast')},320)
@@ -124,7 +136,7 @@ export default function Game({account,elo,username,signOut,send}){
  if(/^[A-F0-9]{8}$/.test(id)){input(id);if(localStorage[account+':seat:'+id])request('poll',{},id);else show('join')}
  },[])
  function replace(r){
- explode(null)
+ explode(null);finish(null)
  endIntro();stopClip('board')
  set(r);pick('');seek(null);show('');flip(false);play(null);disconnect(false);promote(null)
  history.replaceState(null,'',location.pathname+(r.code?'#'+r.code:''))
@@ -150,7 +162,7 @@ export default function Game({account,elo,username,signOut,send}){
  effect(()=>{
  rate([]);last.current=0;worker.current=null
  if(!analyze)return
- const w=new Worker('./analyze.js',{type:'module'});worker.current=w
+ const w=createRanker();worker.current=w
  w.onmessage=({data:g})=>{
  let r=current.current
  if(r.moves[g.index]!==g.san)return
@@ -158,9 +170,9 @@ export default function Game({account,elo,username,signOut,send}){
  if(g.index===r.moves.length-1&&!r.end&&g.index>=initial){
  let c=new Chess();let m=r.moves.map(s=>c.move(s)).at(-1)
  if(c.isGameOver())return
- let title={Bad:'NOT LIKE THIS!',Good:'NICE MOVE!', 'Missed Chance':'MISSED CHANCE!',Blunder:'OH NO. MY PIECE!',Brilliant:'GALAXY BRAIN!',Great:'WHAT A MOVE!',Terrible:'THAT HURT.',Confusing:'THE PLOT THICKENS…'}[g.grade]
+ let title={Bad:'NOT LIKE THIS!',Good:'NICE MOVE!', 'Missed Chance':'MISSED CHANCE!',Blunder:'OH NO. MY PIECE!',Brilliant:'GALAXY BRAIN!',Great:'WHAT A MOVE!',Terrible:'THAT HURT.',Wonderful:'WONDERFUL!',Best:'BEST MOVE!',Fork:'DOUBLE TROUBLE!',Worst:'WORST MOVE!', 'Slight Inaccuracy':'SO CLOSE!'}[g.grade]
  if(g.grade==='Brilliant')title='SAC THE '+names[g.sac||m.piece]+'!'
- if(g.grade==='Good')return
+ if(g.grade==='Good'||g.grade==='Best'&&m.piece==='p'&&g.index<2)return
  if(title)cine(title,{type:g.sac||m.piece,color:m.color},colors[g.grade],g.missed?'Mate in one • '+g.missed:g.grade+'   '+marks[g.grade],g.grade)
  }}
  let initial=n
@@ -179,7 +191,8 @@ export default function Game({account,elo,username,signOut,send}){
  const king=c.board().flat().find(v=>v?.type==='k'&&v.color===c.turn())
  explode({square:king.square,color:king.color,p,result})
 
- }else if(c.isGameOver()){if(options.current.audio)clip('end','board');cine('DRAW',p,'#ffdb89',result)}
+ }else if(c.isStalemate())finale(null)
+ else if(c.isGameOver()){if(options.current.audio)clip('end','board');cine('DRAW',p,'#ffdb89',result)}
  else if(m.promotion)cine('LEVEL UP!',p,'#f3a7ff','Promotion')
  else if(m.isKingsideCastle()||m.isQueensideCastle())cine('FORTRESS MODE',p,'#afa2ff','Castling')
  else if(m.isEnPassant())cine('WHERE DID IT GO?',p,'#94ebfc','En passant')
@@ -197,7 +210,7 @@ export default function Game({account,elo,username,signOut,send}){
  if(introOn&&duration>500)beginDuel(pair,duration)
  }
  },[ready,room.code])
- effect(()=>{if(room.end){endIntro();play(null);show('');if(options.current.audio)clip('end','board')}},[room.end])
+ effect(()=>{if(room.end?.endsWith('by resignation'))finale(room.end.startsWith('White')?'b':'w');else if(room.end){endIntro();play(null);show('');if(options.current.audio)clip('end','board')}},[room.end])
  function move(from,to,promotion){
  if(!allowed||busy)return
  let obj={from,to,promotion}
@@ -235,18 +248,18 @@ export default function Game({account,elo,username,signOut,send}){
  onDragStart={e=>{if(!allowed||p?.color!==turn){e.preventDefault();return}pick(sq);start.current=sq;e.dataTransfer.setData('text/plain',sq)}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(valid&&start.current===select)move(select,sq)}}>
  {!x&&<small>{sq[1]}</small>}{y===7&&<em>{sq[0]}</em>}
  {p&&<div draggable={true} key={dest?pos:'p'} className={burst?.square===sq?'doomed':dest?'land'+(previous.piece==='n'?' leap':''):''} style={dest?{'--x':(previous.from.charCodeAt(0)-sq.charCodeAt(0))*(black?-100:100)+'%','--y':(sq[1]-previous.from[1])*(black?-100:100)+'%'}:{}}><Piece p={p}/></div>}
- {withRatings&&dest&&rating&&<b className={scene?.grade&&casual?"badgeDelay":""} title={rating.missed?'Missed Chance • '+rating.missed:rating.grade} style={{background:colors[rating.grade]}}><Mark grade={rating.grade} marks={marks}/></b>}</button>})}</div>
+ {withRatings&&dest&&rating&&<b className={scene?.grade&&casual?"badgeDelay":""} title={rating.missed?'Missed Chance • '+rating.missed:rating.detail||rating.grade} style={{background:colors[rating.grade]}}><Mark grade={rating.grade} marks={marks}/></b>}</button>})}</div>
  {analyze&&previous&&cursor===null&&!result&&<Trail key={pos} move={previous} black={black}/>}
  {casual&&scene?.grade&&previous&&cursor===null&&!result&&<Reaction key={scene.id} move={previous} black={black} scene={scene} marks={marks}/>}
  {burst&&<KingBurst square={burst.square} color={burst.color} black={black}/>}</div>{player(black)}</section>
  <aside><article className="lobby"><Castle/><div className="intro"><small><Swords size={16}/> {online?mode.toUpperCase()+' LOBBY':'MULTIPLAYER'}</small><h1>{online?'Lobby '+room.code:'Play with friends'}</h1></div>
  {online?<><button className="primary" onClick={()=>copy(true)}><Link2/>Copy invite link</button><button onClick={()=>copy(false)}><Copy/>Copy code</button></>:<><button className="primary" onClick={()=>n?show('create'):request('create')} disabled={busy}><Plus/>Create lobby</button><button onClick={()=>show('join')}><Users/>Join lobby</button></>}</article>
  <article className="history"><h2><History/>Move history<button title="Move ratings" onClick={()=>show('ratings')}><Info/></button></h2>
- <div ref={log} className="log">{!n?<div className="blank"><Swords size={37}/><b>{online&&!ready?'Waiting for a friend':'No moves yet'}</b><span>{online&&!ready?'Share your invite link to start.':'White makes the first move.'}</span></div>:Array.from({length:Math.ceil(n/2)},(_,i)=><div className="row" key={i}>{i+1}.{[2*i,2*i+1].map(j=>{let g=grades[j]?.grade;return moves[j]&&<button key={j} className={j===pos-1?'current':''} onClick={()=>visit(j+1)}>{moves[j]} {withRatings&&<small className="rated" style={{color:colors[g]}}>{g&&<Mark grade={g} marks={marks}/> } {grades[j]?.missed?'Missed Chance · '+grades[j].missed:g||'…'}</small>}</button>})}</div>)}</div>
+ <div ref={log} className="log">{!n?<div className="blank"><Swords size={37}/><b>{online&&!ready?'Waiting for a friend':'No moves yet'}</b><span>{online&&!ready?'Share your invite link to start.':'White makes the first move.'}</span></div>:Array.from({length:Math.ceil(n/2)},(_,i)=><div className="row" key={i}>{i+1}.{[2*i,2*i+1].map(j=>{let g=grades[j]?.grade;return moves[j]&&<button key={j} title={grades[j]?.detail} className={j===pos-1?'current':''} onClick={()=>visit(j+1)}>{moves[j]} {withRatings&&<small className="rated" style={{color:colors[g]}}>{g&&<Mark grade={g} marks={marks}/> } {grades[j]?.missed?'Missed Chance · '+grades[j].missed:g||'…'}</small>}{withRatings&&grades[j]?.extra?.filter(v=>v!=='Best'||['Bad','Terrible','Slight Inaccuracy','Blunder','Worst'].includes(g)).map(v=><small key={v} style={{color:colors[v]}}>{v}</small>)}</button>})}</div>)}</div>
  <nav>{[ChevronsLeft,ChevronLeft,ChevronRight,ChevronsRight].map((I,i)=><button key={i} title={['Start','Previous','Next','Latest'][i]} disabled={i<2?!pos:pos===n} onClick={()=>visit([0,pos-1,pos+1,n][i])}><I/></button>)}</nav></article>
  <footer>{!online&&!result&&cursor===null&&<button className="resign" onClick={()=>show('resign')}><Flag/>Resign</button>}<button title="Flip board" onClick={()=>flip(!rev)}><RotateCw/>Flip</button><button className={online&&ready&&!result&&cursor===null?'resign':''} onClick={()=>cursor!==null?visit(n):show(online?(ready&&!result?'resign':'leave'):'reset')}>{online?<Flag/>:<RefreshCw/>}{cursor!==null?'Live':online?(ready&&!result?'Resign':'Leave'):'New game'}</button></footer>
  </aside></main>
- {!burst&&(msg||offline||result||cursor!==null)&&<button className="toast" onClick={()=>cursor!==null?visit(n):result?show(online?'leave':'reset'):say('')}>{msg||(offline?'Reconnecting…':result||'Reviewing • Return to game')}</button>}
+ {!burst&&!ending&&(msg||offline||result||cursor!==null)&&<button className="toast" onClick={()=>cursor!==null?visit(n):result?show(online?'leave':'reset'):say('')}>{msg||(offline?'Reconnecting…':result||'Reviewing • Return to game')}</button>}
  {modal&&<div className="overlay" onClick={()=>show('')}><article onClick={e=>e.stopPropagation()}><button title="Close" className="close" onClick={()=>show('')}><X/></button>
  <h2>{{profile:'Player profile',time:'Time control',mode:'Game mode',cinema:'Cutscene theater',ratings:'Move ratings',join:'Join lobby',settings:'Settings',promotion:'Promote pawn',reset:'New local game?',resign:'Resign game?',leave:'Leave lobby?',create:'Start online game?'}[modal]}</h2>
  {modal==='profile'?<Profile profile={profile} save={p=>{localStorage['nickname:'+account]=p.name;localStorage['picture:'+account]=p.pic;saveProfile(p);show('')}}/>:
@@ -262,12 +275,13 @@ export default function Game({account,elo,username,signOut,send}){
  <button className="pref" aria-pressed={introOn} onClick={()=>{localStorage.duel=introOn?'off':'on';introSet(!introOn)}}>Opening standoff<span>{introOn?'On':'Off'}</span></button>
  <button onClick={()=>beginDuel(pair)}>Preview standoff</button>
  <button onClick={()=>show('ratings')}><Info/>All move ratings</button><button className="primary" onClick={()=>show('')}>Done</button></>:
- modal==='ratings'?<><p>Casual and Cheats show ratings after each move. Stockfish 19 Lite evaluates the board in Cheats mode. Positive scores favor White. Move badges use a separate quick analysis that can miss deeper tactics.</p><a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener" style={{color:'#cbb2ff'}}>Stockfish source · GPL v3</a>{Object.keys(colors).map((g,i)=><p key={g}><b style={{color:colors[g]}}><Mark grade={g} marks={marks}/> {g}</b> · {['Solid move','Standout choice','Strong sacrifice','Slight setback','Missed opportunity','Costly mistake','Major loss','Passed up mate in one'][i]}</p>)}</>:
- modal==='cinema'?<>{[['NOT LIKE THIS!','b','Bad'],['MISSED CHANCE!','k','Missed Chance'],['THAT HURT.','p','Terrible'],['WHAT A MOVE!','p','Great'],['SAC THE BISHOP!','b','Brilliant'],['SAC THE ROOK!','r','Brilliant'],['SAC THE QUEEN!','q','Brilliant'],['SAC THE KNIGHT!','n','Brilliant'],['OH NO. MY PIECE!','b','Blunder'],['THE PLOT THICKENS…','p','Confusing'],['CHECKMATE!','k','Checkmate']].map(([text,type,tag])=><button key={text} onClick={()=>cine(text,{type,color:'w'},colors[tag]||'#ffdb89',tag+' '+(marks[tag]||''))}>{text}</button>)}</>:modal==='settings'?<><button onClick={()=>show('mode')}><Sparkles/>Game mode · {mode}</button>{analyze&&movies&&<button onClick={()=>show('cinema')}><Swords/>Cutscene theater</button>}<button onClick={()=>show('ratings')}><Info/>Move ratings</button><p>Play both colors locally or create an online game with a friend.</p><button className="signout" onClick={signOut}>Log out · {username}</button></>:
+ modal==='ratings'?<><p>Casual and Cheats show ratings after each move. Stockfish 19 Lite compares all legal moves in a short search. The deeper Cheats bar can disagree. Positive bar scores favor White. A missed mate or a dropped piece takes priority over Worst. Hover over a move for its engine rank.</p><a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener" style={{color:'#cbb2ff'}}>Stockfish source · GPL v3</a>{Object.keys(colors).map((g,i)=><p key={g}><b style={{color:colors[g]}}><Mark grade={g} marks={marks}/> {g}</b> · {guide[g][2]}</p>)}</>:
+ modal==='cinema'?<><button onClick={()=>finale('b')}>RESIGNATION</button><button onClick={()=>finale(null)}>STALEMATE</button>{[['NOT LIKE THIS!','b','Bad'],['MISSED CHANCE!','k','Missed Chance'],['THAT HURT.','p','Terrible'],['WHAT A MOVE!','p','Great'],['SAC THE BISHOP!','b','Brilliant'],['SAC THE ROOK!','r','Brilliant'],['SAC THE QUEEN!','q','Brilliant'],['SAC THE KNIGHT!','n','Brilliant'],['OH NO. MY PIECE!','b','Blunder'],['SO CLOSE!','p','Slight Inaccuracy'],['WONDERFUL!','q','Wonderful'],['BEST MOVE!','p','Best'],['DOUBLE TROUBLE!','n','Fork'],['WORST MOVE!','p','Worst'],['CHECKMATE!','k','Checkmate']].map(([text,type,tag])=><button key={text} onClick={()=>cine(text,{type,color:'w'},colors[tag]||'#ffdb89',tag+' '+(marks[tag]||''))}>{text}</button>)}</>:modal==='settings'?<><button onClick={()=>show('mode')}><Sparkles/>Game mode · {mode}</button>{analyze&&movies&&<button onClick={()=>show('cinema')}><Swords/>Cutscene theater</button>}<button onClick={()=>show('ratings')}><Info/>Move ratings</button><p>Play both colors locally or create an online game with a friend.</p><button className="signout" onClick={signOut}>Log out · {username}</button></>:
  modal==='promotion'?<nav>{['q','r','b','n'].map(t=><button key={t} title={names[t]} onClick={()=>move(promotion.from,promotion.to,t)}><Piece p={{type:t,color:turn}}/></button>)}</nav>:
  <><p>{modal==='resign'?(online?'Your friend wins this game.':(turn==='w'?'White':'Black')+' resigns and the other side wins.'):online?'Return to local play.':'This will replace your current game.'}</p><button className="primary" disabled={busy} onClick={()=>{show('');if(modal==='resign'&&!online){pick('');set({...room,clock:time?{...time,[turn]:remaining,start:0}:null,end:(turn==='w'?'Black':'White')+' wins by resignation'})}else if(modal==='resign'||modal==='create')request(modal);else reset()}}>Confirm</button></>}
  </article></div>}
  {startIn>0&&!duel&&<div className="toast count">Starts in {Math.ceil(startIn/1000)}</div>}
+ {ending&&<Finale ending={ending} close={()=>finish(null)}/>}
  {duel&&<Duel pair={duel.players} close={endIntro}/>}
  {casual&&scene?.grade?null:scene&&time?.start&&!result?<button className="reaction" style={{color:scene.color}} onClick={()=>{stopClip();play(null)}}>{scene.text} · {scene.tag}</button>:scene&&<Scene key={scene.id} scene={scene} close={()=>{stopClip();play(null)}}/>}</>
 }

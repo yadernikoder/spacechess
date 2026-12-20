@@ -1,73 +1,111 @@
 import {Chess} from './chess.js'
-const value={p:100,n:320,b:330,r:510,q:930,k:0}
-function score(c){
- let total=0
- for(let i=0;i<120;i++){
- if(i&8){i+=7;continue}
- let p=c._board[i];if(!p)continue
- let x=i%16,y=p.color==='w'?7-(i>>4):i>>4
- let center=7-Math.abs(x-3.5)-Math.abs(y-3.5)
- let pos={p:y*7+center*5,n:center*11,b:center*6,r:y*2,q:center*2,k:-center*7+(y===0&&(x===6||x===2)?38:0)}[p.type]
- total+=(value[p.type]+pos)*(p.color==='w'?1:-1)
- }
- return total*(c.turn()==='w'?1:-1)
+
+export const guide={
+ Brilliant:['#46f9e3','!!','A sound piece sacrifice for an advantage or forced mate'],
+ Wonderful:['#f9ce62','★','The only clear win, at least two pawns ahead of the next move'],
+ Great:['#70bfff','!','A difficult standout move, free capture or only way to stay equal'],
+ Best:['#93ed8c','◆','One of the top three Stockfish lines without a significant loss'],
+ Fork:['#ef9cff','⑂','One piece attacks two or more valuable targets'],
+ Good:['#91e8a0','✓','Keeps the position close to the best line'],
+ 'Slight Inaccuracy':['#ffe790','?!','Gives up 0.4 to under 1 pawn of evaluation'],
+ Bad:['#ffba63','?','Gives up 1 to 2 pawns of evaluation'],
+ Terrible:['#ff914f','×','A bigger swing or a move into a nearly lost position'],
+ Blunder:['#ff627e','??','Gives away a piece without enough compensation'],
+ Worst:['#e88aff','☠','The single lowest evaluated move with a significant loss'],
+ 'Missed Chance':['#ffab76','M','Missed a checkmate in one']
 }
-const priority=m=>m.promotion?10000:m.captured?10*value[m.captured]-value[m.piece]:0
-function mateInTwo(c){
- for(let a of c._moves()){
- c._makeMove(a)
- const win=c.inCheck()&&c._moves().every(b=>{
- c._makeMove(b)
- const mate=c._moves().some(d=>{
- c._makeMove(d);const ok=c.isCheckmate();c._undoMove();return ok})
- c._undoMove();return mate})
- c._undoMove();if(win)return true
- }
- return false
-}
-function search(c,d,a,b){
- if(d<=-2)return score(c)
- let list=c._moves()
- if(!list.length)return c.inCheck()?-20000-d:0
- if(d<=0&&!c.inCheck()){
- a=Math.max(a,score(c));if(a>=b)return a
- list=list.filter(m=>m.captured||m.promotion)
- }
- list.sort((x,y)=>priority(y)-priority(x))
- for(let m of list){
- c._makeMove(m)
- let s=-search(c,d-1,-b,-a)
- c._undoMove()
- a=Math.max(a,s);if(a>=b)break
- }
- return a
-}
-self.onmessage=({data:{fen,san,index}})=>{
- const c=new Chess(fen),sign=c.turn()==='w'?1:-1
- const move=c.move(san),end=c.isGameOver()
- const offers=c._moves().filter(m=>m.captured&&value[m.captured]-(value[move.captured]||0)>=200)
- let sac,trap=false
- for(const reply of offers.sort((a,b)=>value[b.captured]-value[a.captured])){
- c._makeMove(reply)
- const forced=mateInTwo(c)
- const loose=!c.isAttacked('abcdefgh'[reply.to%16]+(8-(reply.to>>4)),c.turn())||value[reply.captured]>value[reply.piece]+100
- c._undoMove()
- if(forced||loose&&reply.to===(8-Number(move.to[1]))*16+move.to.charCodeAt(0)-97){sac=reply.captured;trap=forced;break}
- }
- const risk=!!sac
- const walkedIntoMate=move.captured&&mateInTwo(c)
- const actual=end?(c.isCheckmate()?20002:0):walkedIntoMate?-20000:trap?Math.min(...c._moves().map(m=>{
- c._makeMove(m);let s=mateInTwo(c)?20000:search(c,2,-30000,30000);c._undoMove();return s
- })):-search(c,2,-30000,30000)
+const val={k:10000,q:900,r:500,b:320,n:320,p:100}
+const uci=m=>m.from+m.to+(m.promotion||'')
+function exposed(board,color){
+ const fen=board.fen().split(' ')
+ if(fen[1]!==color){fen[1]=color;fen[3]='-'}
+ const c=new Chess(fen.join(' '))
+ const result=new Map()
+ for(const m of c.moves({verbose:true})){
+ if(!m.captured||m.captured==='k')continue
+ c.move(m)
+ const trade=c.moves({verbose:true}).some(r=>r.to===m.to&&r.captured)?val[m.promotion||m.piece]:0
  c.undo()
- const missed=move.san.endsWith('#')?undefined:c.moves().find(m=>m.endsWith('#'))
- let alt=-30000
- for(const m of c._moves()){
- c._makeMove(m)
- if(c.fen()!==move.after)alt=Math.max(alt,-search(c,2,-30000,-alt))
- c._undoMove()
+ const gain=val[m.captured]-trade
+ if(gain>(result.get(m.to)||0))result.set(m.to,gain)
  }
- let loss=alt-actual
- let grade=missed?'Missed Chance':trap&&actual>=-60&&loss<80?'Brilliant':loss>=300?'Blunder':loss>=175?'Terrible':loss>=85?'Bad':loss>=45?'Confusing':loss<=10&&risk&&actual>=-40?'Brilliant':actual>19000||loss<=-60?'Great':'Good'
- self.postMessage({index,grade,sac,missed,eval:Math.min(99,Math.max(-99,actual*sign/100)),san})
+ return result
+}
+export function gradePosition({fen,san,index},lines){
+ const c=new Chess(fen),before=new Chess(fen),move=c.move(san)
+ const missed=move.san.endsWith('#')?null:before.moves().find(s=>s.endsWith('#'))
+ const rank=lines.findIndex(l=>l.move===uci(move))
+ const actual=lines[rank].value,loss=lines[0].value-actual
+ const gap=rank===0&&lines.length>1?actual-lines[1].value:0
+ const second=lines[1]?.value
+ const reply=c.moves({verbose:true})
+ const free=move.captured&&!reply.some(r=>r.to===move.to&&r.captured)
+ const targets=c.board().flat().filter(p=>p&&p.color===c.turn()&&p.type!=='p'&&c.attackers(p.square,move.color).includes(move.to))
+ const fork=targets.length>=2
+ let sac
+ if(!c.isGameOver()){
+ const old=before.inCheck()?new Map():exposed(before,c.turn())
+ const offered=exposed(c,c.turn())
+ for(const [sq,gain] of offered){
+ const type=c.get(sq).type
+ if(type==='p'||gain-(val[move.captured]||0)-(move.promotion?val[move.promotion]-100:0)<150)continue
+ if(sq!==move.to&&(old.get(sq)||0)>=gain)continue
+ if(!sac||val[type]>val[sac])sac=type
+ }
+ }
+ const last=rank>0&&rank===lines.length-1&&lines[rank-1].value>actual
+ const worst=last&&loss>=40
+ const grade=missed?'Missed Chance':
+ sac&&actual>=80&&loss<40?'Brilliant':
+ gap>=200&&actual>=300&&second<200?'Wonderful':
+ sac&&loss>=150?'Blunder':
+ worst?'Worst':
+ loss>200||loss>=100&&actual<=-300&&lines[0].value>-200?'Terrible':
+ loss>=100?'Bad':loss>=40?'Slight Inaccuracy':
+ fork?'Fork':
+ free||gap>=90||gap>=50&&Math.abs(actual)<=40&&second<=-60?'Great':
+ rank<3?'Best':'Good'
+ const extra=[fork&&'Fork',last&&'Worst',rank<3&&'Best'].filter(x=>x&&x!==grade)
+ const detail=[grade,...extra,'Stockfish #'+(rank+1)+' of '+lines.length].join(' · ')
+ return {index,san,grade,sac,missed,worst,rank:rank+1,loss,detail,extra}
+}
+
+// Use only complete MultiPV iterations so every legal move is compared at the same depth.
+export function createRanker(){
+ const sf=new Worker('./engine/stockfish-19-lite-single.js')
+ const queue=[]
+ let ready=false,job,lines,complete,depth,failed=false
+ const api={postMessage(data){if(failed)return unavailable(data);queue.push(data);start()},terminate(){sf.terminate()}}
+ function unavailable(data){api.onmessage?.({data:{...data,grade:'Unavailable'}})}
+ function start(){
+ if(!ready||job||!queue.length)return
+ job=queue.pop()
+ job.count=new Chess(job.fen).moves().length
+ lines=[];complete=null;depth=0
+ sf.postMessage('setoption name MultiPV value '+job.count)
+ sf.postMessage('position fen '+job.fen)
+ sf.postMessage('go depth 10 movetime 950')
+ }
+ sf.onerror=()=>{failed=true;sf.terminate();if(job)unavailable(job);queue.splice(0).forEach(unavailable)}
+ sf.onmessage=({data:s})=>{
+ if(typeof s!=='string')return
+ if(s==='uciok'){sf.postMessage('setoption name Hash value 16');sf.postMessage('isready');return}
+ if(s==='readyok'){ready=true;start();return}
+ if(!job)return
+ if(s.startsWith('bestmove')){
+ try{
+ if(complete)api.onmessage({data:gradePosition(job,complete)})
+ else unavailable(job)
+ }catch(e){console.warn(e);unavailable(job)}
+ job=null;start();return
+ }
+ const m=s.match(/^info depth (\d+).*? multipv (\d+) score (cp|mate) (-?\d+) .*?\bpv (\S+)/)
+ if(!m||/upperbound|lowerbound/.test(s))return
+ if(depth!==m[1]){depth=m[1];lines=[]}
+ const v=Number(m[4])
+ lines[Number(m[2])-1]={move:m[5],value:m[3]==='mate'?Math.sign(v)*(30000-Math.abs(v)):v}
+ if(lines.length===job.count&&new Set(lines.filter(Boolean).map(l=>l.move)).size===job.count)complete=lines.slice()
+ }
+ sf.postMessage('uci')
+ return api
 }
