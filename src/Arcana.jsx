@@ -3,7 +3,8 @@ import {format} from './round'
 import {useState,useMemo,useEffect} from 'react'
 import {Chess,SQUARES} from '../chess.js'
 import {Piece,Sky} from './art'
-import {deck,options} from './cards.mjs'
+import {Table} from './Table'
+import {deck,options,extensions,canPlay} from './cards.mjs'
 
 const names={w:'White',b:'Black',r:'rook',n:'knight',p:'pawn',q:'queen',k:'king'}
 const pieces={...names,b:'bishop'}
@@ -18,7 +19,7 @@ export default function Arcana({room,busy,message,send,invite,clocks}){
   const params=new URLSearchParams(location.search)
   const seconds=Number(params.get('seconds'))
   const ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
-  return {arc:initial(),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',w:ms,b:ms,start:0,phase:'pass'}
+  return {arc:initial(),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',w:ms,b:ms,start:ms?Date.now():0,phase:'play'}
  })
  const position=arc||game.arc
  const board=useMemo(()=>new Chess(position.fen),[position.fen])
@@ -35,9 +36,12 @@ export default function Arcana({room,busy,message,send,invite,clocks}){
  if(game)clocks=game.w||game.b?['w','b'].map(c=>names[c]+' '+format(Math.max(0,left(c)))).join(' · '):'Untimed'
  const material=board.board().flat().reduce((total,p)=>p?total+({p:1,n:3,b:3,r:5,q:9,k:0}[p.type])*(p.color==='w'?1:-1):total,0)
  const hand=arc?arc.hand:position.hands[side],other=side==='w'?'b':'w'
- const [slot,arm]=useState(null),[from,pick]=useState(''),[promote,ask]=useState(null)
- const legal=useMemo(()=>[null,...deck.keys()].map(id=>options(board,id)),[board])
- const moves=legal[(hand[slot]??-1)+1]
+ const [slots,arm]=useState([]),[from,pick]=useState(''),[promote,ask]=useState(null)
+ const [flat,view]=useState(()=>localStorage.arcView==='flat')
+ const ids=slots.map(i=>hand[i])
+ const moves=useMemo(()=>options(board,slots.length?slots.map(i=>hand[i]):null),[board,slots,hand])
+ const available=useMemo(()=>extensions(hand,slots).filter(i=>canPlay(board,hand,[...slots,i])),[board,slots,hand])
+ const played=last?.ids??(last?.id!=null?[last.id]:[])
  const end=arc?room.end:timedOut?names[other]+' wins on time':game.end
  function localMove(body){
   const stamp=Date.now()
@@ -46,22 +50,17 @@ export default function Arcana({room,busy,message,send,invite,clocks}){
   if(playArc(next,side,body))return
   if(body.move||next.end){
    if(game.start)next[side]-=stamp-game.start
-   next.start=0
-   next.phase='pass'
+   next.start=game.start&&!next.end?Date.now():0
+   next.phase=next.arc.discard?'discard':'play'
   }else next.phase='play'
-  set(next);pick('');arm(null);ask(null)
+  set(next);pick('');arm([]);ask(null)
  }
  function begin(discard){
   if(arc)return send('move',{discard})
-  if(phase==='pass'){
-   const start=Date.now()
-   tick(start)
-   return set({...game,start:game[side]?start:0,phase:position.discard?'discard':'play'})
-  }
   localMove({discard})
  }
  function commit(m){
-  const body={slot,move:{from:m.from,to:m.to,promotion:m.promotion}}
+  const body={slots,move:{from:m.from,to:m.to,promotion:m.promotion}}
   if(arc)return send('move',body)
   localMove(body)
  }
@@ -71,21 +70,24 @@ export default function Arcana({room,busy,message,send,invite,clocks}){
   else if(targets.length)commit(targets[0])
   else pick(from!==s&&moves.some(m=>m.from===s)?s:'')
  }
- const hidden=phase==='pass'||end
- const flipped=arc?room.side==='b':(hidden?last?.color:side)==='b'
+ const hidden=phase!=='play'||end
+ const flipped=arc?room.side==='b':false
  const title=end||names[side]+(board.inCheck()?' in check':' to move')
  return <div className="arc"><Sky/>
- <div className="arcTop"><a href={location.pathname}>← SpaceChess</a><b>✦ Arcana</b>{arc?(room.ready&&!end?<button disabled={busy} onClick={()=>confirm('Resign this game?')&&send('resign')}>Resign</button>:<span>{room.code}</span>):<button onClick={()=>{if(confirm('Restart this match?'))location.reload()}}>Restart</button>}</div>
+ <div className="arcTop"><a href={location.pathname}>← SpaceChess</a><button className="viewSwitch" onClick={()=>{localStorage.arcView=flat?'3d':'flat';view(!flat)}}>{flat?'3D view':'2D overhead'}</button>{arc?(room.ready&&!end?<button disabled={busy} onClick={()=>confirm('Resign this game?')&&send('resign')}>Resign</button>:<span>{room.code}</span>):<button onClick={()=>{if(confirm('Restart this match?'))location.reload()}}>Restart</button>}</div>
  <div className="arcLayout">
- <div className="aStage"><div className="aBoard">
+ <div className="aStage">
+ {played.length>0&&<div className="castBurst" aria-hidden="true" key={position.fen}>
+ {played.map((id,i)=><div key={i} style={{animationDelay:i*.18+'s'}}>{i>0&&<b>+</b>}<Piece p={{type:deck[id][2]||'p',color:last.color}}/>{deck[id][0]}</div>)}</div>}{!flat&&<Table {...{board,flipped,from,moves,last,tap}} active={!!slots.length} disabled={busy||phase!=='play'||!!end||!!promote} fallback={()=>view(true)}/>}
+ <div className={'aBoard '+(flat?'flatBoard':'srBoard')}>
  {(flipped?[...SQUARES].reverse():SQUARES).map((s,i)=>{
- const landing=last?.to===s&&(arc||phase==='pass'),direction=flipped?-100:100
+ const landing=last?.to===s,direction=flipped?-100:100
  const travel=landing?{'--dx':direction*(last.from.charCodeAt(0)-s.charCodeAt(0))+'%','--dy':direction*(s[1]-last.from[1])+'%'}:{}
  const p=board.get(s),target=moves.some(m=>m.from===from&&m.to===s)
- const ready=!hidden&&slot!=null&&!from&&moves.some(m=>m.from===s)
+ const ready=!hidden&&slots.length>0&&!from&&moves.some(m=>m.from===s)
  return <button key={s} aria-label={s+(p?' '+names[p.color]+' '+pieces[p.type]:'')} disabled={busy||phase!=='play'||!!end||!!promote} onClick={()=>tap(s)}
  className={[(i+(i>>3))%2?'aDark':'',last&&[last.from,last.to].includes(s)?'aLast':'',ready||s===from?'aReady':'',target?'aTarget':'',p?.type==='k'&&p.color===side&&board.inCheck()?'aCheck':''].join(' ')}>
- {(arc||phase==='pass')&&last?.defender&&(last.victim||last.to)===s&&<span className="aFallen"><Piece p={last.defender}/></span>}
+ {last?.defender&&(last.victim||last.to)===s&&<span className="aFallen"><Piece p={last.defender}/></span>}
  {p&&<span className={landing?'aLand':''} style={travel} key={s+board.moveNumber()+side}><Piece p={p}/></span>}
  <small>{i%8===0?s[1]:''}{i>=56?s[0]:''}</small></button>
  })}</div></div>
@@ -94,17 +96,19 @@ export default function Arcana({room,busy,message,send,invite,clocks}){
  {<><p>{clocks}</p>{message&&<p role="status">{message}</p>}
  {(room||game).evaluation&&<div className="arcMeter">Material · {material>0?'+':''}{material}<div style={{width:(50+45*Math.tanh(material/6))+'%'}}/></div>}</>}
  <h2 aria-live="polite">{arc&&!room.ready?'Waiting for a friend':title}</h2>
- {last&&<div className="aLog">{last.grade&&<strong>{last.grade} · </strong>}{names[last.color]} · {last.id!=null?deck[last.id][0]+' · ':''}{last.from} → {last.to}{last.promotion?' = '+pieces[last.promotion]:''}</div>}
- {arc&&last?.id!=null&&<div className="aReveal"><Card id={last.id} color={last.color}/></div>}
- {arc&&end?<a href={location.pathname}>Return to SpaceChess</a>:phase==='wait'?room.ready?<p>Waiting for {room.players[side].name}…</p>:<button className="primary" onClick={invite}>Copy invite link</button>:end?<button className="primary" onClick={()=>location.reload()}>Play again</button>:phase==='pass'?<>
- {last?.id!=null&&<div className="aReveal"><Card id={last.id} color={last.color}/></div>}
- <p>{last?'Pass to '+names[side]+'. Your hand is hidden.':'Two players on one device. Each side starts with Prism and Slipstream. Draw one card per turn and play up to one before moving.'}</p>
- <button className="primary" onClick={()=>begin()}>Reveal {names[side]}’s hand</button></>:promote?<><p>Promote to</p>{promote.map(m=><button key={m.promotion} onClick={()=>commit(m)}>{pieces[m.promotion]}</button>)}</>:<>
- <p>{phase==='discard'?'Hand full. Select a card to discard and draw a replacement.':from?'Choose a highlighted destination.':slot!=null?deck[hand[slot]][3]+' Select a glowing piece.':legal[0].length?'Make a move or play a card. Powers last one move.':'Use a card to escape.'}</p>
+ {last&&<div className="aLog">{last.grade&&<strong>{last.grade} · </strong>}{names[last.color]} · {played.length?played.map(id=>deck[id][0]).join(' + ')+' · ':''}{last.from} → {last.to}{last.promotion?' = '+pieces[last.promotion]:''}</div>}
+
+ {arc&&end?<a href={location.pathname}>Return to SpaceChess</a>:phase==='wait'?room.ready?<p>Waiting for {room.players[side].name}…</p>:<button className="primary" onClick={invite}>Copy invite link</button>:end?<button className="primary" onClick={()=>location.reload()}>Play again</button>:promote?<><p>Promote to</p>{promote.map(m=><button key={m.promotion} onClick={()=>commit(m)}>{pieces[m.promotion]}</button>)}</>:<>
+ <p>{phase==='discard'?'Hand full. Discard a card to draw another.':from?'Choose a highlighted destination.':slots.length?moves.length?'Choose a highlighted piece or add a matching card.':'Add a matching card to unlock a move.':'Move normally or chain matching cards.'}</p>
+ {slots.length>0&&<div className="castLine">{ids.map((id,i)=><strong key={slots[i]}>{i?' + ':''}{deck[id][0]}</strong>)}</div>}
  <div className="aEyebrow">YOUR HAND · {hand.length}/5</div>
- <div className="aHand">{hand.map((id,i)=><button key={i+'-'+id} aria-pressed={i===slot} disabled={busy||phase==='play'&&!legal[id+1].length}
- onClick={()=>{if(phase==='discard')return begin(i);pick('');arm(i===slot?null:i)}}><Card id={id} color={side}/></button>)}</div>
- {phase==='discard'?<button onClick={()=>begin(-1)}>Keep hand and skip draw</button>:slot!=null?<button onClick={()=>{arm(null);pick('')}}>Cancel card</button>:<small>Dimmed cards have no legal targets.</small>}
+ <div className="aHand">{hand.map((id,i)=>{
+  const offset=i-(hand.length-1)/2,order=slots.indexOf(i)
+  return <button key={position.fen+i+'-'+id} title={deck[id][3]} style={{'--tilt':offset*6+'deg','--drop':offset*offset*6+'px','--delay':i*.06+'s'}} aria-pressed={order>=0} disabled={busy||phase==='play'&&order<0&&!available.includes(i)}
+ onClick={()=>{if(phase==='discard')return begin(i);pick('');arm(order>=0?slots.slice(0,order):[...slots,i])}}>
+ {order>=0&&<b>{order+1}</b>}<Card id={id} color={side}/></button>
+ })}</div>
+ {phase==='discard'?<button onClick={()=>begin(-1)}>Keep hand and skip draw</button>:slots.length>0?<button onClick={()=>{arm([]);pick('')}}>Clear combo</button>:<small>{hand.includes(0)&&hand.includes(5)?'Try Prism + Comet to jump a rook like a knight.':'Match the right piece on one card to the left piece on the next.'}</small>}
  </>}
  </div></div></div>
 }

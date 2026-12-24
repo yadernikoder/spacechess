@@ -57,3 +57,16 @@ assert.equal(capture.arc.last.victim,'b5')
 assert.equal(capture.arc.hand.length,4)
 assert.equal((await call('b','poll')).arc.fen,capture.arc.fen)
 console.log('Online card capture passed')
+const combo=await call('w','create',{arcana:true})
+code=combo.code
+await call('b','join')
+const jump={ply:0,move:{from:'a1',to:'b3'}}
+for(const slots of [[0,0],[2,0],[0,1],[3],[]]){
+ assert((await call('w','move',{...jump,slots})).error)
+}
+const play=await call('w','move',{...jump,slots:[0,2]})
+assert.deepEqual(play.arc.hand,[1])
+assert.deepEqual(play.arc.last.ids,[0,5])
+assert.match(play.arc.fen,/1R6/)
+assert.deepEqual((await call('b','poll')).arc.hand,[0,1,5])
+console.log('Combo tests passed')

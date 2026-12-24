@@ -13,10 +13,22 @@ export function draw(hand,discard){
  if(next.length<5) next.push(Math.floor(Math.random()*deck.length))
  return next
 }
+export function extensions(hand,slots){
+ const tail=slots.length?deck[hand[slots.at(-1)]][2]:null
+ return hand.flatMap((id,i)=>!slots.includes(i)&&(!slots.length||deck[id][1]===tail)?[i]:[])
+}
+export function canPlay(board,hand,slots=[]){
+ const ids=slots.map(i=>hand[i])
+ if(slots.length&&options(board,ids).length)return true
+ return extensions(hand,slots).some(i=>canPlay(board,hand,[...slots,i]))
+}
 export function options(board,id){
  const moves=[]
  if(id==null)return board.moves({verbose:true}).filter(m=>board.get(m.to)?.type!=='k')
- const [,type,mask]=deck[id],color=board.turn()
+ const ids=Array.isArray(id)?id:[id]
+ if(ids.some((v,i)=>!deck[v]||(i&&deck[ids[i-1]][2]!==deck[v][1])))return []
+ const type=deck[ids[0]][1],mask=deck[ids.at(-1)][2],color=board.turn()
+ if(mask===type)return []
  for(const from of SQUARES){
   const piece=board.get(from)
   if(piece?.color!==color||piece.type!==type)continue

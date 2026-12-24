@@ -52,3 +52,52 @@
 .arcMeter div{height:5px;background:#fff2cf}
 .aPanel a{color:#efd8ff}
 .hostSetup .hostLocal{margin-top:10px;background:#224444;border-color:#78ded0;color:#b6ffef}
+.arc{background:radial-gradient(ellipse at 45% 40%,#351c3990,#100a1bef);padding-bottom:0}
+.arcTop{height:56px}
+.arcTop .viewSwitch{font-size:14px;border:1px solid #e7c88877;color:#ffe7ae;height:36px}
+.arcLayout{position:relative;display:grid;grid-template-columns:minmax(0,1fr) min(28vw,318px);gap:1vw;min-height:0;max-width:1450px;margin:auto;padding-bottom:202px}
+.aStage{width:100%;height:min(65svh,52vw);display:grid;place-items:center;perspective:none}
+.arcCanvas{display:block;width:min(100%,86svh);aspect-ratio:1.32;cursor:pointer;touch-action:manipulation;filter:drop-shadow(0 22px 18px #05021299)}
+.aBoard.srBoard{position:absolute;clip-path:inset(100%);width:1px;overflow:hidden}
+.aBoard.flatBoard{transform:none;width:min(94%,60svh);box-shadow:0 0 0 2px #dbb67a,0 14px 45px #070415aa}
+.flatBoard span{transform:none}
+.aPanel{width:100%;padding:18px;background:linear-gradient(150deg,#2b192eed,#150e20ee);border-color:#f8cb924a}
+.aPanel h2{font-size:clamp(22px,2vw,32px)}
+.aPanel p,.aPanel>small{font-size:14px;display:block;margin:10px 0}
+.aPanel button:not(.aHand button){margin-top:9px}
+.aHand{position:absolute;left:0;bottom:27px;display:flex;justify-content:center;width:100%;gap:0;margin:0;isolation:isolate}
+.aHand button{--card:clamp(122px,14vw,164px);position:relative;flex:0 0 var(--card);margin:0 -9px;height:188px;justify-content:start;gap:6px;padding:15px 10px 5px;border:3px solid #edcc9c;box-shadow:inset 0 0 0 3px #301323,inset 0 0 0 4px #e4a86d,0 9px 16px #07030b99;background:radial-gradient(ellipse at 48% 28%,#d74754,#7c172e 53%,#320d23);rotate:var(--tilt);top:var(--drop);animation:fanDeal .38s var(--delay) backwards}
+.aHand button span{display:flex;justify-content:center;color:#ffdda3;font-size:18px;gap:2px;width:100%;background:repeating-conic-gradient(from 0deg,#fff1 0 6deg,transparent 6deg 16deg);border-radius:50%}
+.aHand .piece{width:40%;height:54px;filter:drop-shadow(1px 3px 0 #26051e)}
+.aHand strong{font: bold 19px Georgia}
+.aHand button:disabled{opacity:1;filter:saturate(.32) brightness(.75)}
+.aHand button[aria-pressed=true],.aHand button:hover,.aHand button:focus-visible{z-index:3;translate:0 -28px;rotate:0deg;border-color:#ffe3a1;box-shadow:0 0 22px #ffb34999}
+.aHand button[aria-pressed=true]{background:linear-gradient(155deg,#128788,#103449);border-color:#94fff3}
+.aHand b{position:absolute;top:-13px;left:50%;translate:-50%;background:#acfff2;color:#13152a;border-radius:50%;width:26px;line-height:26px;animation:stackUp .32s both}
+.castLine{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;color:#ffd58a;font:18px Georgia}
+.castLine strong{animation:stackUp .48s backwards}
+@keyframes stackUp{from{transform:translateY(24px) scale(.45);opacity:0}70%{transform:translateY(-6px) scale(1.15)}}
+@keyframes fanDeal{from{transform:translate(35px,40px) rotate(14deg);opacity:0}}
+@media(max-width:850px){
+.arc{padding:0 3vw}.arcTop{font-size:12px}.arcTop button,.arcTop .viewSwitch{height:34px;padding:0 8px;font-size:12px}
+.arcLayout{display:flex;flex-direction:column;gap:3px;padding-bottom:184px}
+.aStage{height:auto;min-height:0}.arcCanvas{width:min(100%,64svh)}.aBoard.flatBoard{width:min(91%,48svh);margin:12px 0}
+.aPanel{padding:10px 14px;max-width:540px}.aPanel h2{margin:4px 0;font-size:21px}.aPanel p,.aPanel>small,.aLog{font-size:12px;margin:4px 0}.aPanel .aEyebrow{font-size:10px}
+.aHand{bottom:22px}.aHand button{--card:min(29vw,128px);height:151px;min-height:0;padding:10px 6px;margin:0 max(-5.5vw,-19px);gap:3px}
+.aHand strong{font-size:14px}.aHand small{font-size:10px}.aHand .piece{height:38px}
+.aHand button:hover,.aHand button[aria-pressed=true]{translate:0 -14px}
+}
+.aStage{position:relative}
+.castBurst{position:absolute;z-index:5;display:flex;pointer-events:none;align-items:center;justify-content:center;gap:18px;max-width:95%}
+.castBurst div{position:relative;display:grid;justify-items:center;font:bold clamp(11px,1.7vw,22px) Georgia;color:#ffde95;padding:7px;background:linear-gradient(#ac2c4c,#350b24);border:2px solid #ffdb98;border-radius:10px;box-shadow:0 0 26px #ffc566aa;animation:castPower 1.15s both}
+.castBurst b{position:absolute;left:-18px;top:40%;color:white;text-shadow:0 1px 5px black}
+.castBurst svg{width:min(12vw,84px);height:auto}
+@keyframes castPower{0%{opacity:0;transform:translateY(80px) rotate(-15deg) scale(.4)}26%{opacity:1;transform:scale(1.15)}65%{opacity:1;transform:scale(1)}100%{transform:translateY(-50px) scale(.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){.castBurst{display:none}}
+@media(max-width:600px){.aHand:has(button:nth-child(5)) button{--card:26vw}.aHand:has(button:nth-child(5)) strong{font-size:12px}}
+@media(max-width:850px){
+.aHand:not(:has(button:nth-child(4))) button{margin:0 -3px}
+.aHand:has(button:nth-child(4)) button{--card:min(25vw,128px);margin:0 -1.6vw}
+.aHand:has(button:nth-child(5)) button{--card:min(23vw,122px);margin:0 -2.8vw}
+.aHand:has(button:nth-child(4)) button:hover{z-index:8}
+}
