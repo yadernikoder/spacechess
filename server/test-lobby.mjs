@@ -9,8 +9,10 @@ const db={prepare(query){return {bind(...args){return {
  return {meta:{changes:1}}}
 }}}}}
 async function call(id,action,extra={}){
- const res=await handleGame(db,id,{code,action,...extra})
- return res.json()
+ const res=await handleGame(db,id,{code,action,...extra}),out=await res.json()
+ // Real games deal at random. The checks below need known hands.
+ if(action==='create'&&extra.arcana){const s=JSON.parse(row.state);assert.equal(s.arc.hands.w.length,3);assert.equal(s.arc.hands.b.length,2);s.arc.hands={w:[0,1,5],b:[0,1]};row.state=JSON.stringify(s)}
+ return out
 }
 for(const evaluation of [false,true])for(const ratings of [false,true]){
  const host=await call('w','create',{evaluation,ratings,seconds:180,cheats:evaluation,casual:ratings&&!evaluation})
@@ -70,7 +72,7 @@ const play=await call('w','move',{...jump,slots:[0,2]})
 assert.deepEqual(play.arc.hand,[1])
 assert.deepEqual(play.arc.last.ids,[0,5])
 assert.match(play.arc.fen,/1R6/)
-assert.deepEqual((await call('b','poll')).arc.hand,[0,1,5])
+const third=(await call('b','poll')).arc.hand;assert.deepEqual(third.slice(0,2),[0,1]);assert.equal(third.length,3)
 console.log('Combo tests passed')
 assert.equal((await call('b','poll')).gaze,-1)
 assert((await call('w','peek',{slot:0})).ok)

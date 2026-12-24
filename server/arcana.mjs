@@ -1,8 +1,10 @@
 import {Chess} from '../chess.js'
 import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs} from '../src/cards.mjs'
 
+// White starts with three random cards. Black starts with two and draws his third on his first turn.
 export function initial(timed=false,open=false){
- return {open,fen:new Chess().fen(),hands:{w:[0,1,5],b:[0,1]},discard:false,timed,history:[]}
+ const deal=n=>{let hand=[];while(hand.length<n)hand=draw(hand,undefined,timed);return hand}
+ return {open,fen:new Chess().fen(),hands:{w:deal(3),b:deal(2)},discard:false,timed,history:[]}
 }
 // Walks back over the enemy's last turn and the turn before it, whatever the coin made of them.
 function rewind(a){
@@ -44,8 +46,7 @@ function handOver(s,side,next){
  if(a.shield&&a.shield!==side)delete a.shield
  if(a.veil?.side===side&&--a.veil.left<=0)delete a.veil
  a.discard=a.hands[opponent].length===5
- if(!a.discard)a.hands[opponent]=opponent==='b'&&!a.gifted&&s.moves.length<4?[...a.hands[opponent],5]:draw(a.hands[opponent],undefined,a.timed)
- if(opponent==='b')a.gifted=true
+ if(!a.discard)a.hands[opponent]=draw(a.hands[opponent],undefined,a.timed)
  finish(s,next)
 }
 export function playArc(s,side,body){
