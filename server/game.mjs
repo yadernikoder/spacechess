@@ -1,5 +1,6 @@
 import {Chess} from '../chess.js'
 import {initial,publicArc,playArc} from './arcana.mjs'
+import {COIN,TOSS} from '../src/cards.mjs'
 export async function handleGame(db,id,body){
  const {action,code,ply,move,cheats,casual,profile,seconds}=body
  const error=(error)=>Response.json({error})
@@ -64,6 +65,7 @@ export async function handleGame(db,id,body){
  try{s.moves.push(c.move(move).san)}catch{return error('Invalid move')}}
  }
  if(t&&(s.end||!s.arc||s.moves.length!==ply))t.start=s.end||c.isGameOver()?0:now
+ if(t?.start&&s.arc&&action==='move'&&body.use!=null&&s.arc.cast?.id===COIN)t.start+=TOSS
  if(!s.arc&&(s.end||c.isGameOver())&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){
  const actual=s.end?(s.end.startsWith('White')?1:0):c.isCheckmate()?(c.turn()==='w'?0:1):0.5
  delta=Math.round(24*(actual-1/(1+10**((s.players.b.elo-s.players.w.elo)/400))))

@@ -1,7 +1,7 @@
-import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,FISH,GOLDEN} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,FISH,GOLDEN,COIN} from './cards.mjs'
 import {context} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
-const keep=[60,40,80,75,55,70,85,90,45,65,35,60,95]
+const keep=[60,40,80,75,55,70,85,90,45,65,35,60,95,50]
 const any=list=>list[Math.floor(Math.random()*list.length)]
 export const levels={
  1:{name:'Tadpole',pic:'7',depth:2,ms:80,looks:3,slack:170,daring:.5},
@@ -51,7 +51,9 @@ export async function think(arc,side,level,fish,blind){
    const safe=!after.isAttacked(king.square,after.turn()),v=gain(board,m)+(safe?600:0)-Math.max(0,...after.moves({verbose:true}).filter(r=>r.captured&&r.captured!=='k').map(r=>gain(after,r)))*.7
    if(!best||v>best.score)best={slots:[],m,score:v}}
  }else{
-  const answer=await fish.ask(board.fen(),depth,ms)
+  const foe=side==='w'?'b':'w',target=board.board().flat().find(p=>p?.type==='k'&&p.color===foe)
+  // On the second move of a double turn the enemy may still be in check, which Stockfish cannot read.
+  const answer=board.isAttacked(target.square,side)?null:await fish.ask(board.fen(),depth,ms)
   let m=answer?.move&&plain.find(x=>x.from+x.to+(x.promotion||'')===answer.move)
   let score=answer?.score
   if(!m){const ranked=plain.map(x=>({x,v:-rough(resolve(board,x))+Math.random()*20})).sort((a,b)=>b.v-a.v);m=ranked[0].x;score=ranked[0].v}
@@ -72,6 +74,7 @@ export async function think(arc,side,level,fish,blind){
  const stake=Math.max(best?.score??-99999,bestCard?.score??-99999)
  if(golden>=0&&(now.trapped||!plain.length||stake<-450))return {use:golden}
  if(spell(REDO)>=0&&(!best||now.free&&!arc.shield))return {use:spell(REDO)}
+ if(spell(COIN)>=0&&!board.inCheck()&&best&&Math.abs(best.score)<9000&&(best.score<-180||Math.random()<.14))return {use:spell(COIN)}
  if(spell(FISH)>=0&&hand.length>3&&Math.random()<.5)return {use:spell(FISH)}
  if(bestCard&&(!best||bestCard.score>best.score+25-skill.slack))return send(bestCard.slots,bestCard.m)
  return best?send(best.slots,best.m):null

@@ -33,7 +33,7 @@ for(const id of [0,1,2,3,4,5,6]){
 console.log('Card rules passed')
 // Special cards and eating the king.
 import {load,situation,canPlay,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN} from './src/cards.mjs'
-import {initial,playArc,publicArc} from './server/arcana.mjs'
+import {initial,playArc,publicArc,context} from './server/arcana.mjs'
 const table=(fen,w=[],b=[],timed)=>{const s={arc:{...initial(timed),hands:{w,b}},moves:[]};if(fen)s.arc.fen=fen;return s}
 const go=(s,side,from,to,slots=[])=>playArc(s,side,{slots,move:{from,to}})
 {// Redo: back one full move, card spent, same side to play.
@@ -97,7 +97,7 @@ for(let g=0;g<25;g++){// Random full games stay legal and always finish or keep 
  while(!s.end&&n++<260){
   const a=s.arc,board=load(a.fen),side=board.turn(),hand=a.hands[side],any=l=>l[Math.random()*l.length|0]
   if(a.discard){assert.equal(playArc(s,side,{discard:Math.random()*5|0}),undefined);continue}
-  const ctx=situation(board,hand,{shield:a.shield,past:a.history.length,timed:true,veil:a.veil})
+  const ctx=situation(board,hand,context(a))
   const spell=hand.findIndex((id,i)=>deck[id][1]==='*'&&canPlay(board,hand,[i],ctx))
   if(spell>=0&&Math.random()<.6){assert.equal(playArc(s,side,{use:spell}),undefined);continue}
   let slots=[],list=options(board,null,ctx)
@@ -107,3 +107,32 @@ for(let g=0;g<25;g++){// Random full games stay legal and always finish or keep 
  }
 }
 console.log('Special cards passed')
+{// Flip a Coin
+ const {COIN}=await import('./src/cards.mjs'),luck=Math.random,toss=(s,side,v)=>{Math.random=()=>v;const r=playArc(s,side,{use:s.arc.hands[side].indexOf(COIN)});Math.random=luck;return r}
+ let s=table(null,[COIN],[])
+ assert.equal(toss(s,'w',.9),undefined);assert.equal(s.arc.cast.coin,'tails');assert.equal(load(s.arc.fen).turn(),'b');assert.equal(s.moves.length,1)
+ assert.equal(s.arc.last,null);assert.equal(go(s,'b','e7','e5'),undefined);assert.equal(s.moves.length,2)
+ s=table(null,[COIN,COIN],[]);assert.equal(toss(s,'w',.1),undefined);assert.equal(s.arc.cast.coin,'heads');assert.equal(s.moves.length,0)
+ assert(toss(s,'w',.1),'one coin at a time')
+ go(s,'w','e2','e4');assert.equal(load(s.arc.fen).turn(),'w');assert.equal(s.moves.length,2);assert.equal(s.arc.hands.b.length,0)
+ assert.equal(go(s,'w','d2','d4'),undefined);assert.equal(load(s.arc.fen).turn(),'b');assert.equal(s.moves.length,3);assert.equal(s.arc.hands.b.length,1)
+ go(s,'b','e7','e5');s.arc.hands.w=[REDO];assert.equal(playArc(s,'w',{use:0}),undefined)
+ assert.equal(s.arc.fen.split(' ')[0],load(new Chess().fen()).fen().split(' ')[0]);assert.equal(s.arc.cast.undone.length,3)
+ // The second move may give check again but never eats the king.
+ s=table('4k3/8/8/8/8/8/8/R3K3 w - - 0 1',[COIN],[]);toss(s,'w',.1);go(s,'w','a1','a8');assert.equal(load(s.arc.fen).turn(),'w')
+ assert(go(s,'w','a8','e8'));s.arc.hands.w=[FISH];assert(playArc(s,'w',{use:0}));s.arc.hands.w=[]
+ assert.equal(go(s,'w','e1','e2'),undefined);assert(!s.end)
+ // Skipped while in check: the king is there for the taking.
+ s=table('4k3/8/8/8/8/8/8/R3K3 b - - 0 1',[],[COIN]);go(s,'b','e8','e7');go(s,'w','a1','a7');s.arc.hands.b=[COIN];toss(s,'b',.9)
+ s.arc.hands.w=[];s.arc.discard=false;assert.equal(go(s,'w','a7','e7'),undefined);assert.match(s.end,/White wins by eating/)
+ let heads=0;for(let i=0;i<4000;i++){const t=table(null,[COIN],[]);playArc(t,'w',{use:0});heads+=t.arc.cast.coin==='heads'}
+ assert(Math.abs(heads-2000)<200,'fair coin '+heads)
+ for(let g=0;g<20;g++){const t={arc:initial(),moves:[]};let n=0
+  while(!t.end&&n++<160){const a=t.arc,board=load(a.fen),side=board.turn(),hand=a.hands[side];if(a.discard){hand[0]=COIN;playArc(t,side,{discard:1});continue}
+   assert.equal(t.moves.length%2?'b':'w',side,'turn parity')
+   if(Math.random()<.5&&!a.extra&&!a.bonus){hand.push(COIN);assert.equal(playArc(t,side,{use:hand.length-1}),undefined);continue}
+   const list=options(board,null,situation(board,hand,context(a)))
+   if(!list.length)break
+   assert.equal(playArc(t,side,{slots:[],move:list[Math.random()*list.length|0]}),undefined)}}
+}
+console.log('Coin passed')

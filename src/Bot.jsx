@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import Arcana from './Arcana'
 import {initial,publicArc,playArc} from '../server/arcana.mjs'
-import {load} from './cards.mjs'
+import {load,COIN,TOSS} from './cards.mjs'
 import {openFish} from './fish'
 import {levels,think} from './brain'
 const rand=(a,b)=>a+Math.random()*(b-a)
@@ -9,7 +9,7 @@ const rest=ms=>new Promise(r=>setTimeout(r,ms))
 // Plays the part of the game server on this device, with the computer in the other chair.
 export default function Bot(){
  const params=new URLSearchParams(location.search),level=levels[params.get('bot')]?Number(params.get('bot')):2
- const table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
+ const tossed=useRef(0),table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
  if(!table.current){
   const seconds=Number(params.get('seconds')),ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
   table.current={arc:initial(ms>0),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',clock:ms?{w:ms,b:ms,start:Date.now()}:null}
@@ -25,13 +25,14 @@ export default function Bot(){
  const refresh=()=>show(view())
  const feel=kind=>{mood.current=(Math.floor(mood.current/10)+1)*10+kind;show(r=>({...r,emote:mood.current}))}
  const turn=()=>load(table.current.arc.fen).turn()
- const left=c=>{const k=table.current.clock;return k?Math.max(0,k[c]-(k.start&&turn()===c&&!table.current.end?Date.now()-k.start:0)):null}
+ const left=c=>{const k=table.current.clock;return k?Math.max(0,k[c]-(k.start&&turn()===c&&!table.current.end?Math.max(0,Date.now()-k.start):0)):null}
  function act(side,body){
   const s=table.current,before=s.moves.length,spent=left(side)
   if(s.end)return 'Game finished'
   const error=playArc(s,side,body)
   if(error)return error
   if(s.clock&&(s.moves.length!==before||s.end)){s.clock[side]=spent;s.clock.start=s.end?0:Date.now()}
+  if(s.clock?.start&&body.use!=null&&s.arc.cast.id===COIN)s.clock.start+=TOSS
   refresh()
  }
  function send(action,body){
@@ -60,6 +61,8 @@ export default function Bot(){
   const glance=slot=>{if(live&&look.current!==slot){look.current=slot;show(r=>({...r,gaze:slot}))}}
   async function run(){
    if(s.end)return
+   const cast=s.arc.cast
+   if(cast?.id===COIN&&tossed.current!==cast.n){tossed.current=cast.n;await rest(TOSS+250);if(!live||s.end)return}
    if(turn()==='w'){
     while(live){await rest(rand(900,2600));const n=s.arc.hands.b.length;glance(n&&Math.random()<.45?Math.floor(rand(0,n)):-1)}
     return

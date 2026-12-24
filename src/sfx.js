@@ -1,5 +1,5 @@
 // Start offsets skip the silence at the front of the older clips.
-const clips={click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
+const clips={coin:[.95,0],click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
 const bank={},timers=new Set()
 let on=true
 export function setSound(value){on=value;if(!on)hush()}

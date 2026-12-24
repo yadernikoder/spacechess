@@ -1,8 +1,8 @@
 import {memo} from 'react'
 import {deck} from './cards.mjs'
 import {Piece,Ghost} from './art'
-export const hues=['#6fe8ff','#7dffb0','#ffb45e','#7fa9ff','#ff8a66','#c79bff','#ff86dc','#8ff0ff','#ffa3a3','#d8b4ff','#5fe3d0','#ffc27a','#ffd23f']
-const skies=[['#0e3a55','#101632'],['#0d4a43','#0e1a33'],['#5b2f1c','#1d1230'],['#1c3478','#0f1233'],['#7a2f4a','#1f1238'],['#43268a','#120f30'],['#6b2374','#180f33'],['#0e4a5c','#0f1838'],['#6b2438','#1c0f2b'],['#3a2a6b','#120e2c'],['#0a5f66','#071f3a'],['#6b3d1c','#22112a'],['#8a5a08','#2b1208']]
+export const hues=['#6fe8ff','#7dffb0','#ffb45e','#7fa9ff','#ff8a66','#c79bff','#ff86dc','#8ff0ff','#ffa3a3','#d8b4ff','#5fe3d0','#ffc27a','#ffd23f','#dfe3ff']
+const skies=[['#0e3a55','#101632'],['#0d4a43','#0e1a33'],['#5b2f1c','#1d1230'],['#1c3478','#0f1233'],['#7a2f4a','#1f1238'],['#43268a','#120f30'],['#6b2374','#180f33'],['#0e4a5c','#0f1838'],['#6b2438','#1c0f2b'],['#3a2a6b','#120e2c'],['#0a5f66','#071f3a'],['#6b3d1c','#22112a'],['#8a5a08','#2b1208'],['#3b3a78','#141033']]
 const spin=(n,f)=>Array.from({length:n},(_,i)=>f(i,i*360/n))
 const scenes=[
  <><path d="M-10 118L82 92" stroke="#fff" strokeWidth="5" opacity=".95"/>
@@ -35,7 +35,10 @@ const scenes=[
  <><circle cx="100" cy="82" r="66" fill="#ffc27a" opacity=".22"/><path d="M36 160V74H28V44H46V56H60V44H80V56H94V44H112V74H104V160Z" fill="#f6dfbd" stroke="#4a2010" strokeWidth="4" strokeLinejoin="round"/><path d="M58 160V126A12 12 0 0 1 82 126V160Z" fill="#4a2010"/><path d="M62 84H78V100H62Z" fill="#4a2010"/>
   <path d="M118 104Q142 74 166 92" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeDasharray="2 10"/><g transform="translate(112 88) scale(1.12)"><path d="M32 5V18M26 10H38" stroke="#ffc27a" strokeWidth="4.5"/><path d="M19 48L21 39C-2 18 21 14 27 24Q32 7 37 24C43 14 66 18 43 39L45 48L51 55Q52 58 48 58H16Q12 58 13 55Z" fill="#fff" stroke="#4a2010" strokeWidth="2.6"/></g></>,
  <>{spin(18,(i,a)=><path key={i} d="M100 92L92 -50H108Z" fill="#ffe27a" opacity={i%2?.5:.22} transform={`rotate(${a} 100 92)`}/>)}<circle cx="100" cy="92" r="56" fill="#ffdf6b" opacity=".35"/>
-  <g transform="translate(38 28) scale(1.94)"><path d="M32 5V18M26 10H38" stroke="#fff3b8" strokeWidth="4.5"/><path d="M19 48L21 39C-2 18 21 14 27 24Q32 7 37 24C43 14 66 18 43 39L45 48L51 55Q52 58 48 58H16Q12 58 13 55Z" fill="#ffc62e" stroke="#6b3a00" strokeWidth="2"/><path d="M27 24L32 34L37 24M21 38Q32 32 43 38" fill="none" stroke="#fff3b8" strokeWidth="2.4"/></g></>
+  <g transform="translate(38 28) scale(1.94)"><path d="M32 5V18M26 10H38" stroke="#fff3b8" strokeWidth="4.5"/><path d="M19 48L21 39C-2 18 21 14 27 24Q32 7 37 24C43 14 66 18 43 39L45 48L51 55Q52 58 48 58H16Q12 58 13 55Z" fill="#ffc62e" stroke="#6b3a00" strokeWidth="2"/><path d="M27 24L32 34L37 24M21 38Q32 32 43 38" fill="none" stroke="#fff3b8" strokeWidth="2.4"/></g></>,
+ <><g fill="none" stroke="#dfe3ff" strokeWidth="3" strokeLinecap="round" opacity=".55"><path d="M52 160V118M76 170V132M124 170V132M148 160V118"/></g><path d="M36 66Q100 -26 164 66" fill="none" stroke="#ffe08a" strokeWidth="4" strokeDasharray="4 11" strokeLinecap="round"/>
+  <g transform="rotate(-24 100 88)"><ellipse cx="100" cy="98" rx="50" ry="46" fill="#5a5494"/><path d="M50 88V98H150V88Z" fill="#8b88b5"/><path d="M100 42A50 46 0 0 0 100 134Z" fill="#ffd866"/><path d="M100 42A50 46 0 0 1 100 134Z" fill="#c4c3ea"/><ellipse cx="100" cy="88" rx="50" ry="46" fill="none" stroke="#fff6d2" strokeWidth="4"/><path d="M100 42V134" stroke="#2a2354" strokeWidth="3"/>
+  <path d="M64 104H90V84L82 92L76 78L69 92L60 82Z" fill="#8a4f06"/><path d="M122 70A19 19 0 1 0 136 98A16 16 0 0 1 122 70" fill="#3b3568"/></g></>
 ]
 const Art=memo(({id})=><svg className="cArt" viewBox="0 0 200 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
  <defs><linearGradient id={'cs'+id} x2="0" y2="1"><stop stopColor={skies[id][0]}/><stop offset="1" stopColor={skies[id][1]}/></linearGradient></defs>

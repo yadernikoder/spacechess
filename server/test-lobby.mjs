@@ -93,3 +93,11 @@ assert.equal((await call('b','poll')).emote%10,3)
  assert(!JSON.stringify(blind).includes('history'))
 }
 console.log('Emotes and hidden clock passed')
+{
+ const h=await call('w','create',{arcana:true,seconds:60});code=h.code;await call('b','join')
+ const state=JSON.parse(row.state);state.arc.hands.w=[13];row.state=JSON.stringify(state)
+ const cast=await call('w','move',{ply:0,use:0});assert(cast.clock.start>Date.now()+2000,'clock waits for the coin')
+ const tails=cast.arc.cast.coin==='tails';assert.equal(cast.arc.ply,tails?1:0)
+ const next=await call(tails?'b':'w','move',{ply:cast.arc.ply,move:{from:'e2',to:'e4'}});assert.equal(next.error,'Wait for the countdown')
+}
+console.log('Coin clock passed')

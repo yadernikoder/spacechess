@@ -11,11 +11,14 @@ export const deck=[
  ['Redo-Mydo','*',null,'Take back your last move and your enemy’s. Play it again.'],
  ['Let Me Pass!','k',null,'Your king walks through the pieces beside him to the first empty square.'],
  ['Time, Timer?','*',null,'Your enemy can’t see either clock for 5 of his moves.'],
- ['Fish-and-Man','*',null,'A fish shows you its best line on the board.'],
+ ['Fish-and-Man','*',null,'A fish shows you its best move on the board.'],
  ['Nah, I’d Castle','k',null,'Castle with any rook in line with your king, if the squares between are empty.'],
- ['Golden King','*',null,'While in check: move any piece. Your king can’t be eaten next turn.']
+ ['Golden King','*',null,'While in check: move any piece. Your king can’t be eaten next turn.'],
+ ['Flip a Coin','*',null,'Heads: two moves in a row. Tails: your turn is skipped.']
 ]
-export const REDO=7,PASS=8,TIMER=9,FISH=10,CASTLE=11,GOLDEN=12
+export const REDO=7,PASS=8,TIMER=9,FISH=10,CASTLE=11,GOLDEN=12,COIN=13
+// How long the coin is in the air. Clocks wait for it.
+export const TOSS=2900
 export const isSpell=id=>deck[id]?.[1]==='*'
 export const load=fen=>new Chess(fen,{skipValidation:true})
 const royal=(board,color)=>board.board().flat().find(p=>p?.type==='k'&&p.color===color)?.square
@@ -35,19 +38,24 @@ export function extensions(hand,slots){
 function usable(board,id,ctx){
  if(id===REDO)return ctx.past>=2
  if(id===TIMER)return !!ctx.timed&&!ctx.veil
- if(id===FISH)return !ctx.free&&board.moves().length>0
+ if(id===COIN)return !ctx.extra&&!ctx.bonus
+ if(id===FISH){
+  const foe=board.turn()==='w'?'b':'w',king=royal(board,foe)
+  return !ctx.free&&!!king&&!board.isAttacked(king,board.turn())&&board.moves().length>0
+ }
  return id===GOLDEN&&board.inCheck()&&ctx.shield!==board.turn()
 }
-// ctx holds the table state: shield (whose king is golden), past, timed, veil.
+// ctx holds the table state: shield (whose king is golden), past, timed, veil,
+// extra (a second move is coming) and bonus (this is that move, which may not eat a king).
 export function canPlay(board,hand,slots=[],ctx={},rescue=false){
  const ids=slots.map(i=>hand[i])
- if(ids.length&&isSpell(ids[0]))return ids.length===1&&usable(board,ids[0],ctx)&&!(rescue&&(ids[0]===TIMER||ids[0]===FISH))
+ if(ids.length&&isSpell(ids[0]))return ids.length===1&&usable(board,ids[0],ctx)&&!(rescue&&[TIMER,FISH,COIN].includes(ids[0]))
  if(ids.length&&options(board,ids,ctx).length)return true
  return extensions(hand,slots).some(i=>canPlay(board,hand,[...slots,i],ctx,rescue))
 }
 // A trapped king gets one free move before he can be eaten. A golden one moves freely too.
 export function situation(board,hand,ctx={}){
- const side=board.turn(),guarded=!!ctx.shield&&ctx.shield!==side,base={...ctx,guarded,free:ctx.shield===side}
+ const side=board.turn(),guarded=!!ctx.bonus||!!ctx.shield&&ctx.shield!==side,base={...ctx,guarded,free:ctx.shield===side}
  const trapped=!base.free&&board.inCheck()&&!options(board,null,base).length&&!canPlay(board,hand,[],base,true)
  return trapped?{...base,free:true,trapped}:base
 }
@@ -131,6 +139,11 @@ function place(board,m){
  next.put({color,type:m.promotion||piece.type},m.to)
  const f=next.fen().split(' ')
  return load([f[0],color==='w'?'b':'w',f[2],'-',taken||piece.type==='p'?0:Number(f[4])+1,Number(f[5])+(color==='b')].join(' '))
+}
+// The same position with the other side to play.
+export function passed(board){
+ const f=board.fen().split(' ')
+ return load([f[0],f[1]==='w'?'b':'w',f[2],'-',Number(f[4])+1,Number(f[5])+(f[1]==='b')].join(' '))
 }
 export function resolve(board,m){
  if(m.bold)return place(board,m)

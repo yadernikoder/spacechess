@@ -111,6 +111,14 @@ button.aSeal .photo{border-radius:50%}
 .aFeel i{position:absolute;font-style:normal;translate:-50% -50%;animation:aFlyOff 1.7s var(--w) both}@keyframes aFlyOff{from{opacity:0;transform:scale(.3)}22%{opacity:1;transform:translate(calc(var(--x)*.4),calc(var(--y)*.5)) scale(1.15)}to{opacity:0;transform:translate(var(--x),var(--y)) scale(.9)}}
 .aBoard .aGold .piece{filter:sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.08) drop-shadow(0 0 9px #ffc62e)}
 .aBoard.spellBoard button{cursor:pointer;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--glow) 45%,transparent)}
+.aTwice{display:inline-flex;gap:4px;margin-top:4px}.aTwice i{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff0b8,#ffcb3f 55%,#b87a10);box-shadow:0 0 8px #ffcf4a99}
+.coin{position:fixed;z-index:58;width:0;height:0;pointer-events:none;perspective:900px;--c:clamp(92px,15svh,132px)}
+.coinShade{position:absolute;left:calc(var(--c)*-.5);top:calc(var(--c)*.3);width:var(--c);height:calc(var(--c)*.34);border-radius:50%;background:#05010c;filter:blur(9px)}
+.coinBox,.coinBody{position:absolute;transform-style:preserve-3d}.coinBox{left:calc(var(--c)*-.5);top:calc(var(--c)*-.5);width:var(--c);height:var(--c)}.coinBody{inset:0}
+.coinBody>i{position:absolute;inset:0;border-radius:50%;background:linear-gradient(100deg,#8a5a10,#ffe08a 45%,#a8720f)}
+.coinFace{position:absolute;inset:0;border-radius:50%;overflow:hidden;backface-visibility:hidden;transform:translateZ(5px)}.coinFace.back{transform:rotateX(180deg) translateZ(5px)}.coinFace svg{display:block;width:100%;height:100%}
+.coin strong{position:absolute;left:0;top:calc(var(--c)*-.72);translate:-50% -50%;font:700 clamp(38px,7svh,64px)/1 Georgia;white-space:nowrap;color:#ffe9a8;text-shadow:0 0 26px #ffb52e,0 3px 0 #5a2c05;animation:aVerdict .9s var(--land) both cubic-bezier(.2,1.6,.4,1)}
+.coin.tails strong{color:#dcdbff;text-shadow:0 0 22px #6a64c8,0 3px 0 #1c1740}@keyframes aVerdict{from{opacity:0;transform:scale(2.4)}35%,80%{opacity:1;transform:none}to{opacity:1}}
 @media(max-width:1000px){.arc{--card:clamp(82px,min(22vw,16svh),130px);padding:0 14px}
 .arcLayout{display:flex;flex-direction:column;justify-content:center;gap:10px}.arcCanvas{height:auto;width:min(107vw,84svh);aspect-ratio:1.22;margin:0 -30vw}.aBoard.flatBoard{width:min(92vw,56svh)}.aStage{height:auto;grid-template-rows:auto}
 .aSide{padding:0;width:100%}.aSide:not(.aTale){display:grid;grid-template-columns:1fr 1fr;gap:8px}.aSide .arcMeter{grid-row:2;grid-column:1/-1}.arcMeter b{display:none}

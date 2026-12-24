@@ -1,10 +1,19 @@
 import {Chess} from '../chess.js'
-import {draw,resolve,options,canPlay,situation,load,isSpell,REDO,TIMER,GOLDEN} from '../src/cards.mjs'
+import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN} from '../src/cards.mjs'
 
 export function initial(timed=false){
  return {fen:new Chess().fen(),hands:{w:[0,1,5],b:[0,1]},discard:false,timed,history:[]}
 }
-export const context=a=>({shield:a.shield,past:a.history?.length||0,timed:!!a.timed,veil:a.veil})
+// Walks back over the enemy's last turn and the turn before it, whatever the coin made of them.
+function rewind(a){
+ const side=a.fen.split(' ')[1],list=[...(a.history||[])],undone=[],turn=()=>list.at(-1)?.fen.split(' ')[1]
+ if(a.bonus||!list.length||turn()===side)return null
+ while(list.length&&turn()!==side)undone.push(list.pop())
+ if(!list.length)return null
+ while(list.length&&turn()===side)undone.push(list.pop())
+ return {list,undone}
+}
+export const context=a=>({shield:a.shield,past:rewind(a)?2:0,extra:!!a.extra,bonus:!!a.bonus,timed:!!a.timed,veil:a.veil})
 export function publicArc(s,side){
  const {fen,hands,last,discard,cast}=s.arc
  return {fen,last,hand:hands[side],rival:hands[side==='w'?'b':'w'].length,discard,cast,...context(s.arc),ply:s.moves.length}
@@ -24,6 +33,18 @@ function score(board,m){
  const after=resolve(board,m)
  const captured=board.get(m.victim||m.to)?.type
  return gain({...m,captured})-Math.max(0,...after.moves({verbose:true}).filter(r=>r.captured||r.promotion).map(gain))
+}
+// Ends a turn: protections run out and the enemy draws.
+function handOver(s,side,next){
+ const a=s.arc,opponent=side==='w'?'b':'w'
+ a.fen=next.fen()
+ delete a.extra;delete a.bonus
+ if(a.shield&&a.shield!==side)delete a.shield
+ if(a.veil?.side===side&&--a.veil.left<=0)delete a.veil
+ a.discard=a.hands[opponent].length===5
+ if(!a.discard)a.hands[opponent]=opponent==='b'&&!a.gifted&&s.moves.length<4?[...a.hands[opponent],5]:draw(a.hands[opponent],undefined,a.timed)
+ if(opponent==='b')a.gifted=true
+ finish(s,next)
 }
 export function playArc(s,side,body){
  const a=s.arc,hand=a.hands[side],board=load(a.fen)
@@ -46,10 +67,21 @@ export function playArc(s,side,body){
   if(id===TIMER)a.veil={side:side==='w'?'b':'w',left:5}
   if(id===GOLDEN)a.shield=side
   if(id===REDO){
-   const [mine,theirs]=a.history.splice(-2)
-   a.cast.undone=[theirs,mine].map(({from,to})=>({from,to}))
-   a.fen=mine.fen;a.last=null;delete a.shield
+   const {list,undone}=rewind(a)
+   a.cast.undone=undone.filter(u=>u.from).map(({from,to})=>({from,to}))
+   a.fen=undone.at(-1).fen;a.history=list;a.last=null
+   delete a.shield;delete a.extra
    finish(s,load(a.fen))
+  }
+  if(id===COIN){
+   a.cast.coin=Math.random()<.5?'heads':'tails'
+   if(a.cast.coin==='heads')a.extra=true
+   else{
+    a.history=[...a.history,{fen:a.fen}].slice(-16)
+    a.last=null
+    s.moves.push('--')
+    handOver(s,side,passed(board))
+   }
   }
   return
  }
@@ -65,7 +97,7 @@ export function playArc(s,side,body){
  if(!m)return 'Invalid move'
  const next=resolve(board,m)
  a.last={from:m.from,to:m.to,victim:m.victim||(!m.rook&&!board.get(m.to)&&board.get(m.from).type==='p'&&m.from[0]!==m.to[0]?m.to[0]+m.from[1]:undefined),defender:board.get(m.victim||m.to)||(board.get(m.from).type==='p'&&m.from[0]!==m.to[0]?board.get(m.to[0]+m.from[1]):undefined),promotion:m.promotion,rook:m.rook,color:side,id:ids[0]??null,ids}
- a.history=[...a.history,{fen:a.fen,from:m.from,to:m.to}].slice(-12)
+ a.history=[...a.history,{fen:a.fen,from:m.from,to:m.to}].slice(-16)
  if(s.ratings&&!now.free&&!choices.some(x=>x.crown)){
   const loss=Math.max(...choices.map(x=>score(board,x)))-score(board,m)
   a.last.grade=loss===0?'Best':loss<=1?'Good':loss<=3?'Mistake':'Blunder'
@@ -74,10 +106,15 @@ export function playArc(s,side,body){
  s.moves.push(m.from+m.to)
  a.fen=next.fen()
  if(m.crown){s.end=full[side]+' wins by eating the king';return}
- if(a.shield&&a.shield!==side)delete a.shield
- if(a.veil?.side===side&&--a.veil.left<=0)delete a.veil
- const opponent=next.turn()
- a.discard=a.hands[opponent].length===5
- if(!a.discard)a.hands[opponent]=s.moves.length===1?[...a.hands[opponent],5]:draw(a.hands[opponent],undefined,a.timed)
- finish(s,next)
+ if(a.extra){
+  // Heads: the same side goes again, if it still has a move to make.
+  delete a.extra;a.bonus=true
+  const again=passed(next)
+  if(options(again,null,situation(again,a.hands[side],context({...a,fen:again.fen()}))).length){
+   a.fen=again.fen()
+   s.moves.push('--')
+   return
+  }
+ }
+ handOver(s,side,next)
 }

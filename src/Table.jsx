@@ -177,10 +177,10 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    const [u,v]=p(0)
    return {x:u,y:v,size:p(.5)[0]-p(-.5)[0]}
   }
-  const quake=()=>{
+  const quake=(power=1)=>{
    if(calm())return
-   state.shake=.6
-   const t0=performance.now(),jumps=figures.children.filter(f=>!f.userData.busy).map(f=>[f,.12+Math.random()*.4,Math.random()*60])
+   state.shake=.6*power
+   const t0=performance.now(),jumps=figures.children.filter(f=>!f.userData.busy).map(f=>[f,(.12+Math.random()*.4)*power,Math.random()*60])
    state.anims.push(now=>{
     let more=false
     for(const [f,h,wait] of jumps){const t=(now-t0-wait)/360;if(t<1)more=true;if(t>0&&!f.userData.busy)f.position.y=f.userData.lift+(t<1?Math.sin(t*Math.PI)*h:0)}
