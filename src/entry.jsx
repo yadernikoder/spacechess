@@ -1,3 +1,4 @@
+import Arcana from './Arcana'
 import {useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {MoonStar,LockKeyhole,UserRound,Eye,EyeOff} from 'lucide-react'
@@ -54,9 +55,9 @@ function App(){
  {create&&<label>Confirm password<div><LockKeyhole/><input type={reveal?'text':'password'} name="confirm" required placeholder="Repeat password" autoComplete="new-password"/></div></label>}
  {message&&<div className="authError" role="alert">{message}</div>}
  <button className="primary" disabled={pending}>{pending?'Please wait…':create?'Create account':'Log in'}</button>
- </form>
+ </form><button onClick={()=>location.assign("?arcana")}>✦ Arcana · Local card duel</button>
  <button className="switchLogin" type="button" disabled={pending} onClick={()=>{signup(!create);show(false);alert('')}}>{create?'Already registered? Log in':'Create an account'}</button>
  {create&&<small>Use a nickname and a unique password. There is no email recovery.</small>}</div>
  </article></main></>
 }
-createRoot(document.getElementById('root')).render(<App/>)
+createRoot(document.getElementById('root')).render(location.search==='?arcana'?<Arcana/>:<App/>)

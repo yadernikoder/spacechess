@@ -1,4 +1,5 @@
 import {Chess} from '../chess.js'
+import {initial,publicArc,playArc} from './arcana.mjs'
 export async function handleGame(db,id,body){
  const {action,code,ply,move,cheats,casual,profile,seconds}=body
  const error=(error)=>Response.json({error})
@@ -13,9 +14,11 @@ export async function handleGame(db,id,body){
  const ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
  const clock=ms?{w:ms,b:ms,start:0}:null
  const players={w:await player()}
+ const flags={evaluation:body.evaluation===true||cheats===true,ratings:body.ratings===true||(body.ratings==null&&(cheats===true||casual===true))}
+ const arc=body.arcana===true?initial():null
  const code=crypto.randomUUID().slice(0,8).toUpperCase()
- await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({signed:true,w:key,clock,players,ids:{w:id},moves:[],cheats:cheats===true,casual:casual===true&&cheats!==true})).run()
- return Response.json({code,clock,players,side:'w',moves:[],ready:false,cheats:cheats===true,casual:casual===true&&cheats!==true})
+ await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({...flags,arc,signed:true,w:key,clock,players,ids:{w:id},moves:[],cheats:cheats===true,casual:casual===true&&cheats!==true})).run()
+ return Response.json({...flags,arc:arc?publicArc({arc,moves:[]},'w'):null,code,clock,players,side:'w',moves:[],ready:false,cheats:cheats===true,casual:casual===true&&cheats!==true})
  }
  if(!/^[A-F0-9]{8}$/.test(code))return error('Check your lobby code')
  const row=await db.prepare('select * from games where code=?').bind(code).first()
@@ -23,7 +26,7 @@ export async function handleGame(db,id,body){
  const s=JSON.parse(row.state)
  if(!s.signed)return error('This guest lobby has ended. Create a new lobby.')
  let changed=false,delta
- if(action==='join'&&!s.b&&s.w!==key){s.b=key;s.players??={};s.ids??={};s.ids.b=id;s.players.b=await player();s.begin=Date.now()+7000;if(s.clock)s.clock.start=s.begin;changed=true}
+ if(action==='join'&&!s.b&&s.w!==key){s.b=key;s.players??={};s.ids??={};s.ids.b=id;s.players.b=await player();s.begin=Date.now()+(s.arc?0:7000);if(s.clock)s.clock.start=s.begin;changed=true}
  const side=s.w===key?'w':s.b===key?'b':null
  if(!side)return error(s.b?'Lobby full':'Join the lobby first')
  const now=Date.now(),turn=s.moves.length%2?'b':'w',t=s.clock
@@ -32,18 +35,23 @@ export async function handleGame(db,id,body){
  if(timeout||action==='move'||action==='resign'){
  if(!s.b||s.end||(!timeout&&s.moves.length!==ply))return error('Game changed. Try again.')
  const c=new Chess()
- for(const m of s.moves)c.move(m)
+ if(!s.arc)for(const m of s.moves)c.move(m)
  if(c.isGameOver())return error('Game finished')
  if(t){t[turn]=Math.max(0,t[turn]-elapsed);if(!timeout&&action==='move'&&now<t.start)return error('Wait for the countdown')}
  if(timeout)s.end=(turn==='w'?'Black':'White')+' wins on time'
  else if(action==='resign')s.end=(side==='w'?'Black':'White')+' wins by resignation'
  else{
+ if(s.arc){
+ const problem=playArc(s,side,body)
+ if(problem)return error(problem)
+ if(t&&s.moves.length===ply)t[turn]+=elapsed
+ }else{
  if(c.turn()!==side)return error('Wait for your turn')
  if(!move||typeof move!=='object'||!move.from||!move.to)return error('Invalid move')
- try{s.moves.push(c.move(move).san)}catch{return error('Invalid move')}
+ try{s.moves.push(c.move(move).san)}catch{return error('Invalid move')}}
  }
- if(t)t.start=s.end||c.isGameOver()?0:now
- if((s.end||c.isGameOver())&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){
+ if(t&&(s.end||!s.arc||s.moves.length!==ply))t.start=s.end||c.isGameOver()?0:now
+ if(!s.arc&&(s.end||c.isGameOver())&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){
  const actual=s.end?(s.end.startsWith('White')?1:0):c.isCheckmate()?(c.turn()==='w'?0:1):0.5
  delta=Math.round(24*(actual-1/(1+10**((s.players.b.elo-s.players.w.elo)/400))))
  s.players.w.elo+=delta
@@ -57,5 +65,5 @@ export async function handleGame(db,id,body){
  const r=delta===undefined?await update.run():(await db.batch([adjust(s.ids.w,delta),adjust(s.ids.b,-delta),update]))[2]
  if(!r.meta.changes)return error('Game changed. Try again.')
  }
- return Response.json({code,side,clock:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,ready:!!s.b,moves:s.moves,end:s.end})
+ return Response.json({code,side,clock:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,moves:s.arc?[]:s.moves,end:s.end})
 }

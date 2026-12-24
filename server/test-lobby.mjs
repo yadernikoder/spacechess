@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import {handleGame} from './game.mjs'
+let row,code
+const db={prepare(query){return {bind(...args){return {
+ first(){return query.includes('ratings')?1200:row},
+ run(){row=query.startsWith('insert')?{state:args[1],rev:0}:{state:args[0],rev:row.rev+1}
+ return {meta:{changes:1}}}
+}}}}}
+async function call(id,action,extra={}){
+ const res=await handleGame(db,id,{code,action,...extra})
+ return res.json()
+}
+for(const evaluation of [false,true])for(const ratings of [false,true]){
+ const host=await call('w','create',{evaluation,ratings,seconds:180,cheats:evaluation,casual:ratings&&!evaluation})
+ code=host.code
+ const guest=await call('b','join')
+ assert.equal(guest.evaluation,evaluation)
+ assert.equal(guest.ratings,ratings)
+ assert.equal(guest.clock.w,180000)
+}
+const host=await call('w','create',{arcana:true,seconds:300,ratings:true,evaluation:true})
+code=host.code
+assert.equal(host.arc.hand.length,3)
+const guest=await call('b','join')
+assert.deepEqual(guest.arc.hand,[0,1])
+assert(!guest.arc.hands)
+assert((await call('b','move',{ply:0,move:{from:'e7',to:'e5'}})).error)
+assert((await call('w','move',{ply:0,slot:0,move:{from:'a1',to:'a3'}})).error)
+let ply=0
+for(const [from,to] of [['e2','e4'],['e7','e5'],['g1','f3'],['b8','c6'],['f1','c4'],['g8','f6']]){
+ const result=await call(ply%2?'b':'w','move',{ply,move:{from,to}})
+ assert.equal(result.arc.ply,++ply)
+ assert(result.arc.last.grade)
+}
+const turn=await call('w','poll')
+assert(turn.arc.discard)
+const drawn=await call('w','move',{ply,discard:3})
+assert.equal(drawn.arc.hand.length,5)
+assert.equal(drawn.arc.ply,ply)
+assert.equal(drawn.clock.start,turn.clock.start)
+assert(!drawn.arc.discard)
+const result=await call('w','move',{ply,slot:0,move:{from:'h1',to:'g2'}})
+assert(result.error)
+const end=await call('b','resign',{ply})
+assert.equal(end.end,'White wins by resignation')
+console.log('Lobby checks passed')
+const second=await call('w','create',{arcana:true,ratings:true})
+code=second.code
+await call('b','join')
+await call('w','move',{ply:0,move:{from:'a2',to:'a4'}})
+await call('b','move',{ply:1,move:{from:'b7',to:'b5'}})
+await call('w','move',{ply:2,move:{from:'a4',to:'a5'}})
+await call('b','move',{ply:3,move:{from:'g7',to:'g6'}})
+const capture=await call('w','move',{ply:4,slot:1,move:{from:'a5',to:'b6'}})
+assert.equal(capture.arc.last.id,1)
+assert.equal(capture.arc.last.victim,'b5')
+assert.equal(capture.arc.hand.length,4)
+assert.equal((await call('b','poll')).arc.fen,capture.arc.fen)
+console.log('Online card capture passed')

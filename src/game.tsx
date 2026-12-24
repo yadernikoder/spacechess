@@ -1,8 +1,10 @@
 // @ts-nocheck
 "use client"
+import Lobby from './Lobby'
+import Arcana from './Arcana'
 import {Aurora} from './particles'
 import {memo,useState as state,useEffect as effect,useMemo,useRef} from 'react'
-import {MoonStar,Settings,Volume2,VolumeX,Plus,Users,History,RotateCw,Copy,Flag,ChevronLeft,ChevronRight,ChevronsLeft,ChevronsRight,Info,Clock3,X,Swords,Crown,RefreshCw,Sparkles,DoorOpen,Link2} from 'lucide-react'
+import {MoonStar,Settings,Volume2,VolumeX,Plus,Users,History,RotateCw,Copy,Flag,ChevronLeft,ChevronRight,ChevronsLeft,ChevronsRight,Info,Clock3,X,Swords,Crown,RefreshCw,DoorOpen,Link2} from 'lucide-react'
 import {Evaluation as Meter} from './stockfish'
 import {Mark,Trail,Reaction} from './motion'
 import {Fire} from './fire'
@@ -56,9 +58,9 @@ function Scene({scene,close}){
 }
 export default function Game({account,elo,username,signOut,send}){
  const [room,set]=state(empty),[select,pick]=state(''),[rev,flip]=state(false),[modal,show]=state(''),[code,input]=state(''),[msg,say]=state(''),[promotion,promote]=state(null),[grades,rate]=state([]),[scene,play]=state(null),[audio,mute]=state(true),[movies,toggle]=state(true),[cursor,seek]=state(null),[offline,disconnect]=state(false),[busy,block]=state(false)
- const switching=useRef(false),log=useRef(),toast=useRef(),pending=useRef(false),start=useRef(null),last=useRef(0),worker=useRef(),current=useRef(room),options=useRef()
+ const log=useRef(),toast=useRef(),pending=useRef(false),start=useRef(null),last=useRef(0),worker=useRef(),current=useRef(room),options=useRef()
  const [bar,showBar]=state(true),[labels,showLabels]=state(true)
- const cheats=room.cheats===true,casual=room.casual===true,analyze=cheats||casual,mode=cheats?'Cheats':casual?'Casual':'Normal'
+ const cheats=room.cheats===true,casual=room.casual===true,analyze=room.arc?false:room.ratings??(cheats||casual)
  const withBar=cheats&&bar,withRatings=analyze&&labels
  current.current=room
  let {moves,side,ready}=room,n=moves.length,pos=cursor??n,online=!!room.code,black=(side==='b')!==rev
@@ -86,7 +88,7 @@ export default function Game({account,elo,username,signOut,send}){
  },[burst])
  const [profile,saveProfile]=state({name:'Knight',pic:'0',elo:1200}),[seconds,limit]=state(0),[now,tick]=state(0),[duel,faceoff]=state(null),[intro,introSet]=state(null)
  const offset=useRef(0),seen=useRef(''),waiting=useRef(false)
- const time=room.clock,liveTurn=n%2?'b':'w',at=now+offset.current
+ const time=room.clock,liveTurn=(room.arc?.ply??n)%2?'b':'w',at=now+offset.current
  const startIn=time?.start?Math.max(0,time.start-at):0
  const left=s=>time?Math.max(0,time[s]-(s===liveTurn&&time.start?Math.max(0,at-time.start):0)):null
  const remaining=left(liveTurn),expired=time&&time.start&&remaining<=0
@@ -146,6 +148,7 @@ export default function Game({account,elo,username,signOut,send}){
  if(/^[A-F0-9]{8}$/.test(id)){input(id);if(localStorage[account+':seat:'+id])request('poll',{},id);else show('join')}
  },[])
  function replace(r){
+ if(r.code){showBar(true);showLabels(true)}
  explode(null);finish(null)
  endIntro();stopClip('board')
  set(r);pick('');seek(null);show('');flip(false);play(null);disconnect(false);promote(null)
@@ -157,14 +160,15 @@ export default function Game({account,elo,username,signOut,send}){
  if(!polling){pending.current=true;block(true)}
  try{
  const sent=Date.now()
- const r=await send({action,seconds,profile:action==='create'||action==='join'?profile:undefined,cheats,casual,code:id,ply:n,...extra})
+ const r=await send({action,seconds,profile:action==='create'||action==='join'?profile:undefined,cheats,casual,code:id,ply:snapshot.arc?.ply??n,...extra})
  if(polling&&snapshot!==current.current)return
  if(r.error){if(!polling||!snapshot.code)toastMsg(r.error);if(!snapshot.code&&polling)show('join');return}
- if(r.now&&(!snapshot.ready||snapshot.code!==r.code||r.moves.length!==snapshot.moves.length))offset.current=r.now-(Date.now()+sent)/2
+ if(action==='create'&&extra.arcana&&!r.arc){toastMsg('Arcana needs the updated game server.');return}
+ if(r.now&&(!snapshot.ready||snapshot.code!==r.code||r.arc?.ply!==snapshot.arc?.ply||r.moves.length!==snapshot.moves.length))offset.current=r.now-(Date.now()+sent)/2
  tick(Date.now())
  disconnect(false);localStorage[account+':seat:'+r.code]='yes'
  if(action==='create'||action==='join'||!snapshot.code)replace(r)
- else if(r.moves.length>snapshot.moves.length||r.ready!==snapshot.ready||r.end!==snapshot.end){set(r);pick('');seek(null)}
+ else if(r.arc?.ply!==snapshot.arc?.ply||r.arc?.discard!==snapshot.arc?.discard||r.moves.length>snapshot.moves.length||r.ready!==snapshot.ready||r.end!==snapshot.end){set(r);pick('');seek(null)}
  }catch{if(polling&&snapshot.code)disconnect(true);else toastMsg('Connection failed. Try again.')}
  finally{if(!polling){pending.current=false;block(false)}}
  }
@@ -196,7 +200,7 @@ export default function Game({account,elo,username,signOut,send}){
  worker.current?.postMessage({index,fen:all[index].before,san:moves[index],
  recaptured:prior?.to===all[index].to?prior?.captured:undefined})
  }
- if(n===last.current+1&&!switching.current){
+ if(n===last.current+1){
  faceoff(null);play(null)
  stopClip()
  if(options.current.audio&&!c.isGameOver())clip(m.promotion?'promotion':c.inCheck()?'check':m.captured?'capture':'move','board')
@@ -215,7 +219,7 @@ export default function Game({account,elo,username,signOut,send}){
  last.current=n
  }
  if(log.current)log.current.scrollTop=log.current.scrollHeight
- switching.current=false
+
  },[moves,analyze])
  effect(()=>{
  if(ready&&!n&&!room.end&&seen.current!==room.code){
@@ -266,8 +270,9 @@ export default function Game({account,elo,username,signOut,send}){
  {p&&<div draggable={true} key={dest?pos:'p'} className={burst?.square===sq?'doomed':dest?'land'+(previous.piece==='n'?' leap':''):''} style={dest?{'--x':(previous.from.charCodeAt(0)-sq.charCodeAt(0))*(black?-100:100)+'%','--y':(sq[1]-previous.from[1])*(black?-100:100)+'%'}:{}}><Piece p={p}/></div>}
  {withRatings&&dest&&rating&&<b className={quiet.has(rating.grade)?"quietGrade":scene?.grade&&analyze?"badgeDelay":""} title={rating.missed?'Missed Chance • '+rating.missed:rating.detail||rating.grade} style={{background:rating.grade==='Best'?'#318453':colors[rating.grade]}}><Mark grade={rating.grade} marks={marks}/></b>}</button>})}</div>
  ),[room,chess,black,select,allowed,busy,burst,withRatings,rating,scene,analyze,cursor,!!startIn])
+ if(room.arc)return <Arcana key={room.code+':'+room.arc.ply} room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} invite={()=>copy(true)} clocks={time?'White '+format(left('w'))+' · Black '+format(left('b')):'Untimed'}/>
  return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>
- <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button className="mode" title="Game mode" disabled={busy} aria-pressed={analyze} onClick={()=>show('mode')}><Sparkles/>{mode}</button><button title="Sound" aria-pressed={audio} onClick={()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Settings" onClick={()=>show('settings')}><Settings/></button></header>
+ <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button title="Sound" aria-pressed={audio} onClick={()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Settings" onClick={()=>show('settings')}><Settings/></button></header>
  {!online&&<div className="setup"><button onClick={()=>show('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>show('time')}><Clock3/>{seconds?format(seconds*1000):'Untimed'}</button></div>}
  <main className={withBar?'':'plain'}><section>{player(!black)}
  <div className="wrap">{withBar&&<Evaluation chess={chess} black={black}/>}
@@ -275,8 +280,8 @@ export default function Game({account,elo,username,signOut,send}){
  {analyze&&previous&&cursor===null&&!result&&<Trail key={pos} move={previous} black={black}/>}
  {analyze&&scene?.grade&&previous&&cursor===null&&!result&&<Reaction key={scene.id} move={previous} black={black} scene={scene} marks={marks}/>}
  {burst&&<KingBurst square={burst.square} color={burst.color} black={black}/>}</div>{player(black)}</section>
- <aside><article className="lobby"><Castle/><div className="intro"><small><Swords size={16}/> {online?mode.toUpperCase()+' LOBBY':'MULTIPLAYER'}</small><h1>{online?'Lobby '+room.code:'Play with friends'}</h1></div>
- {online?<><button className="primary" onClick={()=>copy(true)}><Link2/>Copy invite link</button><button onClick={()=>copy(false)}><Copy/>Copy code</button></>:<><button className="primary" onClick={()=>n?show('create'):request('create')} disabled={busy}><Plus/>Create lobby</button><button onClick={()=>show('join')}><Users/>Join lobby</button></>}</article>
+ <aside><article className="lobby"><Castle/><div className="intro"><small><Swords size={16}/> {online?'NORMAL LOBBY':'MULTIPLAYER'}</small><h1>{online?'Lobby '+room.code:'Play with friends'}</h1></div>
+ {online?<><button className="primary" onClick={()=>copy(true)}><Link2/>Copy invite link</button><button onClick={()=>copy(false)}><Copy/>Copy code</button></>:<><button className="primary" onClick={()=>show('create')} disabled={busy}><Plus/>Create lobby</button><button onClick={()=>show('join')}><Users/>Join lobby</button></>}</article>
  <article className="history"><h2><History/>Move history<button title="Move ratings" onClick={()=>show('ratings')}><Info/></button></h2>
  <div ref={log} className="log">{!n?<div className="blank"><Swords size={37}/><b>{online&&!ready?'Waiting for a friend':'No moves yet'}</b><span>{online&&!ready?'Share your invite link to start.':'White makes the first move.'}</span></div>:Array.from({length:Math.ceil(n/2)},(_,i)=><div className="row" key={i}>{i+1}.{[2*i,2*i+1].map(j=>{let g=grades[j]?.grade;return moves[j]&&<button key={j} title={grades[j]?.detail} className={j===pos-1?'current':''} onClick={()=>visit(j+1)}>{moves[j]} {withRatings&&<small className="rated" style={{color:colors[g]}}>{g&&<Mark grade={g} marks={marks}/> } {grades[j]?.missed?'Missed Chance · '+grades[j].missed:g||'…'}</small>}{withRatings&&grades[j]?.extra?.filter(v=>v!=='Best'||['Bad','Terrible','Slight Inaccuracy','Blunder','Worst'].includes(g)).map(v=><small key={v} style={{color:colors[v]}}>{v==='Best'&&<Mark grade={v} marks={marks}/>}{v}</small>)}</button>})}</div>)}</div>
  <nav>{[ChevronsLeft,ChevronLeft,ChevronRight,ChevronsRight].map((I,i)=><button key={i} title={['Start','Previous','Next','Latest'][i]} disabled={i<2?!pos:pos===n} onClick={()=>visit([0,pos-1,pos+1,n][i])}><I/></button>)}</nav></article>
@@ -284,24 +289,19 @@ export default function Game({account,elo,username,signOut,send}){
  </aside></main>
  {!burst&&!ending&&(msg||offline||result||cursor!==null)&&<button className="toast" onClick={()=>cursor!==null?visit(n):result?show(online?'leave':'reset'):say('')}>{msg||(offline?'Reconnecting…':result||'Reviewing • Return to game')}</button>}
  {modal&&<div className="overlay" onClick={()=>show('')}><article onClick={e=>e.stopPropagation()}><button title="Close" className="close" onClick={()=>show('')}><X/></button>
- <h2>{{profile:'Player profile',time:'Time control',mode:'Game mode',cinema:'Cutscene theater',ratings:'Move ratings',join:'Join lobby',settings:'Settings',promotion:'Promote pawn',reset:'New local game?',resign:'Resign game?',leave:'Leave lobby?',create:'Start online game?'}[modal]}</h2>
- {modal==='profile'?<Profile profile={profile} save={p=>{localStorage['nickname:'+account]=p.name;localStorage['picture:'+account]=p.pic;saveProfile(p);show('')}}/>:
+ <h2>{{profile:'Player profile',time:'Time control',cinema:'Cutscene theater',ratings:'Move ratings',join:'Join lobby',settings:'Settings',promotion:'Promote pawn',reset:'New local game?',resign:'Resign game?',leave:'Leave lobby?',create:'Create lobby'}[modal]}</h2>
+ {modal==='create'?<Lobby seconds={seconds} busy={busy} replacing={!!(n||time)} error={msg} create={settings=>request('create',settings)}/>:modal==='profile'?<Profile profile={profile} save={p=>{localStorage['nickname:'+account]=p.name;localStorage['picture:'+account]=p.pic;saveProfile(p);show('')}}/>:
  modal==='time'?<><p>Choose a clock for your next local game or online lobby.</p><div className="times">{[0,10,30,60,180,300,600].map(t=><button key={t} aria-pressed={seconds===t} onClick={()=>limit(t)}>{t?format(t*1000):'Untimed'}</button>)}</div>
  <button className="primary" onClick={()=>n||time?show('reset'):fresh(seconds)}>Start local game</button>
- <button onClick={()=>{show('');if(n||time)show('create');else request('create')}}>Create lobby</button><button onClick={()=>show('')}>Done</button></>:
+ <button onClick={()=>{show('create')}}>Create lobby</button><button onClick={()=>show('')}>Done</button></>:
  modal==='join'?<form onSubmit={e=>{e.preventDefault();request('join',{},code.trim().split(/#|[?&]lobby=/).at(-1).toUpperCase())}}><p>{n?'Joining replaces the local game. ':''}Enter a lobby code or invite link.</p><input autoFocus placeholder="Lobby code" value={code} onChange={e=>input(e.target.value)}/><button className="primary" disabled={busy||!code.trim()}>Join lobby</button></form>:
- modal==='mode'?<>
- {online?<p>This is a <b>{mode}</b> lobby. The host sets the mode for both players before creating a lobby.</p>:<>
- <div className="choices">{['Normal','Casual','Cheats'].map(v=><button key={v} aria-pressed={mode===v} onClick={()=>{if(v!==mode){switching.current=analyze!==(v!=='Normal');stopClip();play(null);set({...room,cheats:v==='Cheats',casual:v==='Casual'})}}}>{v}</button>)}</div>
- <p>{cheats?'Play with the Stockfish 19 evaluation bar, move ratings and memes.':casual?'See moves, rating badges and memes right on the board. The evaluation bar stays hidden.':'Play with standard chess sounds and move history. Move analysis is off.'} New lobbies use this mode for both players.</p></>}
- {analyze&&<>{[['Stockfish 19 eval bar',bar,showBar],['Move ratings',labels,showLabels],['Meme cutscenes',movies,toggle]].filter(([label])=>cheats||label!=='Stockfish 19 eval bar').map(([label,value,change])=><button className="pref" key={label} aria-pressed={value} onClick={()=>{if(label==='Meme cutscenes')localStorage.movies=value?'off':'on';change(!value)}}>{label}<span>{value?'On':'Off'}</span></button>)}<p className="hint">These switches only affect your screen.</p></>}
+ modal==='ratings'?<><p>Enable move ratings in Create lobby to see feedback after each move. Stockfish 19 Lite compares all legal moves in a short search. The deeper evaluation bar can disagree. Positive bar scores favor White. A missed mate or a dropped piece takes priority over Worst. Hover over a move for its engine rank.</p><a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener" style={{color:'#cbb2ff'}}>Stockfish source · GPL v3</a>{Object.keys(colors).map((g,i)=><p key={g}><b style={{color:colors[g]}}><Mark grade={g} marks={marks}/> {g}</b> · {guide[g][2]}</p>)}</>:
+ modal==='cinema'?<><button onClick={()=>finale('b')}>RESIGNATION</button><button onClick={()=>finale(null)}>STALEMATE</button>{[['MISSED CHANCE!','k','Missed Chance'],['THAT HURT.','p','Terrible'],['WHAT A MOVE!','p','Great'],['SAC THE BISHOP!','b','Brilliant'],['SAC THE ROOK!','r','Brilliant'],['SAC THE QUEEN!','q','Brilliant'],['SAC THE KNIGHT!','n','Brilliant'],['OH NO. MY PIECE!','b','Blunder'],['WONDERFUL!','q','Wonderful'],['DOUBLE TROUBLE!','n','Fork'],['WORST MOVE!','p','Worst'],['CHECKMATE!','k','Checkmate']].map(([text,type,tag])=><button key={text} onClick={()=>cine(text,{type,color:'w'},colors[tag]||'#ffdb89',tag+' '+(marks[tag]||''))}>{text}</button>)}</>:modal==='settings'?<> {(analyze||cheats)&&<>{[['Stockfish 19 eval bar',bar,showBar],['Move ratings',labels,showLabels],['Meme cutscenes',movies,toggle]].filter(([label])=>label==='Stockfish 19 eval bar'?cheats:analyze).map(([label,value,change])=><button className="pref" key={label} aria-pressed={value} onClick={()=>{if(label==='Meme cutscenes')localStorage.movies=value?'off':'on';change(!value)}}>{label}<span>{value?'On':'Off'}</span></button>)}<p className="hint">These switches only affect your screen.</p></>}
  <button className="pref" aria-pressed={introOn} onClick={()=>{localStorage.duel=introOn?'off':'on';introSet(!introOn)}}>Opening standoff<span>{introOn?'On':'Off'}</span></button>
  <button onClick={()=>beginDuel(pair)}>Preview standoff</button>
- <button onClick={()=>show('ratings')}><Info/>All move ratings</button><button className="primary" onClick={()=>show('')}>Done</button></>:
- modal==='ratings'?<><p>Casual and Cheats show ratings after each move. Stockfish 19 Lite compares all legal moves in a short search. The deeper Cheats bar can disagree. Positive bar scores favor White. A missed mate or a dropped piece takes priority over Worst. Hover over a move for its engine rank.</p><a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener" style={{color:'#cbb2ff'}}>Stockfish source · GPL v3</a>{Object.keys(colors).map((g,i)=><p key={g}><b style={{color:colors[g]}}><Mark grade={g} marks={marks}/> {g}</b> · {guide[g][2]}</p>)}</>:
- modal==='cinema'?<><button onClick={()=>finale('b')}>RESIGNATION</button><button onClick={()=>finale(null)}>STALEMATE</button>{[['MISSED CHANCE!','k','Missed Chance'],['THAT HURT.','p','Terrible'],['WHAT A MOVE!','p','Great'],['SAC THE BISHOP!','b','Brilliant'],['SAC THE ROOK!','r','Brilliant'],['SAC THE QUEEN!','q','Brilliant'],['SAC THE KNIGHT!','n','Brilliant'],['OH NO. MY PIECE!','b','Blunder'],['WONDERFUL!','q','Wonderful'],['DOUBLE TROUBLE!','n','Fork'],['WORST MOVE!','p','Worst'],['CHECKMATE!','k','Checkmate']].map(([text,type,tag])=><button key={text} onClick={()=>cine(text,{type,color:'w'},colors[tag]||'#ffdb89',tag+' '+(marks[tag]||''))}>{text}</button>)}</>:modal==='settings'?<><button onClick={()=>show('mode')}><Sparkles/>Game mode · {mode}</button>{analyze&&movies&&<button onClick={()=>show('cinema')}><Swords/>Cutscene theater</button>}<button onClick={()=>show('ratings')}><Info/>Move ratings</button><p>Play both colors locally or create an online game with a friend.</p><button className="signout" onClick={signOut}>Log out · {username}</button></>:
+{analyze&&movies&&<button onClick={()=>show('cinema')}><Swords/>Cutscene theater</button>}<button onClick={()=>show('ratings')}><Info/>Move ratings</button><p>Play both colors locally or create an online game with a friend.</p><button className="signout" onClick={signOut}>Log out · {username}</button></>:
  modal==='promotion'?<nav>{['q','r','b','n'].map(t=><button key={t} title={names[t]} onClick={()=>move(promotion.from,promotion.to,t)}><Piece p={{type:t,color:turn}}/></button>)}</nav>:
- <><p>{modal==='resign'?(online?'Your friend wins this game.':(turn==='w'?'White':'Black')+' resigns and the other side wins.'):online?'Return to local play.':'This will replace your current game.'}</p><button className="primary" disabled={busy} onClick={()=>{show('');if(modal==='resign'&&!online){pick('');set({...room,clock:time?{...time,[turn]:remaining,start:0}:null,end:(turn==='w'?'Black':'White')+' wins by resignation'})}else if(modal==='resign'||modal==='create')request(modal);else reset()}}>Confirm</button></>}
+ <><p>{modal==='resign'?(online?'Your friend wins this game.':(turn==='w'?'White':'Black')+' resigns and the other side wins.'):online?'Return to local play.':'This will replace your current game.'}</p><button className="primary" disabled={busy} onClick={()=>{show('');if(modal==='resign'&&!online){pick('');set({...room,clock:time?{...time,[turn]:remaining,start:0}:null,end:(turn==='w'?'Black':'White')+' wins by resignation'})}else if(modal==='resign')request(modal);else reset()}}>Confirm</button></>}
  </article></div>}
  {startIn>0&&!duel&&<div className="toast count">Starts in {Math.ceil(startIn/1000)}</div>}
  {ending&&<Finale ending={ending} close={()=>finish(null)}/>}

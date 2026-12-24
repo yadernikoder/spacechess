@@ -1,0 +1,19 @@
+import {useState} from 'react'
+import {Castle, Layers, Clock3, SlidersHorizontal} from 'lucide-react'
+export default function Lobby({seconds,busy,create,replacing,error}){
+ const [arcana,mode]=useState(false),[time,limit]=useState(seconds)
+ const [evaluation,bar]=useState(false),[ratings,grades]=useState(false)
+ return <div className="hostSetup">
+ <h3>01 · Game mode</h3>
+ <div className="hostModes">{[false,true].map(a=><button key={String(a)} aria-pressed={arcana===a} onClick={()=>mode(a)}>
+ {a?<Layers/>:<Castle/>}<strong>{a?'Arcana':'Normal'}</strong><small>{a?'Private card hands':'Classic chess'}</small></button>)}</div>
+ <h3><Clock3/>02 · Time per player</h3>
+ <div className="hostTimes">{[0,10,30,60,180,300,600].map(t=><button key={t} aria-pressed={time===t} onClick={()=>limit(t)}>{!t?'Untimed':t<60?t+'s':t/60+'m'}</button>)}</div>
+ <h3><SlidersHorizontal/>03 · Analysis for both players</h3>
+ {[[evaluation,bar,'Evaluation bar'],[ratings,grades,'Move ratings']].map(([value,set,label])=><button key={label} className="hostToggle" role="switch" aria-checked={value} onClick={()=>set(!value)}>{label}<span/></button>)}
+ {arcana&&(evaluation||ratings)&&<p>Arcana compares material after standard replies. Hidden cards are excluded.</p>}
+ {replacing&&<p>Creating this lobby replaces the local game.</p>}
+ {error&&<p role="alert">{error}</p>}
+ <button className="primary" disabled={busy} onClick={()=>create({arcana,seconds:time,evaluation,ratings,cheats:!arcana&&evaluation,casual:!arcana&&!evaluation&&ratings})}>{busy?'Creating…':'Create '+(arcana?'Arcana':'Normal')+' lobby'}</button>
+ </div>
+}
