@@ -118,12 +118,23 @@ export default function Game({account,elo,username,signOut,send}){
  const elo=room.players[side].elo
  if(profile.elo!==elo){saveProfile(p=>({...p,elo}));}
  }},[room.players])
- function fresh(localSeconds){
+ function startLocal(settings){
+ if(settings.arcana){
+ const params=new URLSearchParams({arcana:'1',seconds:String(settings.seconds),evaluation:String(+settings.evaluation),ratings:String(+settings.ratings)})
+ location.assign('?'+params)
+ return
+ }
+ limit(settings.seconds)
+ showBar(true);showLabels(true)
+ fresh(settings.seconds,settings)
+ }
+ function fresh(localSeconds,settings={cheats,casual,ratings:room.ratings}){
  const ms=localSeconds*1000
- const start=Date.now()+(introOn?6700:0)
+ const standoff=intro??((settings.ratings??(settings.cheats||settings.casual))&&movies)
+ const start=Date.now()+(standoff?6700:0)
  offset.current=0;tick(Date.now())
- replace({...empty,cheats,casual,epoch:Date.now(),clock:ms?{w:ms,b:ms,start}:null})
- if(introOn)beginDuel(pair)
+ replace({...empty,...settings,epoch:Date.now(),clock:ms?{w:ms,b:ms,start}:null})
+ if(standoff)beginDuel(pair)
  }
  let allowed=!result&&!startIn&&!expired&&cursor===null&&(!online||ready&&turn===side)
  let legal=useMemo(()=>select?chess.moves({square:select,verbose:true}):[],[select,chess]),rating=grades[pos-1]
@@ -290,7 +301,7 @@ export default function Game({account,elo,username,signOut,send}){
  {!burst&&!ending&&(msg||offline||result||cursor!==null)&&<button className="toast" onClick={()=>cursor!==null?visit(n):result?show(online?'leave':'reset'):say('')}>{msg||(offline?'Reconnecting…':result||'Reviewing • Return to game')}</button>}
  {modal&&<div className="overlay" onClick={()=>show('')}><article onClick={e=>e.stopPropagation()}><button title="Close" className="close" onClick={()=>show('')}><X/></button>
  <h2>{{profile:'Player profile',time:'Time control',cinema:'Cutscene theater',ratings:'Move ratings',join:'Join lobby',settings:'Settings',promotion:'Promote pawn',reset:'New local game?',resign:'Resign game?',leave:'Leave lobby?',create:'Create lobby'}[modal]}</h2>
- {modal==='create'?<Lobby seconds={seconds} busy={busy} replacing={!!(n||time)} error={msg} create={settings=>request('create',settings)}/>:modal==='profile'?<Profile profile={profile} save={p=>{localStorage['nickname:'+account]=p.name;localStorage['picture:'+account]=p.pic;saveProfile(p);show('')}}/>:
+ {modal==='create'?<Lobby local={startLocal} seconds={seconds} busy={busy} replacing={!!(n||time)} error={msg} create={settings=>request('create',settings)}/>:modal==='profile'?<Profile profile={profile} save={p=>{localStorage['nickname:'+account]=p.name;localStorage['picture:'+account]=p.pic;saveProfile(p);show('')}}/>:
  modal==='time'?<><p>Choose a clock for your next local game or online lobby.</p><div className="times">{[0,10,30,60,180,300,600].map(t=><button key={t} aria-pressed={seconds===t} onClick={()=>limit(t)}>{t?format(t*1000):'Untimed'}</button>)}</div>
  <button className="primary" onClick={()=>n||time?show('reset'):fresh(seconds)}>Start local game</button>
  <button onClick={()=>{show('create')}}>Create lobby</button><button onClick={()=>show('')}>Done</button></>:

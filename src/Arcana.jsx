@@ -1,7 +1,9 @@
-import {useState,useMemo} from 'react'
+import {initial,playArc} from '../server/arcana.mjs'
+import {format} from './round'
+import {useState,useMemo,useEffect} from 'react'
 import {Chess,SQUARES} from '../chess.js'
 import {Piece,Sky} from './art'
-import {deck,draw,options,resolve} from './cards.mjs'
+import {deck,options} from './cards.mjs'
 
 const names={w:'White',b:'Black',r:'rook',n:'knight',p:'pawn',q:'queen',k:'king'}
 const pieces={...names,b:'bishop'}
@@ -10,28 +12,58 @@ function Card({id,color}){
  return <><span><Piece p={{type,color}}/> → <Piece p={{type:mask||'p',color:mask?color:color==='w'?'b':'w'}}/></span><strong>{name}</strong><small>{desc}</small></>
 }
 export default function Arcana({room,busy,message,send,invite,clocks}){
- const [game,set]=useState(()=>({board:new Chess(),w:[0,1],b:[0,1],phase:'pass'}))
  const arc=room?.arc
- const board=useMemo(()=>arc?new Chess(arc.fen):game.board,[arc,game.board])
- const side=board.turn(),last=arc?arc.last:game.last
+ const [game,set]=useState(()=>{
+  if(arc)return null
+  const params=new URLSearchParams(location.search)
+  const seconds=Number(params.get('seconds'))
+  const ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
+  return {arc:initial(),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',w:ms,b:ms,start:0,phase:'pass'}
+ })
+ const position=arc||game.arc
+ const board=useMemo(()=>new Chess(position.fen),[position.fen])
+ const side=board.turn(),last=position.last
  const phase=!arc?game.phase:!room.ready||room.side!==side?'wait':arc.discard?'discard':'play'
+ const [now,tick]=useState(Date.now)
+ const left=color=>game[color]-(game.start&&side===color?Math.max(0,now-game.start):0)
+ const timedOut=game?.start&&left(side)<=0
+ useEffect(()=>{
+  if(!game?.start||timedOut)return
+  const timer=setInterval(()=>tick(Date.now()),100)
+  return ()=>clearInterval(timer)
+ },[game?.start,timedOut])
+ if(game)clocks=game.w||game.b?['w','b'].map(c=>names[c]+' '+format(Math.max(0,left(c)))).join(' · '):'Untimed'
  const material=board.board().flat().reduce((total,p)=>p?total+({p:1,n:3,b:3,r:5,q:9,k:0}[p.type])*(p.color==='w'?1:-1):total,0)
- const hand=arc?arc.hand:game[side],other=side==='w'?'b':'w'
+ const hand=arc?arc.hand:position.hands[side],other=side==='w'?'b':'w'
  const [slot,arm]=useState(null),[from,pick]=useState(''),[promote,ask]=useState(null)
  const legal=useMemo(()=>[null,...deck.keys()].map(id=>options(board,id)),[board])
  const moves=legal[(hand[slot]??-1)+1]
- const end=arc?room.end:board.isInsufficientMaterial()?'Draw · insufficient material':board.isDrawByFiftyMoves()?'Draw · fifty moves':
- phase==='play'&&!legal[0].length&&!hand.some(id=>legal[id+1].length)?board.inCheck()?names[other]+' wins by checkmate':'Stalemate':null
+ const end=arc?room.end:timedOut?names[other]+' wins on time':game.end
+ function localMove(body){
+  const stamp=Date.now()
+  const next=structuredClone(game)
+  if(game.start&&game[side]<=stamp-game.start){tick(stamp);return}
+  if(playArc(next,side,body))return
+  if(body.move||next.end){
+   if(game.start)next[side]-=stamp-game.start
+   next.start=0
+   next.phase='pass'
+  }else next.phase='play'
+  set(next);pick('');arm(null);ask(null)
+ }
  function begin(discard){
   if(arc)return send('move',{discard})
-  if(hand.length===5&&phase==='pass')return set({...game,phase:'discard'})
-  set({...game,phase:'play',[side]:discard===-1?hand:draw(hand,discard)})
+  if(phase==='pass'){
+   const start=Date.now()
+   tick(start)
+   return set({...game,start:game[side]?start:0,phase:position.discard?'discard':'play'})
+  }
+  localMove({discard})
  }
  function commit(m){
-  if(arc)return send('move',{slot,move:{from:m.from,to:m.to,promotion:m.promotion}})
-  const next=resolve(board,m)
-  set({...game,board:next,[side]:hand.filter((_,i)=>i!==slot),phase:'pass',last:{...m,defender:board.get(m.victim||m.to),id:hand[slot],color:side}})
-  pick('');arm(null);ask(null)
+  const body={slot,move:{from:m.from,to:m.to,promotion:m.promotion}}
+  if(arc)return send('move',body)
+  localMove(body)
  }
  function tap(s){
   const targets=moves.filter(m=>m.from===from&&m.to===s)
@@ -59,8 +91,8 @@ export default function Arcana({room,busy,message,send,invite,clocks}){
  })}</div></div>
  <div className="aPanel">
  <div className="aEyebrow">{arc?'LOBBY '+room.code+' · YOU PLAY '+names[room.side].toUpperCase():'LOCAL DUEL'} · TURN {board.moveNumber()}</div>
- {arc&&<><p>{clocks}</p>{message&&<p role="status">{message}</p>}
- {room.evaluation&&<div className="arcMeter">Material · {material>0?'+':''}{material}<div style={{width:(50+45*Math.tanh(material/6))+'%'}}/></div>}</>}
+ {<><p>{clocks}</p>{message&&<p role="status">{message}</p>}
+ {(room||game).evaluation&&<div className="arcMeter">Material · {material>0?'+':''}{material}<div style={{width:(50+45*Math.tanh(material/6))+'%'}}/></div>}</>}
  <h2 aria-live="polite">{arc&&!room.ready?'Waiting for a friend':title}</h2>
  {last&&<div className="aLog">{last.grade&&<strong>{last.grade} · </strong>}{names[last.color]} · {last.id!=null?deck[last.id][0]+' · ':''}{last.from} → {last.to}{last.promotion?' = '+pieces[last.promotion]:''}</div>}
  {arc&&last?.id!=null&&<div className="aReveal"><Card id={last.id} color={last.color}/></div>}

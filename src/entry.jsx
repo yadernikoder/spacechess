@@ -60,4 +60,4 @@ function App(){
  {create&&<small>Use a nickname and a unique password. There is no email recovery.</small>}</div>
  </article></main></>
 }
-createRoot(document.getElementById('root')).render(location.search==='?arcana'?<Arcana/>:<App/>)
+createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has("arcana")?<Arcana/>:<App/>)
