@@ -1,4 +1,5 @@
 import Arcana from './Arcana'
+import Bot from './Bot'
 import {useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {MoonStar,LockKeyhole,UserRound,Eye,EyeOff} from 'lucide-react'
@@ -56,8 +57,9 @@ function App(){
  {message&&<div className="authError" role="alert">{message}</div>}
  <button className="primary" disabled={pending}>{pending?'Please wait…':create?'Create account':'Log in'}</button>
  </form><button onClick={()=>location.assign("?arcana")}>✦ Arcana · Local card duel</button>
+ <button onClick={()=>location.assign("?arcana&bot=2")}>✦ Arcana · Play vs computer</button>
  <button className="switchLogin" type="button" disabled={pending} onClick={()=>{signup(!create);show(false);alert('')}}>{create?'Already registered? Log in':'Create an account'}</button>
  {create&&<small>Use a nickname and a unique password. There is no email recovery.</small>}</div>
  </article></main></>
 }
-createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has("arcana")?<Arcana/>:<App/>)
+createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has("arcana")?new URLSearchParams(location.search).has("bot")?<Bot/>:<Arcana/>:<App/>)

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import {handleGame} from './game.mjs'
 let row,code
+const limits={}
 const db={prepare(query){return {bind(...args){return {
- first(){return query.includes('ratings')?1200:row},
- run(){row=query.startsWith('insert')?{state:args[1],rev:0}:{state:args[0],rev:row.rev+1}
+ first(){return query.includes('limits')?limits[args[0]]?.[1]:query.includes('ratings')?1200:row},
+ run(){if(query.includes('limits')){limits[args[0]]=args;return {meta:{changes:1}}}
+ row=query.startsWith('insert')?{state:args[1],rev:0}:{state:args[0],rev:row.rev+1}
  return {meta:{changes:1}}}
 }}}}}
 async function call(id,action,extra={}){
@@ -70,3 +72,24 @@ assert.deepEqual(play.arc.last.ids,[0,5])
 assert.match(play.arc.fen,/1R6/)
 assert.deepEqual((await call('b','poll')).arc.hand,[0,1,5])
 console.log('Combo tests passed')
+assert.equal((await call('b','poll')).gaze,-1)
+assert((await call('w','peek',{slot:0})).ok)
+assert((await call('w','peek',{slot:9})).error)
+const across=await call('b','poll')
+assert.equal(across.gaze,0)
+assert.equal(across.arc.rival,1)
+assert.equal((await call('w','poll')).gaze,-1)
+assert((await call('stranger','peek',{slot:0})).error)
+console.log('Hover sharing passed')
+assert.equal((await call('b','poll')).emote,undefined??0)
+assert((await call('w','emote',{kind:3})).ok)
+assert((await call('w','emote',{kind:7})).error)
+assert.equal((await call('b','poll')).emote%10,3)
+{
+ const h=await call('w','create',{arcana:true,seconds:60});code=h.code;await call('b','join')
+ const state=JSON.parse(row.state);state.arc.hands.w=[9];row.state=JSON.stringify(state)
+ const cast=await call('w','move',{ply:0,use:0});assert.equal(cast.arc.cast.id,9);assert(cast.clock.w>0)
+ const blind=await call('b','poll');assert.equal(blind.clock,null);assert.equal(blind.arc.veil.left,5)
+ assert(!JSON.stringify(blind).includes('history'))
+}
+console.log('Emotes and hidden clock passed')

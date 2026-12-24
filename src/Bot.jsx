@@ -1,0 +1,87 @@
+import {useEffect,useRef,useState} from 'react'
+import Arcana from './Arcana'
+import {initial,publicArc,playArc} from '../server/arcana.mjs'
+import {load} from './cards.mjs'
+import {openFish} from './fish'
+import {levels,think} from './brain'
+const rand=(a,b)=>a+Math.random()*(b-a)
+const rest=ms=>new Promise(r=>setTimeout(r,ms))
+// Plays the part of the game server on this device, with the computer in the other chair.
+export default function Bot(){
+ const params=new URLSearchParams(location.search),level=levels[params.get('bot')]?Number(params.get('bot')):2
+ const table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
+ if(!table.current){
+  const seconds=Number(params.get('seconds')),ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
+  table.current={arc:initial(ms>0),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',clock:ms?{w:ms,b:ms,start:Date.now()}:null}
+ }
+ const me=useRef({name:'You',pic:'0'})
+ useState(()=>{try{const p=JSON.parse(sessionStorage.getItem('spacechess.me'));if(p?.name)me.current=p}catch{}})
+ const view=()=>{
+  const s=table.current
+  return {code:'BOT',side:'w',ready:true,solo:true,gaze:look.current,emote:mood.current,ratings:s.ratings,evaluation:s.evaluation,end:s.end,moves:[],
+   players:{w:me.current,b:levels[level]},arc:structuredClone(publicArc(s,'w'))}
+ }
+ const [room,show]=useState(view),[now,tick]=useState(Date.now)
+ const refresh=()=>show(view())
+ const feel=kind=>{mood.current=(Math.floor(mood.current/10)+1)*10+kind;show(r=>({...r,emote:mood.current}))}
+ const turn=()=>load(table.current.arc.fen).turn()
+ const left=c=>{const k=table.current.clock;return k?Math.max(0,k[c]-(k.start&&turn()===c&&!table.current.end?Date.now()-k.start:0)):null}
+ function act(side,body){
+  const s=table.current,before=s.moves.length,spent=left(side)
+  if(s.end)return 'Game finished'
+  const error=playArc(s,side,body)
+  if(error)return error
+  if(s.clock&&(s.moves.length!==before||s.end)){s.clock[side]=spent;s.clock.start=s.end?0:Date.now()}
+  refresh()
+ }
+ function send(action,body){
+  if(action==='resign'){table.current.end='Black wins by resignation';refresh();return}
+  act('w',body)
+  const last=table.current.arc.last
+  if(body?.move&&last?.color==='w'&&!table.current.end){
+   if(last.defender?.type==='q'||last.defender?.type==='r'&&Math.random()<.5)setTimeout(()=>feel(3),1500)
+   else if(load(table.current.arc.fen).inCheck()&&Math.random()<.6)setTimeout(()=>feel(2),1500)
+  }
+ }
+ useEffect(()=>{fish.current=openFish();return ()=>fish.current.close()},[])
+ useEffect(()=>{
+  if(!table.current.clock)return
+  const t=setInterval(()=>{
+   tick(Date.now())
+   const s=table.current
+   if(!s.end&&left(turn())<=0){s.end=(turn()==='w'?'Black':'White')+' wins on time';refresh()}
+  },100)
+  return ()=>clearInterval(t)
+ },[])
+ const key=room.arc.fen+room.arc.discard+(room.arc.cast?.n||0)
+ useEffect(()=>{
+  let live=true
+  const s=table.current
+  const glance=slot=>{if(live&&look.current!==slot){look.current=slot;show(r=>({...r,gaze:slot}))}}
+  async function run(){
+   if(s.end)return
+   if(turn()==='w'){
+    while(live){await rest(rand(900,2600));const n=s.arc.hands.b.length;glance(n&&Math.random()<.45?Math.floor(rand(0,n)):-1)}
+    return
+   }
+   const hurry=s.clock&&s.clock.b<20000,blind=s.arc.veil?.side==='b'
+   const answer=think(structuredClone(s.arc),'b',level,fish.current,blind)
+   if(!hurry){
+    await rest(s.arc.last||s.arc.cast?1700:600)
+    for(let i=1+Math.floor(rand(0,3));i>0&&live;i--){const n=s.arc.hands.b.length;glance(n?Math.floor(rand(0,n)):-1);await rest(rand(300,650))}
+   }
+   const body=await answer
+   if(!live||s.end)return
+   if(!body)return
+   glance(-1)
+   if(act('b',body))return
+   const taken=s.arc.last
+   if(body.move&&taken?.defender&&'qr'.includes(taken.defender.type)&&Math.random()<.75)setTimeout(()=>feel(1),1700)
+  }
+  run()
+  return ()=>{live=false}
+ },[key,room.end])
+ function emote(kind){if(Math.random()<.45)setTimeout(()=>feel(kind===1?3:1),900)}
+ const k=table.current.clock
+ return <Arcana room={room} busy={false} message="" send={send} emote={emote} invite={()=>{}} clocks={k?{w:left('w'),b:left('b')}:null}/>
+}

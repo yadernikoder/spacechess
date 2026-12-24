@@ -2,7 +2,7 @@ import {useState} from 'react'
 import {Castle, Layers, Clock3, SlidersHorizontal} from 'lucide-react'
 export default function Lobby({seconds,busy,create,local,replacing,error}){
  const [arcana,mode]=useState(false),[time,limit]=useState(seconds)
- const [evaluation,bar]=useState(false),[ratings,grades]=useState(false)
+ const [evaluation,bar]=useState(false),[ratings,grades]=useState(false),[level,rank]=useState(2)
  const settings={arcana,seconds:time,evaluation,ratings,cheats:!arcana&&evaluation,casual:!arcana&&!evaluation&&ratings}
  return <div className="hostSetup">
  <h3>01 · Game mode</h3>
@@ -16,6 +16,8 @@ export default function Lobby({seconds,busy,create,local,replacing,error}){
  {replacing&&<p>Creating this lobby replaces the local game.</p>}
  {error&&<p role="alert">{error}</p>}
  <button className="primary" disabled={busy} onClick={()=>create(settings)}>{busy?'Creating…':'Create '+(arcana?'Arcana':'Normal')+' lobby'}</button>
+ {arcana&&<div className="hostBot"><div role="group" aria-label="Computer level">{[[1,'Easy'],[2,'Medium'],[3,'Hard']].map(([n,label])=><button key={n} aria-pressed={level===n} onClick={()=>rank(n)}>{label}</button>)}</div>
+ <button className="hostLocal" disabled={busy} onClick={()=>local({...settings,bot:level})}>Play vs computer</button></div>}
  <button className="hostLocal" disabled={busy} onClick={()=>local(settings)}>Play locally · Same device</button>
  </div>
 }

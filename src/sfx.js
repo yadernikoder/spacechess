@@ -1,0 +1,40 @@
+// Start offsets skip the silence at the front of the older clips.
+const clips={click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
+const bank={},timers=new Set()
+let on=true
+export function setSound(value){on=value;if(!on)hush()}
+export function preload(){
+ for(const id in clips)if(!bank[id]){bank[id]=new Audio('./sounds/'+id+'.mp3');bank[id].preload='auto'}
+}
+export function hush(){for(const t of timers)clearTimeout(t);timers.clear()}
+export function sfx(id,delay=0,rate=1){
+ if(!on)return
+ const start=()=>{
+  const a=bank[id]?bank[id].cloneNode():new Audio('./sounds/'+id+'.mp3')
+  a.volume=clips[id][0];a.playbackRate=rate
+  if(clips[id][1])a.currentTime=clips[id][1]
+  a.play().catch(()=>{})
+ }
+ if(!delay)return start()
+ const t=setTimeout(()=>{timers.delete(t);if(on)start()},delay)
+ timers.add(t)
+}
+let ac
+// Short made-up noises for the emotes, so no extra files are needed.
+export function voice(kind){
+ if(!on)return
+ try{
+  ac??=new AudioContext();ac.resume()
+  const note=(type,a,b,at,len,vol)=>{
+   const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at
+   o.type=type;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+len)
+   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+len)
+   o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+len+.02)
+  }
+  if(kind===1)for(let i=0;i<5;i++)note('triangle',520-i*34,390-i*30,i*.125,.1,.2)
+  if(kind===2){note('sine',900,420,0,.3,.13);note('sine',760,340,.26,.34,.13)}
+  if(kind===3){note('sine',150,38,0,.34,.75);note('square',70,30,0,.12,.16)}
+  if(kind===4)for(let i=0;i<9;i++)note('sine',900-i*70,700-i*60,i*.055,.09,.1)
+  if(kind===5)[523,659,784,1047].forEach((f,i)=>note('triangle',f,f,i*.07,.5,.13))
+ }catch{}
+}

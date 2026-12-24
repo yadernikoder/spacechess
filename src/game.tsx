@@ -120,7 +120,8 @@ export default function Game({account,elo,username,signOut,send}){
  }},[room.players])
  function startLocal(settings){
  if(settings.arcana){
- const params=new URLSearchParams({arcana:'1',seconds:String(settings.seconds),evaluation:String(+settings.evaluation),ratings:String(+settings.ratings)})
+ const params=new URLSearchParams({arcana:'1',seconds:String(settings.seconds),evaluation:String(+settings.evaluation),ratings:String(+settings.ratings),...(settings.bot?{bot:String(settings.bot)}:{})})
+ if(settings.bot)sessionStorage.setItem('spacechess.me',JSON.stringify({name:profile.name,pic:profile.pic}))
  location.assign('?'+params)
  return
  }
@@ -179,11 +180,12 @@ export default function Game({account,elo,username,signOut,send}){
  tick(Date.now())
  disconnect(false);localStorage[account+':seat:'+r.code]='yes'
  if(action==='create'||action==='join'||!snapshot.code)replace(r)
- else if(r.arc?.ply!==snapshot.arc?.ply||r.arc?.discard!==snapshot.arc?.discard||r.moves.length>snapshot.moves.length||r.ready!==snapshot.ready||r.end!==snapshot.end){set(r);pick('');seek(null)}
+ else if(r.arc?.ply!==snapshot.arc?.ply||r.arc?.discard!==snapshot.arc?.discard||r.arc?.cast?.n!==snapshot.arc?.cast?.n||r.moves.length>snapshot.moves.length||r.ready!==snapshot.ready||r.end!==snapshot.end){set(r);pick('');seek(null)}
+ else if(r.arc&&(r.gaze!==snapshot.gaze||r.emote!==snapshot.emote||r.arc.rival!==snapshot.arc?.rival))set({...snapshot,gaze:r.gaze,emote:r.emote,arc:snapshot.arc.rival===r.arc.rival?snapshot.arc:r.arc})
  }catch{if(polling&&snapshot.code)disconnect(true);else toastMsg('Connection failed. Try again.')}
  finally{if(!polling){pending.current=false;block(false)}}
  }
- effect(()=>{if(online&&!room.end&&!gameOver){let t=setInterval(async()=>{if(waiting.current||pending.current)return;waiting.current=true;try{await request('poll')}finally{waiting.current=false}},time?650:1000);return()=>clearInterval(t)}},[room,cursor])
+ effect(()=>{if(online&&!room.end&&!gameOver){let t=setInterval(async()=>{if(waiting.current||pending.current)return;waiting.current=true;try{await request('poll')}finally{waiting.current=false}},room.arc?600:time?650:1000);return()=>clearInterval(t)}},[room,cursor])
  effect(()=>{
  rate([]);last.current=0;worker.current=null
  if(!analyze)return
@@ -240,6 +242,19 @@ export default function Game({account,elo,username,signOut,send}){
  }
  },[ready,room.code])
  effect(()=>{if(room.end?.endsWith('by resignation'))finale(room.end.startsWith('White')?'b':'w');else if(room.end){endIntro();play(null);show('');if(options.current.audio)clip('end','board')}},[room.end])
+ // Tells the opponent which card position is under the pointer, a few times a second at most.
+ const glance=useRef({slot:-1,sent:-1,timer:0,off:false})
+ function peek(slot){
+ const g=glance.current
+ g.slot=slot
+ if(g.timer||g.off)return
+ g.timer=setTimeout(async()=>{
+ const r=current.current,value=g.slot
+ try{if(value!==g.sent&&r.code&&!r.end){g.sent=value;await send({action:'peek',code:r.code,slot:value})}}catch{g.off=true}
+ g.timer=0
+ if(g.slot!==g.sent)peek(g.slot)
+ },260)
+ }
  function move(from,to,promotion){
  if(!allowed||busy)return
  let obj={from,to,promotion}
@@ -281,7 +296,7 @@ export default function Game({account,elo,username,signOut,send}){
  {p&&<div draggable={true} key={dest?pos:'p'} className={burst?.square===sq?'doomed':dest?'land'+(previous.piece==='n'?' leap':''):''} style={dest?{'--x':(previous.from.charCodeAt(0)-sq.charCodeAt(0))*(black?-100:100)+'%','--y':(sq[1]-previous.from[1])*(black?-100:100)+'%'}:{}}><Piece p={p}/></div>}
  {withRatings&&dest&&rating&&<b className={quiet.has(rating.grade)?"quietGrade":scene?.grade&&analyze?"badgeDelay":""} title={rating.missed?'Missed Chance • '+rating.missed:rating.detail||rating.grade} style={{background:rating.grade==='Best'?'#318453':colors[rating.grade]}}><Mark grade={rating.grade} marks={marks}/></b>}</button>})}</div>
  ),[room,chess,black,select,allowed,busy,burst,withRatings,rating,scene,analyze,cursor,!!startIn])
- if(room.arc)return <Arcana key={room.code+':'+room.arc.ply} room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} invite={()=>copy(true)} clocks={time?'White '+format(left('w'))+' · Black '+format(left('b')):'Untimed'}/>
+ if(room.arc)return <Arcana key={room.code} room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={kind=>{send({action:'emote',code:room.code,kind}).catch(()=>{})}} invite={()=>copy(true)} clocks={time?{w:left('w'),b:left('b')}:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/>
  return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>
  <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button title="Sound" aria-pressed={audio} onClick={()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Settings" onClick={()=>show('settings')}><Settings/></button></header>
  {!online&&<div className="setup"><button onClick={()=>show('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>show('time')}><Clock3/>{seconds?format(seconds*1000):'Untimed'}</button></div>}

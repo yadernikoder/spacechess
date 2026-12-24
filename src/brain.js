@@ -1,0 +1,78 @@
+import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,FISH,GOLDEN} from './cards.mjs'
+import {context} from '../server/arcana.mjs'
+const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
+const keep=[60,40,80,75,55,70,85,90,45,65,35,60,95]
+const any=list=>list[Math.floor(Math.random()*list.length)]
+export const levels={
+ 1:{name:'Tadpole',pic:'7',depth:2,ms:80,looks:3,slack:170,daring:.5},
+ 2:{name:'Wolf',pic:'1',depth:7,ms:260,looks:8,slack:35,daring:.12},
+ 3:{name:'Dragon',pic:'3',depth:15,ms:900,looks:18,slack:0,daring:0}
+}
+const count=board=>board.board().flat().reduce((n,p)=>p&&p.type!=='k'?n+worth[p.type]*(p.color===board.turn()?1:-1):n,0)
+const gain=(board,m)=>{const p=board.get(m.victim||m.to);return (p?worth[p.type]:0)+(m.promotion?worth[m.promotion]-100:0)}
+// Used when Stockfish cannot load or the position is not legal chess: material after the best reply.
+function rough(board){
+ const replies=board.moves({verbose:true}),base=count(board)
+ if(!replies.length)return board.inCheck()?-9999:0
+ return base+Math.max(0,...replies.map(m=>gain(board,m)-(board.attackers(m.to,board.turn()==='w'?'b':'w').length?worth[m.piece]*.8:0)))
+}
+async function judge(board,fish,depth,ms){
+ const foe=board.turn()==='w'?'b':'w',king=board.board().flat().find(p=>p?.type==='k'&&p.color===foe)
+ if(!king||board.isAttacked(king.square,board.turn()))return 9999
+ if(!board.moves().length)return board.inCheck()?-9500:0
+ return (await fish.ask(board.fen(),depth,ms))?.score??rough(board)
+}
+// Returns the same message a player would send: a sacrifice, a spell or a move.
+export async function think(arc,side,level,fish,blind){
+ const skill=levels[level],hand=arc.hands[side],board=load(arc.fen)
+ if(arc.discard){
+  let low=0
+  hand.forEach((id,i)=>{if(keep[id]<keep[hand[low]])low=i})
+  return {discard:low}
+ }
+ const now=situation(board,hand,context(arc)),spell=id=>{const i=hand.indexOf(id);return i>=0&&canPlay(board,hand,[i],now)?i:-1}
+ const depth=Math.max(1,blind?Math.ceil(skill.depth/3):skill.depth),ms=blind?skill.ms/3:skill.ms
+ const plain=options(board,null,now),crown=plain.find(m=>m.crown)
+ const send=(slots,m)=>({slots,move:{from:m.from,to:m.to,promotion:m.promotion}})
+ if(crown)return send([],crown)
+ if(spell(TIMER)>=0)return {use:spell(TIMER)}
+ const orders=[]
+ const chain=slots=>{for(const i of extensions(hand,slots)){
+  if(isSpell(hand[i]))continue
+  const next=[...slots,i];if(next.length>3)continue
+  for(const m of options(board,next.map(k=>hand[k]),now))orders.push({slots:next,m,quick:gain(board,m)-next.length*30+Math.random()*40})
+  chain(next)
+ }}
+ chain([])
+ let best=null
+ if(now.free||!plain.length){
+  // Stockfish refuses a hanging king, so weigh these by hand.
+  for(const m of plain){const after=resolve(board,m),king=after.board().flat().find(p=>p?.type==='k'&&p.color===side)
+   const safe=!after.isAttacked(king.square,after.turn()),v=gain(board,m)+(safe?600:0)-Math.max(0,...after.moves({verbose:true}).filter(r=>r.captured&&r.captured!=='k').map(r=>gain(after,r)))*.7
+   if(!best||v>best.score)best={slots:[],m,score:v}}
+ }else{
+  const answer=await fish.ask(board.fen(),depth,ms)
+  let m=answer?.move&&plain.find(x=>x.from+x.to+(x.promotion||'')===answer.move)
+  let score=answer?.score
+  if(!m){const ranked=plain.map(x=>({x,v:-rough(resolve(board,x))+Math.random()*20})).sort((a,b)=>b.v-a.v);m=ranked[0].x;score=ranked[0].v}
+  if(Math.random()<skill.daring){const pool=plain.filter(x=>-rough(resolve(board,x))>score-260);if(pool.length)m=any(pool)}
+  best={slots:[],m,score}
+ }
+ if(best&&spell(REDO)>=0&&!now.free){
+  const old=await judge(load(arc.history.at(-2).fen),fish,depth,ms)
+  if(old-best.score>=(level>1?260:450))return {use:spell(REDO)}
+ }
+ const golden=spell(GOLDEN)
+ orders.sort((a,b)=>b.quick-a.quick)
+ let bestCard=null
+ for(const o of orders.slice(0,skill.looks)){
+  const after=resolve(board,o.m),v=-(await judge(after,fish,Math.max(1,Math.ceil(depth*.6)),Math.min(ms,220)))-o.slots.length*45
+  if(!bestCard||v>bestCard.score)bestCard={...o,score:v}
+ }
+ const stake=Math.max(best?.score??-99999,bestCard?.score??-99999)
+ if(golden>=0&&(now.trapped||!plain.length||stake<-450))return {use:golden}
+ if(spell(REDO)>=0&&(!best||now.free&&!arc.shield))return {use:spell(REDO)}
+ if(spell(FISH)>=0&&hand.length>3&&Math.random()<.5)return {use:spell(FISH)}
+ if(bestCard&&(!best||bestCard.score>best.score+25-skill.slack))return send(bestCard.slots,bestCard.m)
+ return best?send(best.slots,best.m):null
+}

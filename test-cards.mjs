@@ -24,10 +24,86 @@ assert.equal(options(new Chess('4k3/8/8/8/8/8/3pP3/7K b - - 0 1'),1).length,4)
 const full=[0,1,2,3,4]
 assert.deepEqual(draw(full),full)
 assert.deepEqual(draw(full,2).slice(0,4),[0,1,3,4])
-for(const id of deck.keys()){
+for(const id of [0,1,2,3,4,5,6]){
  const board=new Chess('4k3/8/8/8/3Pp3/8/8/RNBQK3 w Q - 0 1')
  const moves=options(board,id)
  assert(moves.length)
  for(const m of moves)assert.equal(resolve(board,m).turn(),'b')
 }
 console.log('Card rules passed')
+// Special cards and eating the king.
+import {load,situation,canPlay,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN} from './src/cards.mjs'
+import {initial,playArc,publicArc} from './server/arcana.mjs'
+const table=(fen,w=[],b=[],timed)=>{const s={arc:{...initial(timed),hands:{w,b}},moves:[]};if(fen)s.arc.fen=fen;return s}
+const go=(s,side,from,to,slots=[])=>playArc(s,side,{slots,move:{from,to}})
+{// Redo: back one full move, card spent, same side to play.
+ const s=table(null,[REDO],[]),start=s.arc.fen
+ assert(playArc(s,'w',{use:0}))
+ go(s,'w','e2','e4');const mid=s.arc.fen;go(s,'b','d7','d5')
+ assert.equal(playArc(s,'w',{use:0}),undefined)
+ assert.equal(s.arc.fen,start);assert.deepEqual(s.arc.cast.undone,[{from:'d7',to:'d5'},{from:'e2',to:'e4'}])
+ assert(!s.arc.hands.w.includes(REDO)||s.arc.hands.w.length===1)
+ assert.equal(go(s,'w','d2','d4'),undefined);assert.notEqual(mid,s.arc.fen)
+}
+{// Let me pass
+ const s=table(null,[PASS],[])
+ const list=options(load(s.arc.fen),PASS)
+ assert.deepEqual(list.map(m=>m.to).sort(),['c3','e3','g3'])
+ assert.equal(go(s,'w','e1','e3',[0]),undefined)
+ assert.equal(load(s.arc.fen).get('e3').type,'k');assert.equal(load(s.arc.fen).getCastlingRights('w').k,false)
+ assert(!options(load('4r1k1/8/8/8/8/8/4P3/4K3 w - - 0 1'),PASS).some(m=>m.to==='e3'))
+}
+{// Castle: moved king, vertical, in check, blocked, unsafe landing
+ const c=fen=>options(load(fen),CASTLE)
+ assert.deepEqual(c('6k1/8/8/8/3K3R/8/8/8 w - - 0 1').map(m=>[m.to,m.rook.to]),[['f4','e4']])
+ assert.deepEqual(c('6k1/8/3R4/8/8/3K4/8/8 w - - 0 1').map(m=>[m.to,m.rook.to]),[['d5','d4']])
+ assert.equal(c('6k1/8/8/8/3KN2R/8/8/8 w - - 0 1').length,0)
+ assert.equal(c('6k1/8/8/8/3KR3/8/8/8 w - - 0 1').length,0)
+ assert.equal(c('5rk1/8/8/8/3K3R/8/8/8 w - - 0 1').length,0)
+ assert.equal(c('3r2k1/8/8/8/3K3R/8/8/8 w - - 0 1').length,1)
+ const s=table('6k1/8/8/8/3K1R2/8/8/8 w - - 0 1',[CASTLE],[]);assert.equal(go(s,'w','d4','f4',[0]),undefined)
+ const b=load(s.arc.fen);assert.equal(b.get('f4').type,'k');assert.equal(b.get('e4').type,'r');assert(!b.get('d4'))
+}
+{// Timer: five enemy moves, timed games only
+ assert(playArc(table(null,[TIMER],[]),'w',{use:0}))
+ const s=table(null,[TIMER],[],true);assert.equal(playArc(s,'w',{use:0}),undefined)
+ const seq=[['g1','f3'],['g8','f6'],['f3','g1'],['f6','g8']]
+ for(let i=0;i<10;i++){const side='wb'[i%2];assert(s.arc.veil,'veiled '+i);if(s.arc.discard)assert(playArc(s,side,{discard:-1})),playArc(s,side,{discard:s.arc.hands[side].length-1});assert.equal(go(s,side,...seq[i%4]),undefined)}
+ assert(!s.arc.veil)
+}
+{// Checkmate becomes one last move, then the king is eaten.
+ const s=table('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',[],[])
+ assert.equal(go(s,'w','a1','a8'),undefined);assert(!s.end)
+ s.arc.hands.b=[];const view=load(s.arc.fen);assert(situation(view,[],{}).trapped)
+ assert.equal(go(s,'b','h7','h6'),undefined);assert(!s.end)
+ assert.equal(go(s,'w','a8','g8'),undefined);assert.equal(s.end,'White wins by eating the king')
+ assert.equal(load(s.arc.fen).inCheck(),false)
+}
+{// Golden king: any piece may move, no eating next turn, then the danger is real again.
+ const s=table('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',[],[GOLDEN]);go(s,'w','a1','a8')
+ s.arc.hands.b=[GOLDEN];assert(go(s,'b','h7','h6'))
+ assert.equal(playArc(s,'b',{use:0}),undefined);assert.equal(publicArc(s,'w').shield,'b')
+ assert.equal(go(s,'b','f7','f6'),undefined)
+ s.arc.hands.w=[];assert(go(s,'w','a8','g8'),'protected')
+ assert.equal(go(s,'w','g1','f1'),undefined);assert(!s.arc.shield)
+ assert(load(s.arc.fen).inCheck())
+ assert(playArc(table(null,[GOLDEN],[]),'w',{use:0}),'only in check')
+}
+{const s=table('7k/5Q2/8/8/8/8/8/K7 b - - 0 1',[],[]);assert(!canPlay(load(s.arc.fen),[]));}
+assert.equal(playArc(table(null,[FISH],[]),'w',{use:0}),undefined)
+assert(playArc(table(null,[FISH],[]),'w',{slots:[0],move:{from:'e2',to:'e4'}}))
+for(let g=0;g<25;g++){// Random full games stay legal and always finish or keep going.
+ const s={arc:initial(true),moves:[]};let n=0
+ while(!s.end&&n++<260){
+  const a=s.arc,board=load(a.fen),side=board.turn(),hand=a.hands[side],any=l=>l[Math.random()*l.length|0]
+  if(a.discard){assert.equal(playArc(s,side,{discard:Math.random()*5|0}),undefined);continue}
+  const ctx=situation(board,hand,{shield:a.shield,past:a.history.length,timed:true,veil:a.veil})
+  const spell=hand.findIndex((id,i)=>deck[id][1]==='*'&&canPlay(board,hand,[i],ctx))
+  if(spell>=0&&Math.random()<.6){assert.equal(playArc(s,side,{use:spell}),undefined);continue}
+  let slots=[],list=options(board,null,ctx)
+  hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&(Math.random()<.4||!list.length)){const l=options(board,[id],ctx);if(l.length){slots=[i];list=l}}})
+  if(!list.length){if(spell>=0){playArc(s,side,{use:spell});continue}break}
+  const m=any(list);assert.equal(playArc(s,side,{slots,move:m}),undefined,JSON.stringify([a.fen,slots.map(i=>hand[i]),m]))
+ }
+}
+console.log('Special cards passed')

@@ -1,7 +1,24 @@
 import {useEffect,useRef} from 'react'
 import * as T from 'three'
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {SQUARES} from '../chess.js'
+import {calm} from './spells'
 
+// Two meshes per piece instead of twenty keeps the animated board smooth.
+function fuse(group){
+ const sets=new Map()
+ for(const m of group.children){
+  m.updateMatrix()
+  const g=(m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()).applyMatrix4(m.matrix)
+  g.deleteAttribute('uv');sets.set(m.material,[...sets.get(m.material)||[],g]);m.geometry.dispose()
+ }
+ group.clear()
+ for(const [mat,list] of sets){
+  const m=new T.Mesh(mergeGeometries(list),mat)
+  m.castShadow=m.receiveShadow=true;group.add(m);list.forEach(g=>g.dispose())
+ }
+ return group
+}
 function sculpt(type,white,body,gold){
  const group=new T.Group()
  function part(geo,x,y,z,mat=body){
@@ -52,11 +69,14 @@ function sculpt(type,white,body,gold){
    block(.09,.35,.09,0,1.27,0,gold);block(.29,.082,.09,0,1.31,0,gold)
   }
  }
- return group
+ return fuse(group)
 }
 const coords=s=>[s.charCodeAt(0)-100.5,4.5-Number(s[1])]
-export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback}){
- const ref=useRef(),sceneRef=useRef(),handler=useRef()
+export const TRAVEL=520
+const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
+let greeted=false
+export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden}){
+ const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true)
  handler.current=s=>{if(!disabled)tap(s)}
  useEffect(()=>{
   const canvas=ref.current
@@ -68,14 +88,16 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.1,60)
   const material=(color,metalness=.12)=>new T.MeshStandardMaterial({color,metalness,roughness:.35})
   const gold=material(0xffbf55,.48),ivory=material(0xffedd5),onyx=material(0x40204e)
-  const tiles=[],models={},figures=new T.Group()
-  scene.add(figures,new T.HemisphereLight(0xfff4fc,0x9673b0,1.6))
+  const tiles=[],models={},figures=new T.Group(),effects=new T.Group(),markers=new T.Group()
+  scene.add(figures,effects,markers,new T.HemisphereLight(0xfff4fc,0x9673b0,1.6))
   const sun=new T.DirectionalLight(0xffedcf,2.4)
   sun.position.set(-5,10,4);sun.castShadow=true
   Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7})
   sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.018
   const rim=new T.DirectionalLight(0x99dfff,2.6)
   rim.position.set(3,3,-6);scene.add(sun,rim)
+  const crown=new T.MeshStandardMaterial({color:0xffc93c,metalness:.85,roughness:.22,emissive:0xb06a00,emissiveIntensity:.55})
+  const spark=new T.PointLight(0xffffff,0,7,1.6);scene.add(spark)
   function box(size,h,y,mat,x=0,z=0){
    const m=new T.Mesh(new T.BoxGeometry(size,h,size),mat)
    m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m
@@ -86,71 +108,298 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    const [x,z]=coords(s),tile=box(.997,.1,-.05,material(0xffffff),x,z)
    tile.name=s;tiles.push(tile)
   }
+  // The dial under the board turns and lights up with whichever card is raised.
+  const dial=new T.Group(),dialMat=new T.MeshBasicMaterial({color:0xd9a764,transparent:true,opacity:.3,side:T.DoubleSide,depthWrite:false})
+  for(const [a,b] of [[6.25,6.31],[6.85,6.88],[5.98,6]])dial.add(new T.Mesh(new T.RingGeometry(a,b,120),dialMat))
+  for(let i=0;i<48;i++){
+   const long=i%4===0,m=new T.Mesh(new T.PlaneGeometry(long?.05:.025,long?.46:.2),dialMat),a=i*Math.PI/24
+   m.position.set(Math.sin(a)*6.58,Math.cos(a)*6.58,0);m.rotation.z=-a;dial.add(m)
+  }
+  for(let i=0;i<8;i++){
+   const a=(i+.5)*Math.PI/4,m=new T.Mesh(new T.CircleGeometry(.13,4),dialMat)
+   m.position.set(Math.sin(a)*7.1,Math.cos(a)*7.1,0);m.rotation.z=-a;dial.add(m)
+  }
+  dial.rotation.x=-Math.PI/2;dial.position.y=-.46;dial.scale.setScalar(.95);scene.add(dial)
   for(const color of ['w','b'])for(const type of 'rnbqkp')
    models[color+type]=sculpt(type,color==='w',color==='w'?ivory:onyx,gold)
-  const render=()=>renderer.render(scene,camera)
-  const state=sceneRef.current={tiles,figures,models,camera,render,frame:0}
+  const chip=new T.TetrahedronGeometry(.13),halo=new T.RingGeometry(.36,.43,40),dot=new T.CircleGeometry(.17,32),wave=new T.RingGeometry(.9,1,64)
+  const ray=new T.Raycaster(),home=new T.Vector3(),look=new T.Vector3()
+  const state=sceneRef.current={scene,tiles,figures,effects,markers,models,camera,spark,dialMat,home,look,chip,halo,dot,wave,gold,ivory,onyx,crown,anims:[],frame:0,shake:0,zoom:1,past:0}
+  function tick(now){
+   state.frame=0
+   const dt=Math.min(.05,(now-state.past)/1000||.016);state.past=now
+   const running=state.anims
+   state.anims=[]
+   const kept=running.filter(fn=>fn(now,dt)!==false)
+   state.anims=[...kept,...state.anims]
+   let moving=state.anims.length>0||live.current.active
+   for(const f of figures.children){
+    const u=f.userData
+    if(u.busy)continue
+    u.lift+=(u.goal-u.lift)*(1-Math.exp(-dt*16))
+    if(Math.abs(u.goal-u.lift)>.004)moving=true;else u.lift=u.goal
+    f.position.y=u.lift+(u.ready?Math.sin(now/260+f.position.x)*.045:0)
+   }
+   markers.children.forEach((m,i)=>{const k=1+Math.sin(now/210+i)*.07;m.scale.set(k,k,1)})
+   if(markers.children.length&&!calm())moving=true
+   const armed=live.current.active,c=live.current.color
+   dialMat.opacity+=((armed||spark.intensity>1?.85:.3)-dialMat.opacity)*.09
+   dialMat.color.lerp(c,.09)
+   if(!calm())dial.rotation.z+=dt*(armed||spark.intensity>1?.35:.05)
+   if(Math.abs(dialMat.opacity-(armed?.85:.3))>.02)moving=true
+   state.shake*=Math.exp(-dt*9)
+   camera.position.copy(home).multiplyScalar(state.zoom)
+   if(state.shake>.003){camera.position.x+=(Math.random()-.5)*state.shake;camera.position.y+=(Math.random()-.5)*state.shake;moving=true}
+   camera.lookAt(look)
+   renderer.render(scene,camera)
+   if(moving)state.kick()
+  }
+  state.kick=()=>{if(!state.frame)state.frame=requestAnimationFrame(tick)}
+  live.current.color=new T.Color(0xd9a764)
   const resize=new ResizeObserver(()=>{
    const w=canvas.clientWidth,h=canvas.clientHeight
    if(!w||!h)return
    camera.aspect=w/h;camera.updateProjectionMatrix()
-   renderer.setSize(w,h,false);render()
+   renderer.setSize(w,h,false);tick(performance.now())
   })
   resize.observe(canvas)
-  const ray=new T.Raycaster()
-  function click(e){
+  function at(x,y){
    const r=canvas.getBoundingClientRect()
-   ray.setFromCamera(new T.Vector2((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height),camera)
+   if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null
+   ray.setFromCamera(new T.Vector2((x-r.left)*2/r.width-1,1-(y-r.top)*2/r.height),camera)
    const hit=ray.intersectObjects([...tiles,...figures.children],true)[0]
-   if(hit)handler.current(hit.object.name||hit.object.parent.name)
+   return hit?hit.object.name||hit.object.parent.name:null
   }
-  canvas.addEventListener('click',click)
+  function locate(s,h=0){
+   const r=canvas.getBoundingClientRect(),[x,z]=coords(s)
+   camera.position.copy(home);camera.lookAt(look);camera.updateMatrixWorld()
+   const p=dx=>{const v=new T.Vector3(x+dx,h,z).project(camera);return [r.left+(v.x+1)*r.width/2,r.top+(1-v.y)*r.height/2]}
+   const [u,v]=p(0)
+   return {x:u,y:v,size:p(.5)[0]-p(-.5)[0]}
+  }
+  const quake=()=>{
+   if(calm())return
+   state.shake=.6
+   const t0=performance.now(),jumps=figures.children.filter(f=>!f.userData.busy).map(f=>[f,.12+Math.random()*.4,Math.random()*60])
+   state.anims.push(now=>{
+    let more=false
+    for(const [f,h,wait] of jumps){const t=(now-t0-wait)/360;if(t<1)more=true;if(t>0&&!f.userData.busy)f.position.y=f.userData.lift+(t<1?Math.sin(t*Math.PI)*h:0)}
+    return more
+   })
+   state.kick()
+  }
+  api.current={quake,at,locate:(s,h)=>{const p=locate(s,h);p.size=Math.abs(p.size);return p}}
+  const click=e=>{const s=at(e.clientX,e.clientY);if(s)handler.current(s)}
+  const hover=e=>{
+   const s=e.type==='pointermove'?at(e.clientX,e.clientY):null
+   if(s!==live.current.hover){live.current.hover=s;live.current.goals?.()}
+  }
+  canvas.addEventListener('click',click);canvas.addEventListener('pointermove',hover);canvas.addEventListener('pointerleave',hover)
   return ()=>{
-   cancelAnimationFrame(state.frame);resize.disconnect();canvas.removeEventListener('click',click)
-   figures.clear()
+   cancelAnimationFrame(state.frame);state.kick=()=>{};resize.disconnect();api.current=null
+   canvas.removeEventListener('click',click);canvas.removeEventListener('pointermove',hover);canvas.removeEventListener('pointerleave',hover)
+   figures.clear();markers.clear();effects.clear()
    for(const obj of [scene,...Object.values(models)])obj.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
+   for(const g of [chip,halo,dot,wave,crown])g.dispose()
    renderer.dispose()
   }
  },[])
  useEffect(()=>{
   const state=sceneRef.current
   if(!state)return
-  const {camera,figures,models,render}=state
-  camera.position.set(0,11.2,flipped?-9.2:9.2);camera.lookAt(0,.1,flipped?-.5:.5)
+  const {figures,effects,models,home,look,spark}=state
+  home.set(0,11.2,flipped?-9.2:9.2);look.set(0,.1,flipped?-.5:.5)
   figures.clear()
   let mover
+  const put=(p,s)=>{
+   const [x,z]=coords(s),obj=models[p.color+p.type].clone()
+   obj.name=s;obj.position.set(x,0,z);obj.userData={lift:0,goal:0,rot:obj.rotation.y};figures.add(obj)
+   return obj
+  }
   for(const s of SQUARES){
-   const piece=board.get(s)
-   if(!piece)continue
-   const [x,z]=coords(s),obj=models[piece.color+piece.type].clone()
-   obj.name=s;obj.position.set(x,0,z);figures.add(obj)
+   const p=board.get(s)
+   if(!p)continue
+   const obj=put(p,s)
    if(last?.to===s)mover=obj
   }
-  if(mover&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   const [x,z]=coords(last.from),to=mover.position.clone(),start=performance.now()
-   function frame(now){
-    const t=Math.min(1,(now-start)/440),u=t*t*(3-2*t)
-    mover.position.set(x+(to.x-x)*u,Math.sin(t*Math.PI)*1.15,z+(to.z-z)*u)
-    render()
-    if(t<1)state.frame=requestAnimationFrame(frame)
+  const opening=first.current
+  first.current=false
+  const trash=[]
+  if(!calm()&&opening&&!greeted){
+   greeted=true
+   const start=performance.now()
+   for(const f of figures.children){
+    f.userData.busy=true;f.position.y=6;f.visible=false
+    const wait=260+(Math.abs(f.position.x)*70+(4-Math.abs(f.position.z))*150)
+    state.anims.push(now=>{
+     const t=(now-start-wait)/420
+     if(t<0)return
+     f.visible=true
+     const k=clamp(t)
+     f.position.y=k<.8?5*(1-(k/.8)**2):Math.sin((k-.8)/.2*Math.PI)*.14
+     if(k===1){f.position.y=0;f.userData.busy=false;return false}
+    })
    }
-   state.frame=requestAnimationFrame(frame)
+   state.anims.push(now=>{const t=clamp((now-start)/1200);state.zoom=1+.35*(1-smooth(t))**2;return t<1})
+  }else if(!calm()&&!opening&&undone){
+   // Time runs backwards: the newest move leaves first.
+   const start=performance.now()+lead
+   undone.forEach((u,i)=>{
+    const obj=figures.children.find(f=>f.name===u.from)
+    if(!obj)return
+    const [x,z]=coords(u.to),[a,b]=coords(u.from),begin=start+i*420
+    const covered=i>0&&undone[0].to===u.to
+    obj.userData.busy=true;obj.position.set(x,0,z);obj.visible=!covered
+    state.anims.push(now=>{
+     const t=clamp((now-begin)/400),k=smooth(t)
+     if(now>=begin)obj.visible=true
+     obj.position.set(x+(a-x)*k,Math.sin(t*Math.PI)*.7,z+(b-z)*k);obj.rotation.y=obj.userData.rot-k*Math.PI*2
+     if(t===1){obj.rotation.y=obj.userData.rot;obj.userData.busy=false;return false}
+    })
+   })
+   state.anims.push(now=>{const t=clamp((now-start)/840);spark.color.set(0x8ff0ff);spark.position.set(0,3,0);spark.intensity=Math.sin(t*Math.PI)*40;if(t===1)return false})
+  }else if(!calm()&&!opening&&mover){
+   const [x,z]=coords(last.from),to=mover.position.clone(),start=performance.now()+lead
+   const color=new T.Color(glow||'#ffd58a'),cast=lead>0
+   const tower=last.rook&&figures.children.find(f=>f.name===last.rook.to)
+   if(tower){
+    const [rx,rz]=coords(last.rook.from),end=tower.position.clone()
+    tower.userData.busy=true;tower.position.set(rx,0,rz)
+    state.anims.push(now=>{const t=clamp((now-start-140)/TRAVEL),k=smooth(t);tower.position.set(rx+(end.x-rx)*k,Math.sin(t*Math.PI)*.35,rz+(end.z-rz)*k);if(t===1){tower.userData.busy=false;return false}})
+   }
+   const dx=to.x-x,dz=to.z-z,high=cast?1.9:mask==='n'||board.get(last.to)?.type==='n'?1.5:.75
+   mover.userData.busy=true;mover.position.set(x,0,z)
+   let victim=last.defender&&put(last.defender,last.victim||last.to),shell,skin
+   if(victim)victim.userData.busy=true
+   if(cast){
+    mover.traverse(m=>{if(m.isMesh){m.material=m.material.clone();m.material.emissive.copy(color);m.material.emissiveIntensity=0;trash.push(m.material)}})
+    if(mask){
+     skin=new T.MeshBasicMaterial({color,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false});trash.push(skin)
+     shell=models[last.color+mask].clone();shell.traverse(m=>{if(m.isMesh){m.material=skin;m.castShadow=false}})
+     shell.scale.multiplyScalar(1.32);effects.add(shell)
+    }
+   }
+   const shine=v=>{if(cast)mover.traverse(m=>{if(m.isMesh)m.material.emissiveIntensity=v})}
+   const angle=mover.userData.rot
+   let struck=false
+   const strike=()=>{
+    struck=true
+    state.shake=victim?.42:cast?.26:.07
+    const ring=new T.Mesh(state.wave,new T.MeshBasicMaterial({color,transparent:true,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}))
+    trash.push(ring.material);ring.rotation.x=-Math.PI/2;ring.position.set(to.x,.03,to.z);effects.add(ring)
+    const t0=performance.now(),size=cast?2.8:victim?2:.95
+    state.anims.push(now=>{const t=clamp((now-t0)/520),k=.3+size*(1-(1-t)**3);ring.scale.set(k,k,1);ring.material.opacity=(cast||victim?.9:.35)*(1-t);if(t===1){effects.remove(ring);return false}})
+    if(!victim)return
+    const at=victim.position.clone(),body=last.defender.color==='w'?state.ivory:state.onyx
+    figures.remove(victim)
+    const bits=Array.from({length:26},(_,i)=>{
+     const m=new T.Mesh(state.chip,i%5?body:state.gold),a=Math.random()*7,v=1+Math.random()*3
+     m.castShadow=true;m.position.set(at.x,.15+Math.random()*.8,at.z);m.scale.setScalar(.6+Math.random())
+     m.userData={v:[Math.cos(a)*v+dx*.35,2+Math.random()*4,Math.sin(a)*v+dz*.35],s:m.scale.x,r:Math.random()*14}
+     effects.add(m);return m
+    })
+    state.anims.push((now,dt)=>{
+     const t=(now-t0)/1150
+     for(const m of bits){
+      const u=m.userData;u.v[1]-=13*dt
+      m.position.x+=u.v[0]*dt;m.position.y+=u.v[1]*dt;m.position.z+=u.v[2]*dt
+      if(m.position.y<.05){m.position.y=.05;u.v[1]*=-.38;u.v[0]*=.7;u.v[2]*=.7}
+      m.rotation.x+=u.r*dt;m.rotation.y+=u.r*dt*.7
+      m.scale.setScalar(u.s*clamp((1-t)*2.6))
+     }
+     if(t>=1){effects.remove(...bits);return false}
+    })
+   }
+   state.anims.push(now=>{
+    const wait=now-start
+    if(wait<0){
+     // The piece charges while its cards burn above it.
+     const k=smooth(clamp((wait+560)/560))
+     mover.position.y=k*.5;mover.rotation.y=angle+k*k*Math.PI*2;shine(k*1.1)
+     spark.color.copy(color);spark.intensity=k*11;spark.position.set(x,1.5,z)
+     if(shell){skin.opacity=k*.4;shell.position.set(x,k*.5,z);shell.rotation.y=mover.rotation.y}
+     return
+    }
+    const t=Math.min(1,wait/TRAVEL),u=smooth(t)
+    mover.position.set(x+dx*u,(cast?.5*(1-u):0)+Math.sin(t*Math.PI)*high,z+dz*u)
+    mover.rotation.set(dz*.1*Math.sin(t*Math.PI),angle,-dx*.1*Math.sin(t*Math.PI))
+    if(cast){spark.position.set(mover.position.x,mover.position.y+1,mover.position.z)}
+    if(shell){shell.position.copy(mover.position);shell.rotation.copy(mover.rotation)}
+    if(t<1)return
+    if(!struck)strike()
+    const s=clamp((wait-TRAVEL)/360),q=Math.sin(s*Math.PI*2)*(1-s)*.13
+    const base=models[board.get(last.to).color+board.get(last.to).type].scale
+    mover.scale.set(base.x*(1+q),base.y*(1-q*1.3),base.z*(1+q))
+    shine(1.1*(1-s));spark.intensity=cast?17*(1-s)**2:0
+    if(shell){skin.opacity=.4*(1-s);shell.scale.copy(models[last.color+mask].scale).multiplyScalar(1.32+s*.9)}
+    if(s===1){mover.scale.copy(base);mover.userData.busy=false;return false}
+   })
   }
-  render()
-  return ()=>cancelAnimationFrame(state.frame)
- },[board,flipped,last])
+  state.kick()
+  return ()=>{
+   state.anims=[];spark.intensity=0;state.zoom=1;effects.clear();trash.forEach(m=>m.dispose())
+  }
+ },[board,flipped])
  useEffect(()=>{
   const state=sceneRef.current
   if(!state)return
+  const color=new T.Color(hue||'#ffcf6b'),trash=[],check=board.inCheck()
+  Object.assign(live.current,{active:active&&!calm(),color})
+  state.markers.clear()
+  const mark=(s,geo,opacity)=>{
+   const [x,z]=coords(s),m=new T.Mesh(geo,new T.MeshBasicMaterial({color,transparent:true,opacity,side:T.DoubleSide,depthWrite:false}))
+   m.rotation.x=-Math.PI/2;m.position.set(x,.014,z);trash.push(m.material);state.markers.add(m)
+  }
   state.tiles.forEach((tile,i)=>{
    const s=tile.name,p=board.get(s)
    const target=moves.some(m=>m.from===from&&m.to===s)
    const ready=active&&!from&&moves.some(m=>m.from===s)
-   tile.material.color.set(p?.type==='k'&&p.color===board.turn()&&board.inCheck()?0xf03d62:
-    target?0x1fe5bf:ready||from===s?0xffcb4b:last&&[last.from,last.to].includes(s)?0xc68055:
-    (i+(i>>3))%2?0x68415d:0xe8bc9b)
+   const royal=p?.type==='k'&&p.color===board.turn()&&check
+   tile.material.color.set((i+(i>>3))%2?0x68415d:0xe8bc9b)
+   if(last&&[last.from,last.to].includes(s))tile.material.color.lerp(new T.Color(0xd98a3d),.5)
+   if(target||ready||from===s)tile.material.color.lerp(color,target?.42:.55)
+   if(royal)tile.material.color.set(0xf03d62)
+   tile.material.emissive.copy(royal?new T.Color(0xf03d62):color);tile.material.emissiveIntensity=royal?.45:target||ready||from===s?.18:0
+   if(target)mark(s,p?state.halo:state.dot,.95)
+   if(ready)mark(s,state.halo,.95)
   })
-  state.render()
- },[board,active,from,moves,last])
+  const goals=live.current.goals=()=>{
+   for(const f of state.figures.children){
+    const s=f.name,ready=active&&!from&&moves.some(m=>m.from===s),own=!disabled&&board.get(s)?.color===board.turn()&&moves.some(m=>m.from===s)
+    f.userData.ready=ready&&!calm()
+    f.userData.goal=s===from?.5:ready?live.current.hover===s?.34:.16:own&&live.current.hover===s?.17:0
+   }
+   const h=live.current.hover
+   ref.current.style.cursor=h&&!disabled&&moves.some(m=>m.from===h||m.from===from&&m.to===h)?'pointer':'default'
+   state.kick()
+  }
+  goals()
+  return ()=>trash.forEach(m=>m.dispose())
+ },[board,active,from,moves,last,hue,disabled])
+ useEffect(()=>{
+  const state=sceneRef.current
+  if(!state)return
+  for(const f of state.figures.children){
+   const p=board.get(f.name)
+   if(p?.type!=='k')continue
+   const body=p.color==='w'?state.ivory:state.onyx
+   f.children.forEach((m,i)=>{if(p.color===golden)m.material=state.crown;else if(m.material===state.crown)m.material=i?state.gold:body})
+  }
+  state.kick()
+ },[board,golden,flipped])
+ useEffect(()=>{
+  const state=sceneRef.current
+  if(!state||!loser)return
+  const king=state.figures.children.find(f=>f.name===board.board().flat().find(p=>p?.type==='k'&&p.color===loser)?.square)
+  if(!king)return
+  const start=performance.now()+(calm()?0:lead+TRAVEL+250)
+  king.userData.busy=true
+  state.anims.push(now=>{
+   const t=clamp((now-start)/900),k=t*t
+   king.rotation.z=-1.5*(t<.85?k/.7225:1-Math.sin((t-.85)/.15*Math.PI)*.06);king.position.y=.3*Math.min(1,k*1.4)
+   if(t===1){state.shake=.2;return false}
+  })
+  state.kick()
+ },[loser])
  return <canvas className="arcCanvas" aria-label="3D chessboard" ref={ref}/>
 }

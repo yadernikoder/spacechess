@@ -15,7 +15,7 @@ export async function handleGame(db,id,body){
  const clock=ms?{w:ms,b:ms,start:0}:null
  const players={w:await player()}
  const flags={evaluation:body.evaluation===true||cheats===true,ratings:body.ratings===true||(body.ratings==null&&(cheats===true||casual===true))}
- const arc=body.arcana===true?initial():null
+ const arc=body.arcana===true?initial(!!clock):null
  const code=crypto.randomUUID().slice(0,8).toUpperCase()
  await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({...flags,arc,signed:true,w:key,clock,players,ids:{w:id},moves:[],cheats:cheats===true,casual:casual===true&&cheats!==true})).run()
  return Response.json({...flags,arc:arc?publicArc({arc,moves:[]},'w'):null,code,clock,players,side:'w',moves:[],ready:false,cheats:cheats===true,casual:casual===true&&cheats!==true})
@@ -29,6 +29,19 @@ export async function handleGame(db,id,body){
  if(action==='join'&&!s.b&&s.w!==key){s.b=key;s.players??={};s.ids??={};s.ids.b=id;s.players.b=await player();s.begin=Date.now()+(s.arc?0:7000);if(s.clock)s.clock.start=s.begin;changed=true}
  const side=s.w===key?'w':s.b===key?'b':null
  if(!side)return error(s.b?'Lobby full':'Join the lobby first')
+ // Only the position in the hand is shared, never the card. Rows expire with the login limits.
+ const gazeKey=c=>'peek:'+code+':'+c
+ if(action==='peek'){
+ if(!s.arc||s.end||!Number.isInteger(body.slot)||body.slot<-1||body.slot>4)return error('Nothing to look at')
+ await db.prepare('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires').bind(gazeKey(side),body.slot,Date.now()+20000).run()
+ return Response.json({ok:true})
+ }
+ if(action==='emote'){
+ if(!s.arc||![1,2,3].includes(body.kind))return error('Unknown emote')
+ const at=Date.now(),stamp=Math.floor(at/1000)%1e8*10+body.kind
+ await db.prepare('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires').bind('emote:'+code+':'+side,stamp,at+6000).run()
+ return Response.json({ok:true})
+ }
  const now=Date.now(),turn=s.moves.length%2?'b':'w',t=s.clock
  const elapsed=t?.start?Math.max(0,now-t.start):0
  const timeout=t?.start&&elapsed>=t[turn]&&!s.end
@@ -65,5 +78,8 @@ export async function handleGame(db,id,body){
  const r=delta===undefined?await update.run():(await db.batch([adjust(s.ids.w,delta),adjust(s.ids.b,-delta),update]))[2]
  if(!r.meta.changes)return error('Game changed. Try again.')
  }
- return Response.json({code,side,clock:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,moves:s.arc?[]:s.moves,end:s.end})
+ const gaze=s.arc&&!s.end?await db.prepare('select attempts from limits where bucket=? and expires>?').bind(gazeKey(side==='w'?'b':'w'),now).first('attempts')??-1:undefined
+ const emote=s.arc?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('emote:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??0:undefined
+ const hidden=s.arc?.veil?.side===side&&!s.end
+ return Response.json({gaze,emote,code,side,clock:hidden?null:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,moves:s.arc?[]:s.moves,end:s.end})
 }

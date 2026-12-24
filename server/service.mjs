@@ -57,6 +57,6 @@ export async function serve(db,req,ip){
  return Response.json({ok:true})
  }
  if(action==='me')return Response.json(await info(person.id,person.display_name))
- if(!['move','poll','join','resign','create'].includes(action))return fail('Invalid action')
+ if(!['move','poll','join','resign','create','peek','emote'].includes(action))return fail('Invalid action')
  return handleGame(db,person.id,body)
 }
