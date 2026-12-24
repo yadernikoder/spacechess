@@ -35,6 +35,7 @@ export function voice(kind){
   if(kind===2){note('sine',900,420,0,.3,.13);note('sine',760,340,.26,.34,.13)}
   if(kind===3){note('sine',150,38,0,.34,.75);note('square',70,30,0,.12,.16)}
   if(kind===4)for(let i=0;i<9;i++)note('sine',900-i*70,700-i*60,i*.055,.09,.1)
+  if(kind===6){note('sine',240,1250,0,.2,.3);note('triangle',1250,700,.2,.12,.14)}
   if(kind===5)[523,659,784,1047].forEach((f,i)=>note('triangle',f,f,i*.07,.5,.13))
  }catch{}
 }

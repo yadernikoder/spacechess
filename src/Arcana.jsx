@@ -7,11 +7,11 @@ import {Piece,Ghost,Sky as Scenery} from './art'
 import {Table,TRAVEL} from './Table'
 import {Face,Back,Reverse,hues,label} from './Card'
 import Cast,{FLY} from './Cast'
+import Snatch from './Snatch'
 import Coin,{LAUNCH,FLIGHT} from './Coin'
-import {attach,burst,calm,dust,ring,setHint,setTether} from './spells'
+import {attach,burst,calm,dust,ring,setTether} from './spells'
 import {preload,setSound,sfx,hush,voice} from './sfx'
-import {openFish} from './fish'
-import {deck,options,extensions,canPlay,situation,load,isSpell,REDO,TIMER,FISH,GOLDEN,COIN,TOSS} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,grabs} from './cards.mjs'
 
 const Sky=memo(Scenery)
 const names={w:'White',b:'Black',r:'rook',n:'knight',p:'pawn',q:'queen',k:'king'}
@@ -19,15 +19,15 @@ const pieces={...names,b:'bishop'}
 const STAGGER=170,still=()=>{}
 const centre=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
 
-function Held({card,index,count,color,order,disabled,discard,wait,fresh,choose,drag,read,turn,look}){
+function Held({card,index,count,color,order,disabled,discard,wait,fresh,origin,choose,drag,read,turn,look}){
  const ref=useRef(),turned=useRef(false)
  if(read)turned.current=true
  const offset=index-(count-1)/2
  useLayoutEffect(()=>{
   if(calm())return
   const el=ref.current,pile=document.querySelector('.aDeck'),delay=wait+index*(fresh?130:55)
-  if(fresh&&pile){
-   const a=centre(pile),b=centre(el)
+  if(fresh&&(origin||pile)){
+   const a=origin||centre(pile),b=centre(el)
    el.animate([
     {transform:`translate(${a.x-b.x}px,${a.y-b.y}px) rotate(14deg) rotateY(180deg) scale(.8)`},
     {transform:`translate(${(a.x-b.x)*.4}px,${(a.y-b.y)*.4-90}px) rotate(-6deg) rotateY(95deg) scale(1.12)`,offset:.55},
@@ -61,18 +61,18 @@ function Feeling({mood}){
  const bits={1:['😂','HA','😂','HA','😂'],2:['💧','💦','💧','😰','💧'],3:['💥','👊','💢','💥','💢']}[mood.kind]
  return <span className="aFeel" key={mood.n} aria-hidden="true">{bits.map((b,i)=><i key={i} style={{'--x':(i-2)*42+'px','--y':(mood.kind===2?28:-34)-Math.abs(2-i)*-9+'px','--w':i*.09+'s'}}>{b}</i>)}</span>
 }
-function Rival({count,gaze,pic,color,thinking,mood,hand}){
+function Rival({count,gaze,pic,color,thinking,mood,hand,grab,tint}){
  const [turned,flip]=useState(null),[near,approach]=useState(null)
  const at=gaze>=0&&gaze<count?count-1-gaze:-1,middle=(count-1)/2
  return <div className={'aRival'+(at>=0?' peering':'')+(thinking?' thinking':'')} aria-hidden={hand?undefined:true} style={{'--look':at<0?0:(at-middle)/Math.max(1,middle||1)}}>
  <div className="aHead"><div key={mood?.n} className={'aPic'+(mood?' feel'+mood.kind:'')}>{pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>}</div><Feeling mood={mood}/></div>
- <div className={'aBacks'+(hand?' open':'')}>{hand?hand.map((_,k)=>{
+ <div className={'aBacks'+(hand?' open':'')+(grab?' grab':'')} style={{'--hue':tint}} data-grab={grab?'':undefined} onClick={()=>{if(grab&&!hand)grab()}}>{hand?hand.map((_,k)=>{
   // He holds his cards facing the other way, so his first card is on your right.
   const i=k,slot=hand.length-1-k,id=hand[slot]
-  return <button key={slot+'-'+id} className={(i===at?'up ':'')+(near===slot?'near ':'')+(turned===slot?'read':'')} aria-label={'Enemy card: '+label(id)+(turned===slot?'. '+deck[id][3]:'')}
+  return <button key={slot+'-'+id} data-slot={slot} className={(i===at?'up ':'')+(near===slot?'near ':'')+(turned===slot?'read':'')} aria-label={'Enemy card: '+label(id)+(turned===slot?'. '+deck[id][3]:'')}
    style={{'--t':(middle-i)*6+'deg','--d':-((i-middle)**2)*1.6+'px'}}
    onPointerEnter={e=>{if(e.pointerType==='mouse'){flick(k);approach(slot)}}} onPointerLeave={e=>{if(e.pointerType==='mouse'){approach(null);flip(null)}}}
-   onClick={()=>{if(near!==slot){approach(slot);flip(null)}else if(turned!==slot){sfx('flip',0,.85);flip(slot)}else{approach(null);flip(null)}}} onBlur={()=>{approach(null);flip(null)}}
+   onClick={()=>{if(grab){grab(slot);approach(null);flip(null)}else if(near!==slot){approach(slot);flip(null)}else if(turned!==slot){sfx('flip',0,.85);flip(slot)}else{approach(null);flip(null)}}} onBlur={()=>{approach(null);flip(null)}}
    onKeyDown={e=>{if(e.key==='f'||e.key==='F')flip(v=>v===slot?null:slot)}}
    onContextMenu={e=>{e.preventDefault();sfx('flip',0,.85);approach(slot);flip(v=>v===slot?null:slot)}}><div className="cFlip"><Face id={id} color={color}/><Reverse id={id} color={color}/></div></button>
  }):Array.from({length:count||0},(_,i)=><div key={i} className={i===at?'up':''} style={{'--t':(middle-i)*6+'deg','--d':-((i-middle)**2)*1.6+'px'}}><Back/></div>)}</div></div>
@@ -131,8 +131,9 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const state=arc||context(position),veil=state.veil
  // While the enemy thinks, his moves are his business: only the mover's options are worked out.
  const mine=phase==='play'
- const ctx=useMemo(()=>situation(board,mine?hand:[],state),[board,hand,mine,state.shield,state.past,!!veil,state.extra,state.bonus])
+ const ctx=useMemo(()=>situation(board,mine?hand:[],state),[board,hand,mine,state.shield,state.past,!!veil,state.extra,state.bonus,state.rival])
  const spell=slots.length===1&&isSpell(hand[slots[0]])?slots[0]:null
+ const reach=spell!=null&&grabs(hand[spell])
  const moves=useMemo(()=>spell!=null?[]:options(board,slots.length?slots.map(i=>hand[i]):null,ctx),[board,slots,hand,ctx,spell])
  const available=useMemo(()=>spell!=null?[]:extensions(hand,slots).filter(i=>canPlay(board,hand,[...slots,i],ctx)),[board,slots,hand,ctx,spell])
  const played=last?.ids??(last?.id!=null?[last.id]:[])
@@ -154,7 +155,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
 
  const layer=useRef(),table=useRef(),stage=useRef(),pointer=useRef(null),latest=useRef({})
  const [reading,flipTo]=useState(null),turnedAt=useRef(0)
- const [casts,conjure]=useState([]),[coin,toss]=useState(null),[log,note]=useState([])
+ const [casts,conjure]=useState([]),[coin,toss]=useState(null),[snatched,grabbed]=useState(null),[log,note]=useState([])
  const spot=(s,h=0)=>{
   const el=document.querySelector(`.flatBoard [data-sq=${s}]`)
   if(!el)return table.current?.locate(s,h)||{x:innerWidth/2,y:innerHeight/2,size:60}
@@ -197,20 +198,35 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   sfx('burn',120)
   if(!calm())conjure(c=>[...c,{key:++counter.current,id:d.id,color:owner,from:d.at}])
  },[position.discard])
+ // Where every card on the table was a moment ago, so a stolen one can start from its old place.
+ const places=useRef({mine:[],theirs:[]})
  // Spells act without a move, so they have their own entrance.
  useLayoutEffect(()=>{
   if(castSeen.current===castN)return
   castSeen.current=castN
   pick('');arm([])
   if(!cast)return
-  const flip=cast.id===COIN,write=()=>note(l=>[...l.slice(-40),{color:cast.color,ids:[cast.id],ply:'s'+castN,spell:true,coin:cast.coin}])
-  if(!flip)write()
+  const foreign=cast.color!==owner,taken=grabs(cast.id)?(foreign?places.current.mine:places.current.theirs)[cast.slot]:null
+  const flip=cast.id===COIN,write=()=>note(l=>[...l.slice(-40),{color:cast.color,ids:[cast.id],ply:'s'+castN,spell:true,coin:cast.coin,card:cast.card}])
+  if(!flip&&!taken)write()
   const own=launch.current.at,king=cast.id===GOLDEN&&board.board().flat().find(p=>p?.type==='k'&&p.color===cast.color)
   launch.current={}
-  const a=spot('d4',.3),b=spot('e5',.3),to=king?spot(king.square,.6):{x:(a.x+b.x)/2,y:(a.y+b.y)/2,size:a.size*1.6}
+  const a=spot('d4',.3),b=spot('e5',.3),to=taken?{x:taken.x,y:taken.y,size:a.size*.7}:king?spot(king.square,.6):{x:(a.x+b.x)/2,y:(a.y+b.y)/2,size:a.size*1.6}
   const wait=calm()?0:FLY+540,tint=hues[cast.id]
   if(!calm())conjure(c=>[...c,{key:++counter.current,id:cast.id,color:cast.color,to,down:!own&&!enemyHand,from:own||theirs(0)}])
   sfx('burn',calm()?0:FLY)
+  if(taken){
+   const steal=cast.id===YOINK,when=calm()?0:FLY+430,victim=cast.color==='w'?'b':'w'
+   ring(to.x,to.y,tint,130,wait,.8);burst(to.x,to.y,tint,34,300,wait)
+   if(!calm()){
+    if(!steal)conjure(c=>[...c,{key:++counter.current,id:cast.card,color:victim,from:{...taken},small:taken.scale,delay:when-FLY*.5}])
+    else if(foreign){const back=document.querySelector('.aPic');grabbed({key:++counter.current,id:cast.card,color:victim,from:taken,to:{...(back?centre(back):{x:innerWidth/2,y:40}),scale:.3},delay:when,shown:true})}
+   }
+   if(!steal)sfx('burn',when+120,.9)
+   write()
+   const t=setTimeout(()=>{if(steal){voice(6);sfx('draw')}},when)
+   return ()=>clearTimeout(t)
+  }
   if(flip){
    const quiet=calm(),middle={x:to.x,y:to.y,size:a.size}
    sfx('coin',quiet?0:LAUNCH);if(!quiet)sfx('coin',LAUNCH+FLIGHT*.94,.72)
@@ -222,22 +238,6 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   const t=setTimeout(()=>voice(cast.id===REDO?4:5),wait)
   return ()=>clearTimeout(t)
  },[castN])
- // Fish-and-Man: only the one who played it gets to see the line.
- const wants=cast?.id===FISH&&castN>0&&(arc?cast.color===room.side:true)&&cast.color===side&&!end?position.fen+castN:null
- const firstCast=useRef(castN)
- useEffect(()=>{
-  if(!wants||firstCast.current===castN)return
-  const fish=openFish()
-  let live=true
-  fish.ask(position.fen,16,1600).then(r=>{
-   fish.close()
-   const line=(r?.pv?.length?r.pv:r?.move?[r.move]:[]).slice(0,1)
-   if(!live||!line.length)return
-   const since=performance.now()/1000+.2
-   setHint(()=>line.map((m,i)=>{const a=spot(m.slice(0,2),.12),b=spot(m.slice(2,4),.12);return {a:[a.x,a.y],b:[b.x,b.y],size:a.size,color:i%2?'#ff9d8a':hues[FISH],since}}))
-  })
-  return ()=>{live=false;fish.close();setHint(null)}
- },[wants,flat])
  // Emotes arrive as a number that changes each time; its last digit says which one.
  const [feelings,feel]=useState({}),heard=useRef(room?.emote??0),moodAt=useRef(0)
  const react=(color,kind)=>{
@@ -291,9 +291,14 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(arc)return send('move',body)
   localMove(body)
  }
- function release(){
+ useLayoutEffect(()=>{
+  const size=document.querySelector('.aDeck')?.offsetWidth/.72||150,read=(q,by)=>{const out=[];document.querySelectorAll(q).forEach((el,i,all)=>{const r=el.getBoundingClientRect();out[by?all.length-1-i:i]={x:r.left+r.width/2,y:r.top+r.height/2,scale:el.offsetWidth/size}});return out}
+  places.current={mine:read('.aFan .cTilt'),theirs:read('.aBacks>*',true)}
+ })
+ function release(chosen){
+  if(reach&&enemyHand&&!Number.isInteger(chosen))return
   launch.current={at:held(spell),spent:arc?spell:null}
-  const body={use:spell}
+  const body={use:spell,...(reach&&enemyHand?{pick:chosen}:{})}
   pick('')
   if(arc)return send('move',body)
   localMove(body)
@@ -322,7 +327,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(order<0){const p=held(i);burst(p.x,p.y-30,hues[hand[i]],18,230)}
   arm(order>=0?slots.slice(0,order):[...slots,i])
  }
- Object.assign(latest.current,{moves,choose,select,slots,release,spell})
+ Object.assign(latest.current,{moves,choose,select,slots,release,spell,reach})
  // A card can also be dragged straight onto a piece.
  function turn(uid){
   const stamp=performance.now()
@@ -356,6 +361,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
    if(!on)return
    latest.current.dragged=performance.now()
    if(v.pointerType!=='mouse')pointer.current=null
+   const under=latest.current.reach&&document.elementFromPoint(v.clientX,v.clientY)?.closest('[data-grab]')
+   if(under&&v.type==='pointerup'){const card=document.elementFromPoint(v.clientX,v.clientY).closest('[data-slot]');latest.current.release(card?Number(card.dataset.slot):undefined);return}
    const s=flat?document.elementFromPoint(v.clientX,v.clientY)?.closest('[data-sq]')?.dataset.sq:table.current?.at(v.clientX,v.clientY)
    if(v.type==='pointerup'&&s){
     if(latest.current.spell!=null)latest.current.release()
@@ -391,6 +398,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const top=flipped?'w':'b',low=flipped?'b':'w'
  const hidden=veil&&(arc?veil.side===room.side:veil.side===side)&&!end
  const hush=c=>veil&&!hidden&&veil.side===c?veil.left:0
+ const stolen=cast?.id===YOINK&&cast.color===owner&&castN!==castSeen.current&&!calm()
  // Coins left to spend on this turn: two after heads, one for the bonus move.
  const pair=c=>end||tossing||side!==c?0:state.extra?2:state.bonus?1:0
  const canFeel=c=>arc?c===room.side&&room.ready:true
@@ -400,14 +408,14 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  <button aria-label="Sound" aria-pressed={loud} onClick={()=>{if(toggleAudio)return toggleAudio();localStorage.sound=loud?'off':'on';mute(!loud)}}>{loud?<Volume2/>:<VolumeX/>}</button>
  <button aria-label={flat?'3D view':'2D view'} onClick={()=>{localStorage.arcView=flat?'3d':'flat';view(!flat)}}>{flat?<Box/>:<Grid3x3/>}{flat?'3D':'2D'}</button>
  {arc?room.ready&&!end&&<button disabled={busy} onClick={()=>confirm('Resign this game?')&&send('resign')}>Resign</button>:<button onClick={()=>{if(confirm('Restart this match?'))location.reload()}}>Restart</button>}</span></div>
- {(!arc||room.ready)&&<Rival hand={enemyHand} count={rivalCount} gaze={room?.gaze??-1} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
+ {(!arc||room.ready)&&<Rival grab={reach&&!locked?release:null} tint={hue} hand={enemyHand} count={rivalCount} gaze={room?.gaze??-1} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
  <div className="arcLayout">
  <div className="aSide"><Player name={who(top)} color={top} ms={clocks?.[top]} active={!end&&acting===top} twice={pair(top)} pic={room?.players?.[top]?.pic} blind={hidden} hush={hush(top)} mood={feelings[top]} feel={canFeel(top)?express(top):null}/>
  {(room||game).evaluation&&<div className="arcMeter" aria-label={'Material '+material}><div style={{width:(50+45*Math.tanh(material/6))+'%'}}/>{material!==0&&<b>{material>0?'+':''}{material}</b>}</div>}
  <Player name={who(low)} color={low} ms={clocks?.[low]} active={!end&&acting===low} twice={pair(low)} pic={room?.players?.[low]?.pic} blind={hidden} hush={hush(low)} mood={feelings[low]} feel={canFeel(low)?express(low):null}/></div>
  <div className="aStage" ref={stage}>
  {!flat&&<Table {...{board,flipped,from,moves,last,tap,hue,lead,loser,undone}} golden={state.shield} api={table} glow={played.length?hues[played.at(-1)]:null} mask={played.length?deck[played.at(-1)][2]:null} active={!!slots.length} disabled={locked} fallback={()=>view(true)}/>}
- <div className={'aBoard '+(flat?'flatBoard':'srBoard')+(spell!=null?' spellBoard':'')}>
+ <div className={'aBoard '+(flat?'flatBoard':'srBoard')+(spell!=null&&!(reach&&enemyHand)?' spellBoard':'')}>
  {(flipped?[...SQUARES].reverse():SQUARES).map((s,i)=>{
  const landing=last?.to===s&&log.length>0,direction=flipped?-100:100
  const travel=landing?{'--dx':direction*(last.from.charCodeAt(0)-s.charCodeAt(0))+'%','--dy':direction*(s[1]-last.from[1])+'%'}:{}
@@ -425,17 +433,18 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  <div className="aSide aTale"><h2 aria-live="polite">{title}</h2>
  {message&&<p role="status">{message}</p>}
  {arc&&!room.ready&&<button className="primary" onClick={invite}>Copy invite link</button>}
- <ol>{log.slice(-6).reverse().map(m=><li key={m.ply} className={m.color}><Piece p={{type:'p',color:m.color}}/><div>{m.ids.length>0&&<b>{m.ids.map((id,i)=><i key={i} style={{color:hues[id]}}>{i>0&&' + '}{deck[id][0]}</i>)}</b>}<span>{m.spell?m.coin?(m.coin==='heads'?'Two moves':'Turn skipped'):names[m.color]:m.from+' → '+m.to}{m.promotion?' = '+pieces[m.promotion]:''}</span></div>{m.grade&&<em>{m.grade}</em>}</li>)}</ol></div>
+ <ol>{log.slice(-6).reverse().map(m=><li key={m.ply} className={m.color}><Piece p={{type:'p',color:m.color}}/><div>{m.ids.length>0&&<b>{m.ids.map((id,i)=><i key={i} style={{color:hues[id]}}>{i>0&&' + '}{deck[id][0]}</i>)}</b>}<span>{m.spell?m.coin?(m.coin==='heads'?'Two moves':'Turn skipped'):m.card!=null?deck[m.card][0]:names[m.color]:m.from+' → '+m.to}{m.promotion?' = '+pieces[m.promotion]:''}</span></div>{m.grade&&<em>{m.grade}</em>}</li>)}</ol></div>
  </div>
  <div className={'aHand'+(phase==='wait'||end?' resting':'')}>
  <div className="aFan" key={owner}>{!end&&cards.map((c,i)=>{
  const order=slots.indexOf(i)
- return <Held key={c.uid} card={c} index={i} count={cards.length} color={owner} order={order} discard={phase==='discard'} wait={wait} fresh={!dealt.current.has(c.uid)}
+ return <Held key={c.uid} card={c} index={i} count={cards.length} color={owner} order={order} discard={phase==='discard'} wait={stolen?FLY+430-i*130:wait} fresh={!dealt.current.has(c.uid)} origin={stolen&&i===cards.length-1?places.current.theirs[cast.slot]:null}
   disabled={busy||phase==='wait'||phase==='play'&&order<0&&!available.includes(i)} choose={choose} drag={drag} turn={turn} read={reading===c.uid} look={peek||still}/>})}</div>
  <div className="aDeck" aria-hidden="true"><Back/><Back/><Back/></div>
  {phase==='discard'&&!end&&<div className="aFull"><b>Hand full</b></div>}
  </div>
  {casts.map(({key,...c})=><Cast key={key} {...c} done={()=>conjure(list=>list.filter(v=>v.key!==key))}/>)}
+ {snatched&&<Snatch {...snatched} key={snatched.key} done={()=>grabbed(null)}/>}
  {coin&&<Coin key={coin.key} at={coin.at} side={coin.side} done={()=>toss(null)}/>}
  <canvas className="spells" ref={layer} aria-hidden="true"/>
  </div>

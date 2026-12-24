@@ -1,5 +1,5 @@
 import {Chess} from '../chess.js'
-import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN} from '../src/cards.mjs'
+import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs} from '../src/cards.mjs'
 
 export function initial(timed=false,open=false){
  return {open,fen:new Chess().fen(),hands:{w:[0,1,5],b:[0,1]},discard:false,timed,history:[]}
@@ -13,12 +13,12 @@ function rewind(a){
  while(list.length&&turn()===side)undone.push(list.pop())
  return {list,undone}
 }
-export const context=a=>({shield:a.shield,past:rewind(a)?2:0,extra:!!a.extra,bonus:!!a.bonus,timed:!!a.timed,veil:a.veil})
+export const context=a=>({rival:a.hands[a.fen.split(' ')[1]==='w'?'b':'w'].length,shield:a.shield,past:rewind(a)?2:0,extra:!!a.extra,bonus:!!a.bonus,timed:!!a.timed,veil:a.veil})
 export function publicArc(s,side){
  const {fen,hands,last,discard,cast}=s.arc
  const foe=hands[side==='w'?'b':'w']
  // The enemy's cards leave the server only when the host chose open hands.
- return {fen,last,open:!!s.arc.open,seen:s.arc.open?foe:undefined,hand:hands[side],rival:foe.length,discard,cast,...context(s.arc),ply:s.moves.length}
+ return {fen,last,open:!!s.arc.open,seen:s.arc.open?foe:undefined,hand:hands[side],discard,cast,...context(s.arc),rival:foe.length,ply:s.moves.length}
 }
 const full={w:'White',b:'Black'}
 function finish(s,board){
@@ -64,8 +64,15 @@ export function playArc(s,side,body){
  if(body.use!=null){
   const i=body.use,id=hand[i]
   if(!Number.isInteger(i)||!isSpell(id)||!canPlay(board,hand,[i],now))return 'Invalid card'
+  const foe=a.hands[side==='w'?'b':'w'],pick=!grabs(id)?null:a.open?body.pick:Math.floor(Math.random()*foe.length)
+  if(grabs(id)&&(!Number.isInteger(pick)||foe[pick]===undefined))return 'Choose a card'
   hand.splice(i,1)
   a.cast={n:(a.cast?.n||0)+1,id,color:side}
+  if(grabs(id)){
+   const [card]=foe.splice(pick,1)
+   if(id===YOINK)hand.push(card)
+   Object.assign(a.cast,{slot:pick,card})
+  }
   if(id===TIMER)a.veil={side:side==='w'?'b':'w',left:5}
   if(id===GOLDEN)a.shield=side
   if(id===REDO){

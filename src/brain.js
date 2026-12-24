@@ -1,7 +1,7 @@
-import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,FISH,GOLDEN,COIN} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE} from './cards.mjs'
 import {context} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
-const keep=[60,40,80,75,55,70,85,90,45,65,35,60,95,50]
+const keep=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45]
 const any=list=>list[Math.floor(Math.random()*list.length)]
 export const levels={
  1:{name:'Tadpole',pic:'7',depth:2,ms:80,looks:3,slack:170,daring:.5},
@@ -36,6 +36,12 @@ export async function think(arc,side,level,fish,blind){
  const send=(slots,m)=>({slots,move:{from:m.from,to:m.to,promotion:m.promotion}})
  if(crown)return send([],crown)
  if(spell(TIMER)>=0)return {use:spell(TIMER)}
+ for(const id of [YOINK,SABOTAGE])if(spell(id)>=0){
+  // He may only choose when hands are open. Otherwise the table picks for him.
+  const foe=arc.hands[side==='w'?'b':'w'];let pick=0
+  if(arc.open)foe.forEach((v,i)=>{if(keep[v]>keep[foe[pick]])pick=i})
+  return {use:spell(id),...(arc.open?{pick}:{})}
+ }
  const orders=[]
  const chain=slots=>{for(const i of extensions(hand,slots)){
   if(isSpell(hand[i]))continue
@@ -75,7 +81,6 @@ export async function think(arc,side,level,fish,blind){
  if(golden>=0&&(now.trapped||!plain.length||stake<-450))return {use:golden}
  if(spell(REDO)>=0&&(!best||now.free&&!arc.shield))return {use:spell(REDO)}
  if(spell(COIN)>=0&&!board.inCheck()&&best&&Math.abs(best.score)<9000&&(best.score<-180||Math.random()<.14))return {use:spell(COIN)}
- if(spell(FISH)>=0&&hand.length>3&&Math.random()<.5)return {use:spell(FISH)}
  if(bestCard&&(!best||bestCard.score>best.score+25-skill.slack))return send(bestCard.slots,bestCard.m)
  return best?send(best.slots,best.m):null
 }

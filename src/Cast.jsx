@@ -24,14 +24,14 @@ function noise(){
  return field
 }
 export const FLY=380,BURN=760
-export default function Cast({id,color,from,to,down,done,delay=0,shift=0}){
+export default function Cast({id,color,from,to,down,done,delay=0,shift=0,small}){
  const box=useRef(),flip=useRef(),face=useRef(),edge=useRef()
  useLayoutEffect(()=>{
   const map=noise(),hue=hues[id],el=box.current,w=el.offsetWidth,h=el.offsetHeight
   const target=to||{x:from.x,y:from.y-h*.42,scale:1.12}
   const cx=Math.min(innerWidth-w*.6,Math.max(w*.6,target.x+shift*w)),cy=Math.max(h*.62,to?target.y-h*.36:target.y)
   const place=(x,y,s,r)=>`translate(${x-w/2}px,${y-h/2}px) rotate(${r}deg) scale(${s})`
-  const fly=el.animate([
+  const fly=el.animate(small?[{transform:place(from.x,from.y,small,0)},{transform:place(cx,cy+(from.y<innerHeight/2?h*.35:0),.8,-4)}]:[
    {transform:place(from.x,from.y,from.scale||1,from.tilt||0),easing:'cubic-bezier(.3,0,.2,1)'},
    {transform:place((from.x+cx)/2,Math.min(from.y,cy)-20,1.28,-5),offset:.62,easing:'cubic-bezier(.5,0,1,.6)'},
    {transform:place(cx,cy,1,0)}],{duration:FLY,delay,fill:'both'})

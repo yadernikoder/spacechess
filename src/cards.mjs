@@ -11,12 +11,19 @@ export const deck=[
  ['Redo-Mydo','*',null,'Take back your last move and your enemy’s. Play it again.'],
  ['Let Me Pass!','k',null,'Your king walks through the pieces beside him to the first empty square.'],
  ['Time, Timer?','*',null,'Your enemy can’t see either clock for 5 of his moves.'],
- ['Fish-and-Man','*',null,'A fish shows you its best move on the board.'],
+ // Retired. It keeps its number so games already running still read their hands correctly.
+ ['Fish-and-Man','*',null,'This card has been retired.'],
  ['Nah, I’d Castle','k',null,'Castle with any rook in line with your king, if the squares between are empty.'],
  ['Golden King','*',null,'While in check: move any piece. Your king can’t be eaten next turn.'],
- ['Flip a Coin','*',null,'Heads: two moves in a row. Tails: your turn is skipped.']
+ ['Flip a Coin','*',null,'Heads: two moves in a row. Tails: your turn is skipped.'],
+ ['Equals','k','q','Your king moves like a queen.'],
+ ['Yoink!','*',null,'Steal a random card from your enemy. With open hands, you pick it.'],
+ ['Sabotage','*',null,'Burn a random card in your enemy’s hand. With open hands, you pick it.'],
+ ['Double','p','p','A pawn moves 2 squares ahead.']
 ]
-export const REDO=7,PASS=8,TIMER=9,FISH=10,CASTLE=11,GOLDEN=12,COIN=13
+export const REDO=7,PASS=8,TIMER=9,FISH=10,CASTLE=11,GOLDEN=12,COIN=13,EQUALS=14,YOINK=15,SABOTAGE=16,DOUBLE=17
+// These two reach into the enemy's hand.
+export const grabs=id=>id===YOINK||id===SABOTAGE
 // How long the coin is in the air. Clocks wait for it.
 export const TOSS=2900
 export const isSpell=id=>deck[id]?.[1]==='*'
@@ -27,29 +34,26 @@ const around=[-1,0,1].flatMap(x=>[-1,0,1].map(y=>[x,y])).filter(([x,y])=>x||y)
 // Movement cards come up twice as often as the special ones.
 export function draw(hand,discard,timed){
  const next=hand.filter((_,i)=>i!==discard)
- const pool=[...deck.keys()].flatMap(id=>id<7?[id,id]:id===TIMER&&!timed?[]:[id])
+ const pool=[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!timed?[]:id<7||id===DOUBLE?[id,id]:[id])
  if(next.length<5)next.push(pool[Math.floor(Math.random()*pool.length)])
  return next
 }
 export function extensions(hand,slots){
  const tail=slots.length?deck[hand[slots.at(-1)]][2]:null
- return hand.flatMap((id,i)=>!slots.includes(i)&&(!slots.length||tail&&deck[id][1]===tail)?[i]:[])
+ return hand.flatMap((id,i)=>!slots.includes(i)&&(!slots.length||tail&&deck[id][1]===tail&&(tail!=='p'||id===DOUBLE))?[i]:[])
 }
 function usable(board,id,ctx){
  if(id===REDO)return ctx.past>=2
  if(id===TIMER)return !!ctx.timed&&!ctx.veil
  if(id===COIN)return !ctx.extra&&!ctx.bonus
- if(id===FISH){
-  const foe=board.turn()==='w'?'b':'w',king=royal(board,foe)
-  return !ctx.free&&!!king&&!board.isAttacked(king,board.turn())&&board.moves().length>0
- }
+ if(grabs(id))return ctx.rival>0
  return id===GOLDEN&&board.inCheck()&&ctx.shield!==board.turn()
 }
-// ctx holds the table state: shield (whose king is golden), past, timed, veil,
+// ctx holds the table state: rival (cards in the enemy's hand), shield (whose king is golden), past, timed, veil,
 // extra (a second move is coming) and bonus (this is that move, which may not eat a king).
 export function canPlay(board,hand,slots=[],ctx={},rescue=false){
  const ids=slots.map(i=>hand[i])
- if(ids.length&&isSpell(ids[0]))return ids.length===1&&usable(board,ids[0],ctx)&&!(rescue&&[TIMER,FISH,COIN].includes(ids[0]))
+ if(ids.length&&isSpell(ids[0]))return ids.length===1&&usable(board,ids[0],ctx)&&!(rescue&&(ids[0]===TIMER||ids[0]===COIN||grabs(ids[0])))
  if(ids.length&&options(board,ids,ctx).length)return true
  return extensions(hand,slots).some(i=>canPlay(board,hand,[...slots,i],ctx,rescue))
 }
@@ -89,6 +93,19 @@ function kingWalk(board,id){
  }
  return list.filter(m=>!resolve(board,m).isAttacked(m.to,foe))
 }
+// Two squares for every Double, over empty squares only.
+function rush(board,far){
+ const color=board.turn(),foe=color==='w'?'b':'w',up=color==='w'?1:-1,home=royal(board,color),list=[]
+ for(const from of SQUARES){
+  const p=board.get(from)
+  if(p?.type!=='p'||p.color!==color)continue
+  let to=from
+  for(let i=0;i<far&&to;i++){to=step(to,0,up);if(to&&board.get(to))to=null}
+  if(!to)continue
+  for(const promotion of '18'.includes(to[1])?['q','r','b','n']:[undefined])list.push({from,to,promotion,bold:true})
+ }
+ return list.filter(m=>!home||!resolve(board,m).isAttacked(home,foe))
+}
 export function options(board,id,ctx={}){
  const moves=[],prey=m=>board.get(m.to)?.type==='k'
  if(id==null){
@@ -99,6 +116,7 @@ export function options(board,id,ctx={}){
  }
  const ids=Array.isArray(id)?id:[id]
  if(ids.some((v,i)=>!deck[v]||(i&&deck[ids[i-1]][2]!==deck[v][1]))||isSpell(ids[0]))return []
+ if(ids.includes(DOUBLE))return ids.every(v=>v===DOUBLE)?rush(board,ids.length*2):[]
  if(ids[0]===PASS||ids[0]===CASTLE)return kingWalk(board,ids[0])
  const type=deck[ids[0]][1],mask=deck[ids.at(-1)][2],color=board.turn()
  if(mask===type)return []
@@ -109,7 +127,9 @@ export function options(board,id,ctx={}){
   if(mask){
    trial.put({color,type:mask},from)
    for(const m of trial.moves({square:from,verbose:true})){
-    if(board.get(m.to)?.type!=='k')moves.push({from,to:m.to,mask})
+    const move={from,to:m.to,mask}
+    // A king in disguise still may not land where he can be eaten.
+    if(board.get(m.to)?.type!=='k'&&(type!=='k'||!resolve(board,move).isAttacked(m.to,color==='w'?'b':'w')))moves.push(move)
    }
   }else{
    for(const dx of [-1,1]){

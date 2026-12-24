@@ -90,7 +90,7 @@ const go=(s,side,from,to,slots=[])=>playArc(s,side,{slots,move:{from,to}})
  assert(playArc(table(null,[GOLDEN],[]),'w',{use:0}),'only in check')
 }
 {const s=table('7k/5Q2/8/8/8/8/8/K7 b - - 0 1',[],[]);assert(!canPlay(load(s.arc.fen),[]));}
-assert.equal(playArc(table(null,[FISH],[]),'w',{use:0}),undefined)
+assert(playArc(table(null,[FISH],[]),'w',{use:0}),'retired')
 assert(playArc(table(null,[FISH],[]),'w',{slots:[0],move:{from:'e2',to:'e4'}}))
 for(let g=0;g<25;g++){// Random full games stay legal and always finish or keep going.
  const s={arc:initial(true),moves:[]};let n=0
@@ -101,7 +101,7 @@ for(let g=0;g<25;g++){// Random full games stay legal and always finish or keep 
   const spell=hand.findIndex((id,i)=>deck[id][1]==='*'&&canPlay(board,hand,[i],ctx))
   if(spell>=0&&Math.random()<.6){assert.equal(playArc(s,side,{use:spell}),undefined);continue}
   let slots=[],list=options(board,null,ctx)
-  hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&(Math.random()<.4||!list.length)){const l=options(board,[id],ctx);if(l.length){slots=[i];list=l}}})
+  hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&id!==17&&(Math.random()<.4||!list.length)){const l=options(board,[id],ctx);if(l.length){slots=[i];list=l}}})
   if(!list.length){if(spell>=0){playArc(s,side,{use:spell});continue}break}
   const m=any(list);assert.equal(playArc(s,side,{slots,move:m}),undefined,JSON.stringify([a.fen,slots.map(i=>hand[i]),m]))
  }
@@ -120,7 +120,7 @@ console.log('Special cards passed')
  assert.equal(s.arc.fen.split(' ')[0],load(new Chess().fen()).fen().split(' ')[0]);assert.equal(s.arc.cast.undone.length,3)
  // The second move may give check again but never eats the king.
  s=table('4k3/8/8/8/8/8/8/R3K3 w - - 0 1',[COIN],[]);toss(s,'w',.1);go(s,'w','a1','a8');assert.equal(load(s.arc.fen).turn(),'w')
- assert(go(s,'w','a8','e8'));s.arc.hands.w=[FISH];assert(playArc(s,'w',{use:0}));s.arc.hands.w=[]
+ assert(go(s,'w','a8','e8'));s.arc.hands.w=[]
  assert.equal(go(s,'w','e1','e2'),undefined);assert(!s.end)
  // Skipped while in check: the king is there for the taking.
  s=table('4k3/8/8/8/8/8/8/R3K3 b - - 0 1',[],[COIN]);go(s,'b','e8','e7');go(s,'w','a1','a7');s.arc.hands.b=[COIN];toss(s,'b',.9)
@@ -136,3 +136,26 @@ console.log('Special cards passed')
    assert.equal(playArc(t,side,{slots:[],move:list[Math.random()*list.length|0]}),undefined)}}
 }
 console.log('Coin passed')
+{// Equals, Double, Yoink, Sabotage
+ const {EQUALS,YOINK,SABOTAGE,DOUBLE,extensions}=await import('./src/cards.mjs')
+ const to=(fen,ids)=>options(load(fen),ids).map(m=>m.from+m.to+(m.promotion||'')).sort()
+ const e=to('6k1/8/8/8/3K4/8/8/7r w - - 0 1',[EQUALS]);assert(e.includes('d4a7')&&e.includes('d4d8')&&e.includes('d4a4'));assert(!e.includes('d4h4'));assert(!e.includes('d4d1'))
+ let s=table('6k1/7p/8/3p4/8/8/3K4/8 w - - 0 1',[EQUALS],[]);assert.equal(go(s,'w','d2','d5',[0]),undefined);assert.equal(load(s.arc.fen).get('d5').type,'k');assert(!s.end)
+ assert(to('6k1/8/8/8/3K4/8/8/8 w - - 0 1',[EQUALS,6]).includes('d4e6'),'king, queen, knight')
+ const start=new Chess().fen()
+ assert.deepEqual(to(start,[DOUBLE]).length,8);assert(to(start,[DOUBLE,DOUBLE]).includes('e2e6'));assert.equal(to(start,[DOUBLE,DOUBLE,DOUBLE]).length,0)
+ assert.deepEqual(to('6k1/8/8/8/P7/8/8/6K1 w - - 0 1',[DOUBLE,DOUBLE]),['a4a8b','a4a8n','a4a8q','a4a8r'])
+ assert.equal(to('6k1/8/8/n7/P7/8/8/6K1 w - - 0 1',[DOUBLE]).length,0);assert.equal(to('4r1k1/8/8/8/4P3/8/8/4K3 w - - 0 1',[DOUBLE]).length,1)
+ assert.deepEqual(to('6k1/3p4/8/8/8/8/8/6K1 b - - 0 1',[DOUBLE,DOUBLE]),['d7d3'])
+ assert.equal(to(start,[DOUBLE,1]).length,0);assert.deepEqual(extensions([DOUBLE,1,DOUBLE,5],[0]),[2])
+ s=table(null,[DOUBLE,DOUBLE],[]);assert.equal(go(s,'w','e2','e6',[0,1]),undefined);assert.equal(s.arc.hands.w.length,0)
+ s=table(null,[YOINK],[3]);assert.equal(playArc(s,'w',{use:0}),undefined);assert.deepEqual(s.arc.hands,{w:[3],b:[]});assert.equal(s.arc.cast.card,3);assert.equal(load(s.arc.fen).turn(),'w')
+ assert(playArc(table(null,[YOINK],[]),'w',{use:0}),'nothing to steal')
+ s=table(null,[SABOTAGE,YOINK],[1,2,3]);s.arc.open=true
+ assert(playArc(s,'w',{use:0}),'must pick');assert(playArc(s,'w',{use:0,pick:3}));assert.deepEqual(s.arc.hands.w,[SABOTAGE,YOINK])
+ assert.equal(playArc(s,'w',{use:0,pick:1}),undefined);assert.deepEqual(s.arc.hands,{w:[YOINK],b:[1,3]})
+ assert.equal(playArc(s,'w',{use:0,pick:1}),undefined);assert.deepEqual(s.arc.hands,{w:[3],b:[1]})
+ const got=new Set();for(let i=0;i<200;i++){const t=table(null,[SABOTAGE],[1,2,3]);playArc(t,'w',{use:0,pick:0});got.add(t.arc.cast.slot)};assert.equal(got.size,3,'hidden hands ignore a pick')
+ for(let i=0;i<3000;i++)assert.notEqual(draw([],undefined,true)[0],FISH)
+}
+console.log('Equals, Yoink, Sabotage and Double passed')

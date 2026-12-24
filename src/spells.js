@@ -1,5 +1,5 @@
 // One full-screen particle layer for every card effect. It sleeps when nothing is alive.
-let canvas,ctx,frame=0,tether=null,hint=null,past=0,width=0,height=0
+let canvas,ctx,frame=0,tether=null,past=0,width=0,height=0
 let bits=[]
 const sprites=new Map(),rand=(a,b)=>a+Math.random()*(b-a)
 export const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -20,22 +20,15 @@ export function attach(el){
   el.width=width*q;el.height=height*q;ctx.setTransform(q,0,0,q,0,0)
  }
  fit();addEventListener('resize',fit)
- return ()=>{removeEventListener('resize',fit);cancelAnimationFrame(frame);frame=0;bits=[];tether=hint=null;canvas=null}
+ return ()=>{removeEventListener('resize',fit);cancelAnimationFrame(frame);frame=0;bits=[];tether=null;canvas=null}
 }
 function wake(){if(!frame&&canvas&&!calm()){past=performance.now();frame=requestAnimationFrame(draw)}}
 function add(b){if(bits.length<1100)bits.push({age:0,vx:0,vy:0,drag:0,lift:0,...b})}
-// Arrows stay up until they are cleared, also for people who prefer less motion.
-export function setHint(fn){
- hint=fn
- if(canvas&&!frame){past=performance.now();frame=requestAnimationFrame(draw)}
-}
 export function setTether(fn){tether=fn;wake()}
 function draw(now){
  const dt=Math.min(.04,(now-past)/1000);past=now
  ctx.clearRect(0,0,width,height)
  ctx.globalCompositeOperation='lighter'
- const arrows=hint?.()
- if(arrows)arrows.forEach((a,i)=>arrow(a,i,now/1000))
  const line=tether?.()
  if(line)strand(line,now/1000)
  bits=bits.filter(b=>{
@@ -65,20 +58,8 @@ function draw(now){
   return true
  })
  ctx.globalAlpha=1
- if(bits.length||tether||hint)frame=requestAnimationFrame(draw)
+ if(bits.length||tether)frame=requestAnimationFrame(draw)
  else{ctx.clearRect(0,0,width,height);frame=0}
-}
-function arrow({a,b,color,size,since},i,t){
- const grow=Math.min(1,Math.max(0,(t-since-i*.45)/.4))
- if(!grow)return
- const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,u=dx/len,v=dy/len,w=size*(i?.09:.17),tip=len*grow,neck=Math.max(0,tip-w*2.6)
- const at=(d,s)=>[a[0]+u*d-v*s,a[1]+v*d+u*s]
- ctx.globalCompositeOperation='source-over';ctx.globalAlpha=i?.55:.92
- ctx.beginPath()
- for(const [d,s] of [[size*.2,w*.6],[neck,w*.6],[neck,w*1.6],[tip,0],[neck,-w*1.6],[neck,-w*.6],[size*.2,-w*.6]])ctx.lineTo(...at(d,s))
- ctx.closePath();ctx.fillStyle=color;ctx.strokeStyle='#0a2a33';ctx.lineWidth=2;ctx.fill();ctx.stroke()
- ctx.globalCompositeOperation='lighter'
- if(!i){const [x,y]=at((t*.6%1)*tip,0),r=w*1.6;ctx.globalAlpha=.8;ctx.drawImage(sprite(color),x-r,y-r,r*2,r*2)}
 }
 function strand({a,b,color},t){
  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)
