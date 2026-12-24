@@ -61,11 +61,21 @@ function Feeling({mood}){
  const bits={1:['😂','HA','😂','HA','😂'],2:['💧','💦','💧','😰','💧'],3:['💥','👊','💢','💥','💢']}[mood.kind]
  return <span className="aFeel" key={mood.n} aria-hidden="true">{bits.map((b,i)=><i key={i} style={{'--x':(i-2)*42+'px','--y':(mood.kind===2?28:-34)-Math.abs(2-i)*-9+'px','--w':i*.09+'s'}}>{b}</i>)}</span>
 }
-function Rival({count,gaze,pic,color,thinking,mood}){
+function Rival({count,gaze,pic,color,thinking,mood,hand}){
+ const [turned,flip]=useState(null),[near,approach]=useState(null)
  const at=gaze>=0&&gaze<count?count-1-gaze:-1,middle=(count-1)/2
- return <div className={'aRival'+(at>=0?' peering':'')+(thinking?' thinking':'')} aria-hidden="true" style={{'--look':at<0?0:(at-middle)/Math.max(1,middle||1)}}>
+ return <div className={'aRival'+(at>=0?' peering':'')+(thinking?' thinking':'')} aria-hidden={hand?undefined:true} style={{'--look':at<0?0:(at-middle)/Math.max(1,middle||1)}}>
  <div className="aHead"><div key={mood?.n} className={'aPic'+(mood?' feel'+mood.kind:'')}>{pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>}</div><Feeling mood={mood}/></div>
- <div className="aBacks">{Array.from({length:count||0},(_,i)=><div key={i} className={i===at?'up':''} style={{'--t':(middle-i)*6+'deg','--d':-((i-middle)**2)*1.6+'px'}}><Back/></div>)}</div></div>
+ <div className={'aBacks'+(hand?' open':'')}>{hand?hand.map((_,k)=>{
+  // He holds his cards facing the other way, so his first card is on your right.
+  const i=k,slot=hand.length-1-k,id=hand[slot]
+  return <button key={slot+'-'+id} className={(i===at?'up ':'')+(near===slot?'near ':'')+(turned===slot?'read':'')} aria-label={'Enemy card: '+label(id)+(turned===slot?'. '+deck[id][3]:'')}
+   style={{'--t':(middle-i)*6+'deg','--d':-((i-middle)**2)*1.6+'px'}}
+   onPointerEnter={e=>{if(e.pointerType==='mouse'){flick(k);approach(slot)}}} onPointerLeave={e=>{if(e.pointerType==='mouse'){approach(null);flip(null)}}}
+   onClick={()=>{if(near!==slot){approach(slot);flip(null)}else if(turned!==slot){sfx('flip',0,.85);flip(slot)}else{approach(null);flip(null)}}} onBlur={()=>{approach(null);flip(null)}}
+   onKeyDown={e=>{if(e.key==='f'||e.key==='F')flip(v=>v===slot?null:slot)}}
+   onContextMenu={e=>{e.preventDefault();sfx('flip',0,.85);approach(slot);flip(v=>v===slot?null:slot)}}><div className="cFlip"><Face id={id} color={color}/><Reverse id={id} color={color}/></div></button>
+ }):Array.from({length:count||0},(_,i)=><div key={i} className={i===at?'up':''} style={{'--t':(middle-i)*6+'deg','--d':-((i-middle)**2)*1.6+'px'}}><Back/></div>)}</div></div>
 }
 function Player({name,color,ms,active,pic,mood,feel,blind,hush,twice}){
  const [open,toggle]=useState(false),face=pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>
@@ -82,7 +92,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   const params=new URLSearchParams(location.search)
   const seconds=Number(params.get('seconds'))
   const ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
-  return {arc:initial(ms>0),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',w:ms,b:ms,start:ms?Date.now():0,phase:'play'}
+  return {arc:initial(ms>0,params.get('open')==='1'),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',w:ms,b:ms,start:ms?Date.now():0,phase:'play'}
  })
  const [ownAudio,mute]=useState(()=>localStorage.sound!=='off'),loud=audio??ownAudio
  useEffect(()=>setSound(loud),[loud])
@@ -111,7 +121,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const owner=arc?room.side:acting,before=useRef({}),dealtHand=arc?arc.hand:position.hands[owner]
  const hand=tossing&&owner!==cast.color?before.current.hand||dealtHand:dealtHand
  const rivals=arc?arc.rival:position.hands[owner==='w'?'b':'w'].length,rivalCount=tossing&&owner===cast.color?before.current.rivals??rivals:rivals
- if(!tossing)before.current={hand:dealtHand,rivals}
+ const shown=arc?arc.seen:position.open?position.hands[owner==='w'?'b':'w']:undefined,enemyHand=tossing&&owner===cast.color?before.current.enemyHand||shown:shown
+ if(!tossing)before.current={hand:dealtHand,rivals,enemyHand:shown}
  const other=side==='w'?'b':'w'
  const turnKey=ply+':'+!!position.discard+':'+(position.cast?.n||0),[raised,raise]=useState({key:'',list:[]}),[from,pick]=useState(''),[promote,ask]=useState(null)
  // Raised cards belong to one turn, so a new hand never reads old slots.
@@ -150,7 +161,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   return {...centre(el),size:el.offsetWidth}
  }
  const theirs=i=>{
-  const c=document.querySelectorAll('.aBacks>div'),el=c[Math.min(c.length-1,i+(c.length>>1))]
+  const c=document.querySelectorAll('.aBacks>*'),el=c[Math.min(c.length-1,i+(c.length>>1))]
   return el?{...centre(el),tilt:180,scale:el.offsetWidth/(document.querySelector('.aDeck')?.offsetWidth/.72||150)}:{x:innerWidth/2+(i-(played.length-1)/2)*90,y:-170,tilt:180}
  }
  useEffect(()=>{preload();const off=attach(layer.current);return ()=>{off();hush()}},[])
@@ -165,7 +176,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   const own=launch.current.cards;launch.current={}
   if(played.length&&!calm()){
    const to=spot(last.from,.6)
-   conjure(played.map((id,i)=>({key:++counter.current,id,color:last.color,to,down:!own,delay:i*STAGGER,shift:(i-(played.length-1)/2)*.62,
+   conjure(played.map((id,i)=>({key:++counter.current,id,color:last.color,to,down:!own&&!enemyHand,delay:i*STAGGER,shift:(i-(played.length-1)/2)*.62,
     from:own?.[i]||theirs(i)})))
   }
   played.forEach((_,i)=>sfx('burn',lead?FLY+i*STAGGER:0,1+i*.08))
@@ -198,7 +209,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   launch.current={}
   const a=spot('d4',.3),b=spot('e5',.3),to=king?spot(king.square,.6):{x:(a.x+b.x)/2,y:(a.y+b.y)/2,size:a.size*1.6}
   const wait=calm()?0:FLY+540,tint=hues[cast.id]
-  if(!calm())conjure(c=>[...c,{key:++counter.current,id:cast.id,color:cast.color,to,down:!own,from:own||theirs(0)}])
+  if(!calm())conjure(c=>[...c,{key:++counter.current,id:cast.id,color:cast.color,to,down:!own&&!enemyHand,from:own||theirs(0)}])
   sfx('burn',calm()?0:FLY)
   if(flip){
    const quiet=calm(),middle={x:to.x,y:to.y,size:a.size}
@@ -389,7 +400,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  <button aria-label="Sound" aria-pressed={loud} onClick={()=>{if(toggleAudio)return toggleAudio();localStorage.sound=loud?'off':'on';mute(!loud)}}>{loud?<Volume2/>:<VolumeX/>}</button>
  <button aria-label={flat?'3D view':'2D view'} onClick={()=>{localStorage.arcView=flat?'3d':'flat';view(!flat)}}>{flat?<Box/>:<Grid3x3/>}{flat?'3D':'2D'}</button>
  {arc?room.ready&&!end&&<button disabled={busy} onClick={()=>confirm('Resign this game?')&&send('resign')}>Resign</button>:<button onClick={()=>{if(confirm('Restart this match?'))location.reload()}}>Restart</button>}</span></div>
- {(!arc||room.ready)&&<Rival count={rivalCount} gaze={room?.gaze??-1} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
+ {(!arc||room.ready)&&<Rival hand={enemyHand} count={rivalCount} gaze={room?.gaze??-1} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
  <div className="arcLayout">
  <div className="aSide"><Player name={who(top)} color={top} ms={clocks?.[top]} active={!end&&acting===top} twice={pair(top)} pic={room?.players?.[top]?.pic} blind={hidden} hush={hush(top)} mood={feelings[top]} feel={canFeel(top)?express(top):null}/>
  {(room||game).evaluation&&<div className="arcMeter" aria-label={'Material '+material}><div style={{width:(50+45*Math.tanh(material/6))+'%'}}/>{material!==0&&<b>{material>0?'+':''}{material}</b>}</div>}

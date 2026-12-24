@@ -120,7 +120,7 @@ export default function Game({account,elo,username,signOut,send}){
  }},[room.players])
  function startLocal(settings){
  if(settings.arcana){
- const params=new URLSearchParams({arcana:'1',seconds:String(settings.seconds),evaluation:String(+settings.evaluation),ratings:String(+settings.ratings),...(settings.bot?{bot:String(settings.bot)}:{})})
+ const params=new URLSearchParams({arcana:'1',seconds:String(settings.seconds),evaluation:String(+settings.evaluation),ratings:String(+settings.ratings),...(settings.open?{open:'1'}:{}),...(settings.bot?{bot:String(settings.bot)}:{})})
  if(settings.bot)sessionStorage.setItem('spacechess.me',JSON.stringify({name:profile.name,pic:profile.pic}))
  location.assign('?'+params)
  return

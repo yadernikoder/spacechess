@@ -101,3 +101,13 @@ console.log('Emotes and hidden clock passed')
  const next=await call(tails?'b':'w','move',{ply:cast.arc.ply,move:{from:'e2',to:'e4'}});assert.equal(next.error,'Wait for the countdown')
 }
 console.log('Coin clock passed')
+for(const open of [false,true,undefined,'yes']){
+ const h=await call('w','create',{arcana:true,open});code=h.code
+ const g=await call('b','join')
+ assert.equal(g.arc.open,open===true)
+ assert.deepEqual(g.arc.seen,open===true?[0,1,5]:undefined)
+ if(open!==true)assert(!JSON.stringify(g).includes('hands'))
+ await call('w','move',{ply:0,move:{from:'e2',to:'e4'}})
+ const w=await call('w','poll');assert.deepEqual(w.arc.seen,open===true?[0,1,5]:undefined);assert.equal(w.arc.rival,3)
+}
+console.log('Open hands passed')

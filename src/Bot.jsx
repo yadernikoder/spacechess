@@ -7,12 +7,12 @@ import {levels,think} from './brain'
 const rand=(a,b)=>a+Math.random()*(b-a)
 const rest=ms=>new Promise(r=>setTimeout(r,ms))
 // Plays the part of the game server on this device, with the computer in the other chair.
-export default function Bot(){
+export default function Bot({open}){
  const params=new URLSearchParams(location.search),level=levels[params.get('bot')]?Number(params.get('bot')):2
  const tossed=useRef(0),table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
  if(!table.current){
   const seconds=Number(params.get('seconds')),ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
-  table.current={arc:initial(ms>0),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',clock:ms?{w:ms,b:ms,start:Date.now()}:null}
+  table.current={arc:initial(ms>0,open||params.get('open')==='1'),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',clock:ms?{w:ms,b:ms,start:Date.now()}:null}
  }
  const me=useRef({name:'You',pic:'0'})
  useState(()=>{try{const p=JSON.parse(sessionStorage.getItem('spacechess.me'));if(p?.name)me.current=p}catch{}})

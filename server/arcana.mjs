@@ -1,8 +1,8 @@
 import {Chess} from '../chess.js'
 import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN} from '../src/cards.mjs'
 
-export function initial(timed=false){
- return {fen:new Chess().fen(),hands:{w:[0,1,5],b:[0,1]},discard:false,timed,history:[]}
+export function initial(timed=false,open=false){
+ return {open,fen:new Chess().fen(),hands:{w:[0,1,5],b:[0,1]},discard:false,timed,history:[]}
 }
 // Walks back over the enemy's last turn and the turn before it, whatever the coin made of them.
 function rewind(a){
@@ -16,7 +16,9 @@ function rewind(a){
 export const context=a=>({shield:a.shield,past:rewind(a)?2:0,extra:!!a.extra,bonus:!!a.bonus,timed:!!a.timed,veil:a.veil})
 export function publicArc(s,side){
  const {fen,hands,last,discard,cast}=s.arc
- return {fen,last,hand:hands[side],rival:hands[side==='w'?'b':'w'].length,discard,cast,...context(s.arc),ply:s.moves.length}
+ const foe=hands[side==='w'?'b':'w']
+ // The enemy's cards leave the server only when the host chose open hands.
+ return {fen,last,open:!!s.arc.open,seen:s.arc.open?foe:undefined,hand:hands[side],rival:foe.length,discard,cast,...context(s.arc),ply:s.moves.length}
 }
 const full={w:'White',b:'Black'}
 function finish(s,board){

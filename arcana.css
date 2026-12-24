@@ -95,7 +95,7 @@
 .thinking .aPic{box-shadow:0 0 0 3px #ffd98e,0 0 26px #ffb34988}
 .peering .aHead{transform:translate(calc(var(--look)*var(--rc)*.55),1px) rotateX(-20deg) rotateY(calc(var(--look)*26deg)) rotate(calc(var(--look)*9deg))}.peering .aPic>*{translate:calc(var(--look)*12%) 9%}
 .aBacks{position:absolute;left:0;top:calc(var(--card)*.45);display:flex;translate:-50% 0}
-.aBacks>div{position:relative;width:var(--rc);height:calc(var(--rc)*1.4);margin:0 calc(var(--rc)*-.09);transform:translateY(var(--d)) rotate(var(--t));transition:transform .24s cubic-bezier(.3,1.6,.5,1);animation:aSit .4s backwards}@keyframes aSit{from{opacity:0;translate:0 -30px}}
+.aBacks>*{position:relative;width:var(--rc);height:calc(var(--rc)*1.4);margin:0 calc(var(--rc)*-.09);transform:translateY(var(--d)) rotate(var(--t));transition:transform .24s cubic-bezier(.3,1.6,.5,1);animation:aSit .4s backwards}@keyframes aSit{from{opacity:0;translate:0 -30px}}
 .aBacks .cBack{transform:none;backface-visibility:visible;border-width:2px;border-radius:5px;box-shadow:0 4px 9px #06020c99}
 .aBacks .up{transform:translateY(calc(var(--d) - 9px)) rotate(var(--t)) scale(1.1);z-index:2}.aBacks .up .cBack{border-color:#fff0cd;box-shadow:0 0 16px #ffcf7dcc,0 6px 12px #06020c99}
 .cScene{position:relative;width:78%;height:44%;border-radius:6px;overflow:hidden;flex:none}.cScene .cArt{height:100%}
@@ -119,6 +119,11 @@ button.aSeal .photo{border-radius:50%}
 .coinFace{position:absolute;inset:0;border-radius:50%;overflow:hidden;backface-visibility:hidden;transform:translateZ(5px)}.coinFace.back{transform:rotateX(180deg) translateZ(5px)}.coinFace svg{display:block;width:100%;height:100%}
 .coin strong{position:absolute;left:0;top:calc(var(--c)*-.72);translate:-50% -50%;font:700 clamp(38px,7svh,64px)/1 Georgia;white-space:nowrap;color:#ffe9a8;text-shadow:0 0 26px #ffb52e,0 3px 0 #5a2c05;animation:aVerdict .9s var(--land) both cubic-bezier(.2,1.6,.4,1)}
 .coin.tails strong{color:#dcdbff;text-shadow:0 0 22px #6a64c8,0 3px 0 #1c1740}@keyframes aVerdict{from{opacity:0;transform:scale(2.4)}35%,80%{opacity:1;transform:none}to{opacity:1}}
+.aBacks.open{pointer-events:auto}.aBacks.open>button{--card:var(--rc);padding:0;border:0;background:none!important;display:block;scale:1!important;border-radius:6px;transform-origin:50% 0;touch-action:manipulation}
+.aBacks.open .cFlip{transition:transform .45s cubic-bezier(.3,1.4,.5,1)}.aBacks.open .read .cFlip{transform:rotateY(180deg)}
+.aBacks.open .cFace,.aBacks.open .cReverse{box-shadow:0 3px 8px #06020c99}
+.aBacks.open .near{z-index:9;transform:translateY(6px) scale(3.1);transition-duration:.2s}.aBacks.open .near .cFace,.aBacks.open .near .cReverse{box-shadow:0 0 12px var(--hue),0 6px 10px #06020cdd}
+.aBacks.open>button:focus-visible{outline:2px solid #fff0cd}
 @media(max-width:1000px){.arc{--card:clamp(82px,min(22vw,16svh),130px);padding:0 14px}
 .arcLayout{display:flex;flex-direction:column;justify-content:center;gap:10px}.arcCanvas{height:auto;width:min(107vw,84svh);aspect-ratio:1.22;margin:0 -30vw}.aBoard.flatBoard{width:min(92vw,56svh)}.aStage{height:auto;grid-template-rows:auto}
 .aSide{padding:0;width:100%}.aSide:not(.aTale){display:grid;grid-template-columns:1fr 1fr;gap:8px}.aSide .arcMeter{grid-row:2;grid-column:1/-1}.arcMeter b{display:none}

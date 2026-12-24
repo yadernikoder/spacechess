@@ -16,7 +16,7 @@ export async function handleGame(db,id,body){
  const clock=ms?{w:ms,b:ms,start:0}:null
  const players={w:await player()}
  const flags={evaluation:body.evaluation===true||cheats===true,ratings:body.ratings===true||(body.ratings==null&&(cheats===true||casual===true))}
- const arc=body.arcana===true?initial(!!clock):null
+ const arc=body.arcana===true?initial(!!clock,body.open===true):null
  const code=crypto.randomUUID().slice(0,8).toUpperCase()
  await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({...flags,arc,signed:true,w:key,clock,players,ids:{w:id},moves:[],cheats:cheats===true,casual:casual===true&&cheats!==true})).run()
  return Response.json({...flags,arc:arc?publicArc({arc,moves:[]},'w'):null,code,clock,players,side:'w',moves:[],ready:false,cheats:cheats===true,casual:casual===true&&cheats!==true})
