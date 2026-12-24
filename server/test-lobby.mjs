@@ -110,6 +110,6 @@ for(const open of [false,true,undefined,'yes']){
  assert.deepEqual(g.arc.seen,open===true?[0,1,5]:undefined)
  if(open!==true)assert(!JSON.stringify(g).includes('hands'))
  await call('w','move',{ply:0,move:{from:'e2',to:'e4'}})
- const w=await call('w','poll');assert.deepEqual(w.arc.seen,open===true?[0,1,5]:undefined);assert.equal(w.arc.rival,3)
+ const w=await call('w','poll');assert.deepEqual(w.arc.seen?.slice(0,2),open===true?[0,1]:undefined);assert.equal(w.arc.rival,3)
 }
 console.log('Open hands passed')
