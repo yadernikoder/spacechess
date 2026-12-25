@@ -1,11 +1,16 @@
 // Start offsets skip the silence at the front of the older clips.
-const clips={gavel:[.9,0],slash:[.75,0],blink:[.75,0],hole:[.95,0],ice:[.85,0],clang:[.75,0],slam:[.95,0],yoink:[.8,0],poof:[.8,0],rewind:[.7,0],slide:[.65,0],bell:[.35,0],tick:[.55,0],snap:[.85,0],coins:[.95,0],page:[1,0],leaf:[.8,0],whoosh:[.7,0],open:[.9,0],shut:[1,0],coin:[.95,0],click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
+const clips={stamp:[1,0],tear:[.8,0],blast:[.8,0],press:[.5,0],gavel:[.9,0],slash:[.75,0],blink:[.75,0],hole:[.95,0],ice:[.85,0],clang:[.75,0],slam:[.95,0],yoink:[.8,0],poof:[.8,0],rewind:[.7,0],slide:[.65,0],bell:[.35,0],tick:[.55,0],snap:[.85,0],coins:[.95,0],page:[1,0],leaf:[.8,0],whoosh:[.7,0],open:[.9,0],shut:[1,0],coin:[.95,0],click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
 const bank={},timers=new Set()
 let on=true
 export function setSound(value){on=value;if(!on){hush();hushVoice()}}
 export function preload(){
  for(const id in clips)if(!bank[id]){bank[id]=new Audio('./sounds/'+id+'.mp3');bank[id].preload='auto'}
 }
+// Every plain button answers with the same little beep. Cards, squares and dials have sounds of their own.
+if(typeof document!=='undefined')document.addEventListener('click',e=>{
+ const b=e.target.closest?.('button,a.primary')
+ if(b&&!b.disabled&&!b.matches('.offerAct button,.card,.toss,.lot,.drawnCard,.ware,[data-sq],.bidRow button:not(.primary)'))sfx('press')
+},true)
 export function hush(){for(const t of timers)clearTimeout(t);timers.clear()}
 export function sfx(id,delay=0,rate=1){
  if(!on)return

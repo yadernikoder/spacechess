@@ -81,7 +81,7 @@ export const extra=(last,style)=>style==='sword'&&last?.defender&&!last.back?SLA
 export const GATES={w:['#5cc8ff','#ffa03c'],b:['#7dff9b','#ff6fd8']}
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
-export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,skins}){
+export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins}){
  const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true),iced=useRef(null)
  handler.current=s=>{if(!disabled)tap(s)}
  useEffect(()=>{
@@ -564,6 +564,21 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   place(performance.now());state.scene.add(dome);state.spin.add(place);state.kick()
   return ()=>{state.spin.delete(place);state.scene.remove(dome);for(const t of [geo,mat,lines,ink])t.dispose();state.kick()}
  },[board,armor,flipped])
+ // A bomb rides on the head of its piece. The last turn before it goes off it glows and throbs.
+ const fuses=bombs?.map(b=>b.square+b.fuse).join()
+ useEffect(()=>{
+  const state=sceneRef.current
+  if(!state||!fuses)return
+  const trash=[],keep=x=>{trash.push(x);return x},ball=keep(new T.SphereGeometry(.21,20,14)),cap=keep(new T.CylinderGeometry(.07,.08,.09,12)),cord=keep(new T.TorusGeometry(.1,.018,6,12,Math.PI*.8)),dot=keep(new T.SphereGeometry(.05,10,8)),tan=keep(new T.MeshStandardMaterial({color:0xc89b62,roughness:.9})),glow=keep(new T.MeshBasicMaterial({color:0xffd23f}))
+  const rigs=bombs.filter(b=>board.get(b.square)).map(b=>{
+   const hot=b.fuse<2,skin=keep(new T.MeshStandardMaterial({color:hot?0x8a1a1a:0x211c33,roughness:.28,metalness:.35,emissive:hot?0xff2a12:0x000000,emissiveIntensity:.4})),rig=new T.Group(),lid=new T.Mesh(cap,skin),rope=new T.Mesh(cord,tan),spark=new T.Mesh(dot,glow)
+   lid.position.y=.23;rope.position.set(.1,.27,0);spark.position.set(.17,.35,0);rig.add(new T.Mesh(ball,skin),lid,rope,spark);state.scene.add(rig)
+   return {b,hot,rig,spark,skin}
+  })
+  const place=now=>{for(const {b,hot,rig,spark,skin} of rigs){const f=state.figures.children.find(v=>v.name===b.square);if(f)rig.position.set(f.position.x,f.position.y+1.42+Math.sin(now/420)*.04,f.position.z);rig.rotation.y=now/900;spark.scale.setScalar(1+Math.sin(now/(hot?38:80))*.45);if(hot){skin.emissiveIntensity=.7+Math.sin(now/110)*.6;rig.scale.setScalar(1.12+Math.sin(now/110)*.1)}}}
+  place(performance.now());state.spin.add(place);state.kick()
+  return ()=>{state.spin.delete(place);for(const {rig} of rigs)state.scene.remove(rig);trash.forEach(t=>t.dispose());state.kick()}
+ },[board,fuses,flipped])
  useEffect(()=>{
   const state=sceneRef.current,pawn=state?.figures.children.find(f=>f.name===ghost)
   if(!pawn)return

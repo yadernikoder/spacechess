@@ -1,4 +1,4 @@
-import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,PEEK,passed,aims,BAN,CHESS,rollPrice,WORTH as keep,isFake,look} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,PEEK,passed,aims,parts,under,PACIFIST,HUNGRY,DRUNK,POTATO,BAN,CHESS,rollPrice,WORTH as keep,isFake,look} from './cards.mjs'
 import {context,mayRoll} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
 const any=list=>list[Math.floor(Math.random()*list.length)]
@@ -37,7 +37,7 @@ export function barter(arc,side){
 // The dealer: worth it for a strong card, or one clearly better than the weakest in a full hand.
 export function shop(arc,side){
  const m=arc.market,coins=arc.coins?.[side]||0,hand=arc.hands[side]
- if(!m||arc.rule?.[side]?.id===CHESS)return null
+ if(!m||under(arc.rule?.[side],CHESS))return null
  const low=hand.reduce((l,id,i)=>l<0||keep[id]<keep[hand[l]]?i:l,-1),full=hand.length>=5,bar=full?keep[hand[low]]+14:58
  const i=m.cards.map((c,i)=>({i,c})).filter(({c})=>!c.sold&&c.price<=coins&&keep[c.id]>=bar).sort((a,b)=>keep[b.c.id]-keep[a.c.id])[0]?.i
  return i==null?null:{buy:i,market:m.n,...(full?{swap:low}:{})}
@@ -48,7 +48,7 @@ export async function think(arc,side,level,fish,blind){
  const skill=levels[level],hand=arc.hands[side],board=load(arc.fen,arc.holes?.map(h=>h.square))
  if(arc.drawn?.[side]!=null)return barter(arc,side)
  const deal=arc.offer?.[side]
- if(deal)return {rule:deal.id===BAN?deal.piece!=='q'&&Math.random()<.8:deal.id===CHESS?hand.length<=(level>1?1:3):true}
+ if(deal)return {rule:parts(deal).every(r=>r.id===BAN?r.piece!=='q'&&Math.random()<.8:r.id===CHESS?hand.length<=(level>1?1:3):[PACIFIST,HUNGRY,DRUNK].includes(r.id)?Math.random()<.75:true)}
  const coins=arc.coins?.[side]||0,trade=barter(arc,side)
  if(trade)return trade
  if(arc.discard){
@@ -67,6 +67,12 @@ export async function think(arc,side,level,fish,blind){
  const plain=options(board,null,now),crown=plain.find(m=>m.crown)
  const send=(slots,m)=>({slots,move:{from:m.from,to:m.to,promotion:m.promotion}})
  if(crown)return send([],crown)
+ // The bomb is about to go off: walk it somewhere safe.
+ const bomb=under(arc.rule?.[side],POTATO)
+ if(bomb?.fuse===1&&Math.random()<(bomb.piece==='p'?.5:.95)){
+  const out=plain.filter(m=>m.from===bomb.square).map(m=>({m,v:-rough(resolve(board,m))})).sort((x,y)=>y.v-x.v)[0]
+  if(out)return send([],out.m)
+ }
  if(spell(TIMER)>=0)return {use:spell(TIMER)}
  if(spell(FAKE)>=0)return {use:spell(FAKE)}
  if(spell(MIRROR)>=0)return {use:spell(MIRROR)}

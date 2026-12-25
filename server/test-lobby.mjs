@@ -201,3 +201,13 @@ console.log('Rules over the server passed')
  const was=bank.length,e=await call('b','resign',{ply:0});assert.deepEqual(e.paid,{side:'w',n:45});assert.deepEqual(bank.at(-1).slice(0,2),['w',45]);await call('w','poll');assert.equal(bank.length,was+1)
  console.log('Auction and brooks passed')
 }
+
+{// Classic game: every move is replayed from its short name
+ const h=await call('w','create',{ratings:true});code=h.code;await call('b','join')
+ const line=[['e2','e4'],['e7','e5'],['g1','f3'],['b8','c6'],['f1','c4'],['g8','f6'],['e1','g1'],['f6','e4'],['d1','e2'],['e4','f2'],['f3','e5'],['f2','h1'],['e5','c6'],['d8','e7'],['c6','e7']]
+ let r;for(const [i,[from,to]] of line.entries()){r=await call(i%2?'b':'w','move',{ply:i,move:{from,to}});assert(!r.error,r.error+' '+from+to)}
+ assert.equal(r.moves[6],'O-O');assert.equal(r.moves.length,line.length)
+ const m=await call('w','create',{});code=m.code;await call('b','join')
+ for(const [i,[from,to]] of [['f2','f3'],['e7','e5'],['g2','g4'],['d8','h4']].entries())r=await call(i%2?'b':'w','move',{ply:i,move:{from,to}})
+ assert((await call('w','move',{ply:4,move:{from:'a2',to:'a3'}})).error,'mate is the end');console.log('Classic game passed')
+}

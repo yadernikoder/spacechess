@@ -261,7 +261,48 @@ function warp(board,list,id,ctx){
  })
 }
 // Game rules, offered to each player after every five of his own turns.
-export const BAN=0,MUDDLE=1,CHESS=2,BULLET=3,HURRY=15000,PAY=[200,35,25,250],GIFT=[2,1,0,3],SPAN=5,CASH=10
+export const BAN=0,MUDDLE=1,CHESS=2,BULLET=3,PACIFIST=4,ONWARD=5,OPENED=6,TINY=7,HUNGRY=8,TIRED=9,DRUNK=10,POTATO=11
+export const HURRY=15000,PAY=[200,35,25,250,110,120,70,90,120,90,180,200],GIFT=[2,1,0,3,0,1,1,0,2,0,2,0],SPAN=5,CASH=10
+// Double trouble hangs a second rule on the first. Both run for the same moves, and the bishoops are doubled.
+export const parts=rule=>rule?[rule,...(rule.also?[rule.also]:[])]:[]
+export const under=(rule,id)=>parts(rule).find(r=>r.id===id)
+export const payOf=(deal,hand)=>parts(deal).reduce((n,r)=>n+PAY[r.id],0)*(deal.also?2:1)+(under(deal,CHESS)?hand*CASH:0)
+export const giftOf=deal=>parts(deal).reduce((n,r)=>n+GIFT[r.id],0)
+// The squares a move takes something from.
+export function eats(board,m){
+ if(m.swap)return []
+ const slant=board.get(m.from)?.type==='p'&&m.from[0]!==m.to[0]&&!m.drunk?m.to[0]+m.from[1]:null
+ const list=[m.victim||(board.get(m.to)?m.to:slant&&board.get(slant)?slant:null)]
+ if(m.exit&&!m.push&&board.get(m.exit))list.push(m.exit)
+ return list.filter(Boolean)
+}
+// Rules a player agreed to. When they leave him nothing at all to play, they give way.
+function obey(board,id,list,ctx){
+ const law=ctx.law,color=board.turn(),up=color==='w'?1:-1
+ const fine=m=>{
+  if(m.crown)return true
+  if(m.from===law.tired||law.pacifist&&eats(board,m).some(s=>s!==law.avenge))return false
+  if(m.swap||m.bounce)return true
+  const rise=m.to[1]-m.from[1],side=m.to.charCodeAt(0)-m.from.charCodeAt(0)
+  return !(law.onward&&rise*up<0)&&!(law.tiny&&Math.max(Math.abs(rise),Math.abs(side))>2)
+ }
+ const bites=m=>m.crown||eats(board,m).some(s=>board.get(s).color!==color)
+ let kept=list.filter(fine)
+ if(law.hungry&&(id==null?kept:options(board,null,{...ctx,law:{...law,hungry:false}})).some(bites))kept=kept.filter(bites)
+ return id==null&&!kept.length?list:kept
+}
+// One square off, onto anything but a king. Never into check.
+export function stumble(board,m,ctx={}){
+ const p=board.get(m.from)
+ if(m.swap||m.bounce||m.crown||m.rook||m.exit||m.promotion||m.friendly||castles({...m,piece:p.type}))return null
+ const list=around.flatMap(([x,y])=>{
+  const to=(x||y)&&step(m.to,x,y),there=to&&board.get(to)
+  if(!to||to===m.from||there?.type==='k'||board.walls?.includes(to)||to===ctx.armor||ctx.gates?.some(g=>g.squares.includes(to))||p.type==='p'&&edge(to))return []
+  const next={from:m.from,to,mask:m.mask,captured:there?.type,bold:true,drunk:m.to},after=resolve(board,next)
+  return after.isAttacked(royal(after,p.color),p.color==='w'?'b':'w')?[]:[next]
+ })
+ return list[Math.floor(Math.random()*list.length)]||null
+}
 export const rollPrice=rolls=>20*((rolls||0)+1)
 // How good each card is, by its number. The computer plans with it and the dealer prices with it.
 export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66,46]
@@ -286,8 +327,8 @@ export function options(board,id,ctx={}){
  if(ctx.armor)list=list.filter(m=>m.to!==ctx.armor&&m.victim!==ctx.armor&&!(m.captured&&!board.get(m.to)&&m.to[0]+m.from[1]===ctx.armor))
  const ice=ctx.ice,ban=ctx.ban
  if(ban)list=list.filter(m=>board.get(m.from).type!==ban&&!(m.swap&&board.get(m.to).type===ban)&&!(ban==='r'&&(m.rook||castles(m))))
- if(!ice)return list
- return list.filter(m=>m.from!==ice&&m.rook?.from!==ice&&!(m.swap&&m.to===ice)&&!(castles(m)&&ice===(m.to[0]==='g'?'h':'a')+m.from[1]))
+ if(ice)list=list.filter(m=>m.from!==ice&&m.rook?.from!==ice&&!(m.swap&&m.to===ice)&&!(castles(m)&&ice===(m.to[0]==='g'?'h':'a')+m.from[1]))
+ return ctx.law?obey(board,id,list,ctx):list
 }
 function choices(board,id,ctx){
  const moves=[],prey=m=>board.get(m.to)?.type==='k'
@@ -342,8 +383,8 @@ function place(board,m){
   return passed(next,true)
  }
  const next=load(board.fen(),board.walls),piece=next.get(m.from),color=piece.color
- const taken=next.get(m.to)||(piece.type==='p'&&m.from[0]!==m.to[0]&&next.get(m.to[0]+m.from[1]))
- if(piece.type==='p'&&m.from[0]!==m.to[0]&&!next.get(m.to))next.remove(m.to[0]+m.from[1])
+ const taken=next.get(m.to)||(piece.type==='p'&&!m.drunk&&m.from[0]!==m.to[0]&&next.get(m.to[0]+m.from[1]))
+ if(piece.type==='p'&&!m.drunk&&m.from[0]!==m.to[0]&&!next.get(m.to))next.remove(m.to[0]+m.from[1])
  next.remove(m.from);next.remove(m.to)
  if(m.rook){next.remove(m.rook.from);next.put({type:'r',color},m.rook.to)}
  next.put({color,type:m.promotion||piece.type},m.to)

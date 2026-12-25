@@ -523,3 +523,44 @@ console.log('Random starts passed')
  const s=t.arc.stir?.n||0;t.arc.open=false;ok(playArc(t,'w',{reroll:true}));assert.equal(publicArc(t,'b').stir.slot,undefined);ok(playArc(t,'w',{place:0}));assert.equal(publicArc(t,'b').stir.slot,0);assert.equal(t.arc.stir.n,s+2)
  console.log('Open bids and rerolls seen passed')
 }
+
+{// The second batch of rules, and two at once
+ const C=await import('./src/cards.mjs'),{PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,under,payOf,options,situation}=C,ok=(e,why)=>assert.equal(e,undefined,why),{house}=await import('./server/arcana.mjs')
+ const lots=house.lots;house.lots=0;house.trouble=0;house.drunk=0
+ const T=(fen,deal,w=[],b=[])=>{const s=table(fen,w,b);s.arc.offer={w:deal};ok(playArc(s,'w',{rule:true}));s.arc.hands.w=w;s.arc.hands.b=b;return s}
+ const list=(s,side='w')=>{const b=load(s.arc.fen);return options(b,null,situation(b,s.arc.hands[side],context(s.arc,side))).map(m=>m.from+m.to)}
+ let s=T('4k3/8/8/3p4/4P3/8/6q1/R3K3 w - - 0 1',{id:PACIFIST});assert.equal(s.arc.coins.w,110);assert(!list(s).includes('e4d5'));assert(go(s,'w','e4','d5'))
+ ok(go(s,'w','a1','a2'));ok(go(s,'b','d5','e4'));assert(!list(s).includes('a2g2'));s=T('4k3/8/8/3p4/4P3/3P4/8/R3K3 w - - 0 1',{id:PACIFIST});ok(go(s,'w','a1','a2'));ok(go(s,'b','d5','e4'));assert(list(s).includes('d3e4'),'take it back');ok(go(s,'w','d3','e4'));assert(!s.arc.rule.w.avenge)
+ s=T('4k3/8/8/8/3R4/8/8/4K3 w - - 0 1',{id:ONWARD});assert(!list(s).includes('d4d3')&&list(s).includes('d4a4')&&list(s).includes('d4d7'))
+ s=T('4k3/8/8/8/3R4/8/8/4K3 w - - 0 1',{id:TINY});assert(!list(s).includes('d4d7')&&list(s).includes('d4d6'))
+ s=T('4k3/8/8/3p4/4P3/8/8/R3K3 w - - 0 1',{id:HUNGRY});assert.deepEqual(list(s),['e4d5'])
+ s=T('4k3/7p/8/8/3R4/8/P7/4K3 w - - 0 1',{id:TIRED});ok(go(s,'w','d4','d5'));ok(go(s,'b','h7','h6'));assert(!list(s).some(m=>m.startsWith('d5')));ok(go(s,'w','a2','a3'));ok(go(s,'b','h6','h5'));assert(list(s).some(m=>m.startsWith('d5')))
+ s=T('4k3/7p/8/8/3R4/8/P7/4K3 w - - 0 1',{id:TIRED,also:{id:TINY}});assert.equal(s.arc.coins.w,360)
+ house.drunk=1;s=T('4k3/8/8/8/3R4/8/P7/4K3 w - - 0 1',{id:DRUNK});ok(go(s,'w','d4','d6'));assert.equal(s.arc.last.drunk,'d6');assert.notEqual(s.arc.last.to,'d6');assert.equal(load(s.arc.fen).get(s.arc.last.to).type,'r');house.drunk=0
+ s=T('4k3/7p/8/8/3R4/8/P7/4K3 w - - 0 1',{id:POTATO,square:'d4',piece:'r'});assert.equal(s.arc.rule.w.fuse,2)
+ ok(go(s,'w','a2','a3'));assert.equal(publicArc(s,'w').bombs[0].fuse,1);ok(go(s,'b','h7','h6'));ok(go(s,'w','d4','d5'));assert.deepEqual([s.arc.rule.w.square,s.arc.rule.w.fuse],['d5',2]);ok(go(s,'b','h6','h5'));ok(go(s,'w','a3','a4'));ok(go(s,'b','h5','h4'));ok(go(s,'w','a4','a5'));assert(!load(s.arc.fen).get('d5'));assert.equal(s.arc.boom.square,'d5');assert(!s.arc.rule.w)
+ s=T('4rk2/7p/8/8/4R3/8/P7/4K3 w - - 0 1',{id:POTATO,square:'e4',piece:'r'});ok(go(s,'w','a2','a3'));ok(go(s,'b','h7','h6'));ok(go(s,'w','a3','a4'));assert(load(s.arc.fen).get('e4'),'waits while it covers the king');ok(go(s,'b','h6','h5'));assert(!load(s.arc.fen).get('e4')&&s.arc.boom)
+ s=table(null,[1,2],[3]);s.arc.open=false;s.arc.offer={w:{id:OPENED}};ok(playArc(s,'w',{rule:true}));const leak=publicArc(s,'b').leak;assert.equal(publicArc(s,'w').hand[leak.slot],leak.id);assert.equal(publicArc(s,'w').bareSlot,leak.slot);assert.equal(publicArc(s,'w').rule.card,undefined);assert.equal(publicArc(s,'b').foeRule,undefined)
+ // Plenty of random games with every rule, often two at once.
+ house.trouble=.6;house.drunk=.4;let booms=0,trips=0,doubles=0;const seen={},any=l=>l[Math.floor(Math.random()*l.length)]
+ for(let g=0;g<60;g++){
+  const t=table(null,[],[]);t.arc.open=g%2===0
+  for(let n=0;n<170&&!t.end;n++){
+   const side=t.arc.discard&&t.arc.burner||t.arc.fen.split(' ')[1],a=t.arc,me=publicArc(t,side)
+   if(a.market){shoo(t);continue}
+   if(a.drawn?.[side]!=null){ok(playArc(t,side,{place:-1}));continue}
+   if(me.offer){for(const r of [me.offer,me.offer.also])if(r)seen[r.id]=(seen[r.id]||0)+1;doubles+=!!me.offer.also;ok(playArc(t,side,{rule:true}));continue}
+   if(a.discard){ok(playArc(t,side,{discard:0}));continue}
+   const board=load(a.fen,a.holes?.map(h=>h.square)),ctx=situation(board,me.hand,context(a,side)),spells=me.hand.flatMap((id,i)=>C.isSpell(id)&&C.canPlay(board,me.hand,[i],ctx)?[i]:[])
+   if(spells.length&&Math.random()<.4){const i=any(spells),id=me.hand[i];if((C.grabs(id)||C.reaches(id))&&!a.hands[side==='w'?'b':'w'].length)continue;ok(playArc(t,side,{use:i,pick:0,square:any(C.aims(board,id,ctx)),squares:pairUp(C,board,id,ctx)}),deck[id][0]);continue}
+   let slots=[],l=options(board,null,ctx);const cards=me.hand.map((_,i)=>i).filter(i=>!C.isSpell(me.hand[i])),i=any(cards);if(i!=null&&Math.random()<.4){const k=options(board,[me.hand[i]],ctx);if(k.length){l=k;slots=[i]}}
+   if(!l.length)for(const i of cards){const k=options(board,[me.hand[i]],ctx);if(k.length){l=k;slots=[i]}}
+   if(!l.length){assert(C.canPlay(board,me.hand,[],ctx),'nothing to play '+a.fen+' '+JSON.stringify(a.rule)+me.hand);break}
+   const m=any(l),b0=a.boom?.n||0;ok(playArc(t,side,{slots,move:{from:m.from,to:m.to,promotion:m.promotion}}),a.fen+JSON.stringify(m))
+   trips+=!!t.arc.last?.drunk;booms+=(t.arc.boom?.n||0)-b0
+   for(const c of ['w','b']){const r=under(t.arc.rule?.[c],POTATO);if(r&&!t.end)assert.equal(load(t.arc.fen).get(r.square)?.color,c,'bomb sits on his piece')}
+  }
+ }
+ assert(booms&&trips&&doubles&&Object.keys(seen).length===12);house.lots=lots;house.trouble=.2;house.drunk=.2
+ console.log('New rules passed',{booms,trips,doubles})
+}

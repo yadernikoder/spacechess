@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import Arcana from './Arcana'
 import Guard from './Guard'
 import {initial,publicArc,playArc,glimpse,expire,actor,context} from '../server/arcana.mjs'
-import {askPrice,CHESS,GAVEL,load,options,situation,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
+import {under,askPrice,CHESS,GAVEL,load,options,situation,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
 import {worn} from './looks'
 import {openFish} from './fish'
 import {levels,think,barter,shop} from './brain'
@@ -83,7 +83,7 @@ export default function Bot({open,stage}){
     if(s.arc.market.lot!=null){
      // He knows what the card is worth to him, starts lower and answers raises until he gets there.
      const m=s.arc.market
-     if(limit.current.n!==m.n)limit.current={n:m.n,most:s.arc.rule?.b?.id===CHESS?0:Math.min(s.arc.coins?.b||0,Math.round(askPrice(m.lot)*rand(.55,1.5)))}
+     if(limit.current.n!==m.n)limit.current={n:m.n,most:under(s.arc.rule?.b,CHESS)?0:Math.min(s.arc.coins?.b||0,Math.round(askPrice(m.lot)*rand(.55,1.5)))}
      const l=limit.current,top=m.bids.w||0
      if((m.bids.b||0)>top)return
      await rest(top?rand(800,1700):rand(2600,5200));if(!live||s.arc.market!==m||m.out.b)return
