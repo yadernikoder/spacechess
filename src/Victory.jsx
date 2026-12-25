@@ -32,14 +32,14 @@ function man(g,head,{bend=0,arms,step=36,sit=false,c=MONO,hr=88,nod=0}){
  const limb=(pts,w,col)=>{g.lineCap=g.lineJoin='round';g.lineWidth=w;g.strokeStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}
  if(!sit)for(const s of [-1,1]){limb([[s*24,-300],[s*(step*.8),-155],[s*step,-22]],s<0?52:54,s<0?c.dark:c.coat);g.fillStyle=c.shoe;g.beginPath();g.ellipse(s*step+s*10,-10,34,14,0,0,TAU);g.fill()}
  g.save();g.translate(0,-300);g.rotate(bend)
- const arm=(a,col)=>{limb(a.slice(0,3),44,col);g.fillStyle=c.shirt;const [ex,ey]=a[1],[hx,hy]=a[2],an=Math.atan2(hy-ey,hx-ex);g.save();g.translate(hx,hy);g.rotate(an);g.fillRect(-6,-19,14,38);g.fillStyle=c.hand;g.beginPath();g.ellipse(26,0,24,19,0,0,TAU);g.fill();if(a[3]==='point'){limb([[34,-6],[74,-6]],13,c.hand)}g.restore()}
+ const arm=(a,col,s2=1)=>{limb(a.slice(0,3),44,col);g.fillStyle=c.shirt;const [ex,ey]=a[1],[hx,hy]=a[2],an=Math.atan2(hy-ey,hx-ex);g.save();g.translate(hx,hy);g.rotate(an);g.fillRect(-6,-19,14,38);const h=PALMS[(a[3]||'rest')+(c===BLUE?1:0)];g.translate(8,0);g.rotate(Math.PI/2);g.scale(s2*.27,.27);g.drawImage(h,-250,-338);g.restore()}
  arm(arms[0],c.dark)
  g.fillStyle=c.coat;g.beginPath();g.moveTo(-94,-214);g.quadraticCurveTo(-40,-246,0,-246);g.quadraticCurveTo(40,-246,94,-214);g.quadraticCurveTo(88,-90,78,36);g.lineTo(-78,36);g.quadraticCurveTo(-88,-90,-94,-214);g.fill()
  g.fillStyle=c.shirt;g.beginPath();g.moveTo(-34,-242);g.lineTo(34,-242);g.lineTo(3,-66);g.lineTo(-3,-66);g.fill()
  g.fillStyle=c.tie;g.beginPath();g.moveTo(-11,-236);g.lineTo(11,-236);g.lineTo(7,-214);g.lineTo(15,-110);g.lineTo(0,-88);g.lineTo(-15,-110);g.lineTo(-7,-214);g.fill()
  g.fillStyle=c.dark;for(const s of [-1,1]){g.beginPath();g.moveTo(s*30,-246);g.lineTo(s*62,-226);g.lineTo(s*54,-176);g.lineTo(s*66,-164);g.lineTo(s*3,-58);g.fill()}
  g.fillRect(-74,-12,38,7);g.fillRect(36,-12,38,7);g.fillStyle=c.shoe;for(const y of [-44,-14]){g.beginPath();g.arc(8,y,5,0,TAU);g.fill()}
- arm(arms[1],c.coat)
+ if(arms[1])arm(arms[1],c.coat,-1)
  g.translate(0,-250-hr*.7);g.rotate(nod);g.drawImage(c===BLUE?head.color:head.gray,-hr,-hr,hr*2,hr*2);g.restore()
 }
 // Cut out of paper: a white rim round everything.
@@ -50,7 +50,9 @@ function cutout(draw,w=900,h=1100,ox=450,oy=1000,rim=8){
  return {c:o,ox,oy}
 }
 const put=(g,s,x,y,k=1,turn=0,flip=1)=>{g.save();g.translate(x,y);g.rotate(turn);g.scale(k*flip,k);g.drawImage(s.c,-s.ox,-s.oy);g.restore()}
-const glove=pose=>{const [c,g]=sheet(460,700);paint(g,poses[pose],null,'');const d=g.getImageData(0,0,460,700),p=d.data;for(let i=0;i<p.length;i+=4){const v=clamp((p[i]*.3+p[i+1]*.59+p[i+2]*.11)/255*1.900+.06)*255;p[i]=p[i+1]=p[i+2]=v}const [o,q]=sheet(460,700);q.putImageData(d,0,0);return {c:o,ox:250,oy:300}}
+const PALMS={}
+const hand=(pose,color)=>{const [c,g]=sheet(460,700);paint(g,poses[pose],null,'bare');if(color)return c;const d=g.getImageData(0,0,460,700),p=d.data;for(let i=0;i<p.length;i+=4)p[i]=p[i+1]=p[i+2]=clamp(((p[i]*.3+p[i+1]*.59+p[i+2]*.11)/255-.42)*1.500+.42)*255;const [o,q]=sheet(460,700);q.putImageData(d,0,0);return o}
+const glove=pose=>({c:hand(pose),ox:250,oy:300})
 function globe(){
  // Land and cloud on a strip that wraps round, later bent onto a ball.
  const [c,g]=sheet(1024,512);g.fillStyle='#1d5fae';g.fillRect(0,0,1024,512)
@@ -76,10 +78,11 @@ function clock(){
 const [front,behind]=[[[[-78,-196],[-104,-84],[-92,10]],[[78,-196],[104,-84],[92,10]]],[[[-78,-196],[-128,-120],[-60,-60]],[[78,-196],[128,-120],[50,-70]]]]
 async function cast(winner,loser){
  const [me,him]=await Promise.all([face(winner.pic),face(loser.pic)])
- const seated=cutout(g=>man(g,me,{sit:true,arms:[[[-78,-196],[-130,-90],[-70,-20]],[[78,-196],[130,-90],[60,-20]]]}),900,1100,450,1000,0)
- return {me,him,seated,stand:cutout(g=>man(g,me,{arms:front})),fall:cutout(g=>man(g,me,{step:78,nod:-.2,arms:[[[-78,-196],[-190,-250],[-260,-330]],[[78,-196],[196,-150],[270,-230]]]})),
+ for(const [k,n] of [['rest','rest'],['open','open'],['point','point'],['fist','fist']]){PALMS[k+0]=hand(n);PALMS[k+1]=hand(n,true)}
+ const seated=cutout(g=>man(g,me,{sit:true,arms:[[[-78,-196],[-130,-90],[-70,-20]],null]}),900,1100,450,1000,0)
+ return {me,him,seated,stand:cutout(g=>man(g,me,{arms:front})),fall:cutout(g=>man(g,me,{step:78,nod:-.2,arms:[[[-78,-196],[-190,-250],[-260,-330],'open'],[[78,-196],[196,-150],[270,-230],'open']]})),
   aim:cutout(g=>man(g,me,{step:26,arms:[[[-60,-196],[-86,-84],[-70,10]],[[60,-196],[126,-150],[196,-190],'point']]})),bow:cutout(g=>man(g,me,{bend:.62,nod:.35,step:30,arms:[[[-78,-196],[-120,-90],[-150,10]],[[78,-196],[104,-96],[4,-120]]]})),
-  reach:cutout(g=>man(g,me,{sit:true,c:BLUE,hr:104,nod:-.05,arms:[[[-78,-196],[-126,-90],[-104,10]],[[78,-196],[120,-150],[150,-120]]]}),900,1100,450,1000,0),
+  reach:cutout(g=>man(g,me,{sit:true,c:BLUE,hr:104,nod:-.05,arms:[[[-78,-196],[-126,-90],[-104,10]],null]}),900,1100,450,1000,0),
   open:glove('open'),fist:glove('fist'),map:globe(),dial:clock()}
 }
 const words=(w,l)=>[[.25,'ONE BOARD'],[CUTS[1],'ONE LOOK'],[CUTS[2],'NO WAY OUT'],[CUTS[3]+.2,'THE WHOLE WORLD'],[CUTS[3]+1.250,'SAW THAT MATE'],[CUTS[4],'TOO MANY GOOD MOVES'],[CUTS[5]+.1,'TICK TOCK'],[CUTS[5]+1.500,'TIME TO FALL'],[CUTS[6]+.2,'HEY'],[CUTS[6]+1.200,l],[CUTS[7]+.15,'GOOD GAME'],[CUTS[7]+1.050,'NO HARD FEELINGS'],[CUTS[8]+.2,'SOMEONE HAD TO LOSE'],[CUTS[8]+2.100,w]]
@@ -99,7 +102,7 @@ export function draw(g,W,H,t,c,names){
   const hit=clamp((s-.72)/.28),down=s>1?1:hit*hit*hit;g.fillStyle='#08080a';g.fillRect(-wide-60,330,wide*2+120,high);g.fillStyle='#37373d';g.fillRect(-wide-60,322,wide*2+120,12)
   const hop=i=>s>1?Math.max(0,Math.sin(clamp((s-1-i*.028)/.42)*Math.PI))*74:0
   ;['r','n','b','q','k','b','n','r'].forEach((v,i)=>piece(g,v,-392+i*112,350-hop(Math.abs(i-6)),150,s>1?hop(i)*.004*(i%2?1:-1):0,'#050506','#8b8b93'))
-  put(g,c.fist,mix(170,262,down),mix(-70,322,down),.6,mix(3.3,2.62,down))
+  const sx=78,sy=430-300*1.020-196*1.020,hx=mix(196,250,down),hy=mix(-150,268,down),ex=mix(210,196,down),ey=mix(40,60,down);sleeve(g,[[sx,sy],[ex,ey],[hx,hy]],[50,48,44],MONO.coat,MONO.shirt);put(g,c.fist,hx,hy,.56,Math.atan2(hy-ey,hx-ex)+Math.PI/2)
  }
  if(k===1){
   // Closer.
@@ -153,7 +156,7 @@ export function draw(g,W,H,t,c,names){
   const o=ease((s-1.250)/.8),fx=mix(0,-60,o),fy=mix(-30,-265,o),fz=mix(1,.56,o);fill('#030304')
   g.globalAlpha=o;const rows=9;for(let r=0;r<rows;r++){const y0=230+(r/rows)**2.200*(high-190),y1=230+((r+1)/rows)**2.200*(high-190),w0=110+(y0-230)*1.500,w1=110+(y1-230)*1.500;for(let i=-9;i<9;i++)if((i+r+20)%2){g.fillStyle=`rgba(236,236,240,${.08+r/rows*.85})`;g.beginPath();g.moveTo(i*w0,y0);g.lineTo((i+1)*w0,y0);g.lineTo((i+1)*w1,y1);g.lineTo(i*w1,y1);g.fill()}}g.globalAlpha=1
   g.save();g.translate(fx,fy);g.rotate(Math.sin(s*2.200)*.02);g.scale(fz,fz);const l=g.createRadialGradient(0,0,60,0,0,520);l.addColorStop(0,'#3a3a40');l.addColorStop(1,'#08080a');g.fillStyle=l;g.fillRect(-210,-285,420,570);g.save();g.beginPath();g.rect(-210,-285,420,570);g.clip();g.fillStyle='#17171b';g.beginPath();g.moveTo(-210,285);g.quadraticCurveTo(-170,70,0,70);g.quadraticCurveTo(170,70,210,285);g.fill();g.drawImage(c.him.gray,-165,-215,330,330);piece(g,'k',120,230,120,1.450,'#0b0b0d','#9a9aa2');g.restore();g.lineWidth=16;g.strokeStyle='#d9a42c';g.strokeRect(-210,-285,420,570);g.lineWidth=3;g.strokeStyle='#fff0b0';g.strokeRect(-216,-291,432,582);g.restore()
-  if(o>0){const y=mix(900,0,out((s-1.250)/.6));g.save();g.translate(0,y);put(g,c.reach,130,850+Math.sin(s*2)*8,1.750);const grow=mix(.8,1.450,ease((s-1.500)/1.900));g.translate(400,230-grow*70);g.rotate(.16+Math.sin(s*2.600)*.04);g.scale(grow,grow);g.drawImage(c.hand,-250,-300);g.restore()}
+  if(o>0){const y=mix(900,0,out((s-1.250)/.6));g.save();g.translate(0,y);put(g,c.reach,130,850+Math.sin(s*2)*8,1.750);const grow=mix(.7,1.700,ease((s-1.500)/1.900)),hx=mix(330,400,grow-.7),hy=mix(190,60,grow-.7)+Math.sin(s*2.200)*8;sleeve(g,[[262,-20+Math.sin(s*2)*8],[430,330],[hx-4,hy+26*grow]],[84,120*grow,104*grow],BLUE.coat,BLUE.coat);g.translate(hx,hy);g.rotate(.1+Math.sin(s*2.600)*.04);g.scale(grow,grow);g.drawImage(c.hand,-250,-300);g.restore()}
  }
  // White on every cut, grain and scratches over all of it.
  const f=Math.max(0,1-s*7);if(f&&k){g.globalAlpha=f*.9;fill(k===7?'#000':'#fff')}
@@ -164,10 +167,15 @@ export function draw(g,W,H,t,c,names){
  if(line){g.font='800 44px "Comic Sans MS","Segoe Print","Segoe UI",sans-serif';g.textAlign='center';g.textBaseline='middle';const w=g.measureText(line[0]).width+44,pop=1+Math.max(0,1-line[1]*9)*.22,y=Math.min(high-74,452);g.save();g.translate(0,y);g.scale(pop,pop);g.fillStyle='#000';g.fillRect(-w/2,-37,w,74);g.fillStyle='#fff';g.fillText(line[0],0,3);g.restore()}
  const fade=clamp((t-END+.9)/.9);if(fade){g.globalAlpha=fade;fill('#000');g.globalAlpha=1}
 }
+// An arm in a jacket, thicker the nearer it comes.
+function sleeve(g,pts,ws,col,shirt){
+ g.lineCap='round';const n=26;let last
+ for(let i=0;i<=n;i++){const t=i/n,a=1-t,x=a*a*pts[0][0]+2*a*t*pts[1][0]+t*t*pts[2][0],y=a*a*pts[0][1]+2*a*t*pts[1][1]+t*t*pts[2][1],w=a*a*ws[0]+2*a*t*ws[1]+t*t*ws[2];if(last){g.lineWidth=w;g.strokeStyle=t>.95?shirt:col;g.lineCap=t>.95?'butt':'round';g.beginPath();g.moveTo(last[0],last[1]);g.lineTo(x,y);g.stroke()}last=[x,y]}
+}
 export const LENGTH=END
 export async function prepare(winner,loser,moves){
  const c=await cast(winner,loser),[h,q]=sheet(460,700)
- q.filter='saturate(1.05)';paint(q,poses.open,null,'bone');c.hand=h
+ q.filter='saturate(1.05)';paint(q,poses.open,null,'bare');c.hand=h
  const up=s=>String(s).toUpperCase(),ru=lang()==='ru'?say:v=>v
  return [c,{moves:(moves.length?moves:['e4','e5','Nf3','Nc6','Qh5','Qxf7#']).slice(-9),lines:words(null,null).map(([t,v],i)=>[t,v==null?i===9?up(loser.name):ru(up('@ wins')).replace(/^@/,up(winner.name)).replace('@',up(winner.name)):ru(v)])}]
 }
