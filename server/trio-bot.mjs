@@ -1,7 +1,7 @@
 // The computer at a table of three. It is shown only what a player in its chair would see.
 import {view,play} from './trio.mjs'
 import {plain,moves,resolve,eaten,attacked,table,canPlay,usable,aims,trapped,kingOf,depth} from '../src/trio.mjs'
-import {deck,extensions,isSpell,GOLDEN,COIN,YOINK,SABOTAGE,PEEK,FAKE,MIRROR,FROZEN,GHOST,ARMOR,REBORN,HOLE,PORTAL,TIMER,NOPE} from '../src/cards.mjs'
+import {askPrice,deck,extensions,isSpell,GOLDEN,COIN,YOINK,SABOTAGE,PEEK,FAKE,MIRROR,FROZEN,GHOST,ARMOR,REBORN,HOLE,PORTAL,TIMER,NOPE} from '../src/cards.mjs'
 const worth={p:1,n:3,b:3.2,r:5,q:9,k:40},any=l=>l[Math.floor(Math.random()*l.length)]
 // What he stands to win with a move, and what he leaves hanging.
 function judge(v,side,m,c){
@@ -34,8 +34,17 @@ function spell(v,side,hand){
  if(has(COIN)>=0&&!v.check.includes(side)&&Math.random()<.4)return {use:has(COIN)}
  return null
 }
+// At the dealer's he buys what he can afford, and bids up to what a card is worth to him.
+export function shop(a,side){
+ const m=a.market,cash=a.coins?.[side]||0,out={out:true,market:m.n}
+ if(m.lot!=null){const high=Math.max(0,...Object.values(m.bids)),limit=Math.min(cash,askPrice(m.lot)*(.7+m.lot%5*.15)),bid=Math.min(Math.floor(limit),high+1+Math.floor(Math.random()*6));return play(a,side,bid>high?{bid,market:m.n}:out)}
+ const best=m.cards.map((c,i)=>({c,i})).filter(({c})=>!c.sold&&c.price<=cash).sort((x,y)=>y.c.price-x.c.price)[0]
+ if(!best||a.hands[side].length>=5||play(a,side,{buy:best.i,market:m.n}))play(a,side,out)
+}
 // One step of his turn: a card, a trade or a move.
 export function act(a,side){
+ if(a.offer?.[side])play(a,side,{rule:Math.random()<.65})
+ if(a.drawn?.[side]!=null)play(a,side,{place:a.hands[side].length<5?a.hands[side].length:Math.random()<.5?0:-1})
  const v=view(a,side),hand=v.hand,c=table(v,side)
  const nope=hand.indexOf(NOPE);if(nope>=0&&usable(v,side,NOPE)&&Math.random()<.45&&!play(a,side,{use:nope}))return
  if(v.full&&Math.random()<.5&&!play(a,side,{discard:Math.floor(Math.random()*hand.length)}))return

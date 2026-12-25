@@ -14,7 +14,7 @@ import {Visit,Volumes} from './Hub'
 import {Sword} from './Locker'
 import {Face,Back,Reverse,hues,label} from './Card'
 import Cast,{FLY,GLIDE} from './Cast'
-import Drawn from './Drawn'
+import Drawn,{pullFrom} from './Drawn'
 import Book from './Book'
 import Guard from './Guard'
 import Stats from './Stats'
@@ -420,17 +420,7 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
   gesture(owner==='w'?'b':'w',[{t:first-20,at,pose:'pinch'},{t:to+570,at,pose:'pinch'},{t:to+700,at,pose:'open'}])
  },[ply,rivalCount,seated])
  // My reroll: the hand reaches for the deck and pulls the top card into the middle, where it turns over.
- function pull(el){
-  const pile=document.querySelector('.aDeck .cBack:nth-child(3)')
-  if(calm()||!pile){sfx('flip',260);return}
-  const a=centre(pile),b=centre(el),x=a.x-b.x,y=a.y-b.y,s=pile.offsetWidth/el.offsetWidth,WAIT=300,LONG=820,time={duration:LONG,delay:WAIT,fill:'backwards'},p='perspective(1000px) '
-  el.animate([{transform:`translate(${x}px,${y}px) ${p}rotate(9deg) scale(${s})`,easing:'ease-in'},{transform:`translate(${x*.82}px,${y-el.offsetHeight*s*.45}px) ${p}rotate(3deg) scale(${s*1.1})`,offset:.3,easing:'ease-in-out'},
-   {transform:`translate(${x*.2}px,${y*.2-24}px) ${p}rotateY(90deg) scale(.92)`,offset:.68},{transform:`translate(${x*.2}px,${y*.2-24}px) ${p}rotateY(-90deg) scale(.92)`,offset:.68,easing:'ease-out'},{transform:`translate(0px,0px) ${p}rotateY(0deg) scale(1)`}],time)
-  el.querySelector('.drawnBack').animate([{opacity:1},{opacity:1,offset:.68},{opacity:0,offset:.68},{opacity:0}],time)
-  sfx('draw',WAIT);sfx('flip',WAIT+LONG*.62)
-  const at=()=>{if(!el.isConnected)return null;const r=el.getBoundingClientRect();return {x:r.left+r.width*.62,y:r.top+r.height*.6}}
-  gesture(owner,[{t:WAIT-20,at,pose:'pinch'},{t:WAIT+LONG,at,pose:'pinch'},{t:WAIT+LONG+140,at,pose:'open'}])
- }
+ const pull=el=>pullFrom(el,m=>gesture(owner,m))
  // He rerolls: a card comes off his deck, then one in his fan burns and the new one takes its place.
  const stirN=useRef(raw.stir?.n||0)
  useLayoutEffect(()=>{

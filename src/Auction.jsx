@@ -8,7 +8,7 @@ import {calm} from './spells'
 import {sfx,voice} from './sfx'
 // One card, bids out loud: beat the number on the table or let it go.
 export default function Auction({market,ends,seats,buyer,busy,bid,leave,choose}){
- const me=seats.find(p=>p.color===buyer),foe=seats.find(p=>p.color!==buyer),bids={w:0,b:0,...market.bids},mine=bids[buyer],high=Math.max(bids.w,bids.b),holder=high?seats.find(p=>bids[p.color]===high):null
+ const me=seats.find(p=>p.color===buyer),bids=market.bids,mine=bids[buyer],high=Math.max(0,...Object.values(bids)),holder=high?seats.find(p=>bids[p.color]===high):null
  const leading=holder===me,out=!!market.out[buyer],least=high+1,top=me.banned?0:me.coins,can=least<=top
  const [sum,set]=useState(least),[turned,flip]=useState(false),box=useRef()
  useLayoutEffect(()=>{
@@ -18,7 +18,7 @@ export default function Auction({market,ends,seats,buyer,busy,bid,leave,choose})
   box.current.querySelector('.lot').animate([{transform:'translateY(-120px) rotateY(180deg) scale(.3)',opacity:0},{transform:'none',opacity:1}],{duration:620,delay:560,fill:'backwards',easing:'cubic-bezier(.2,1.2,.4,1)'});sfx('flip',640)
  },[])
  useEffect(()=>{set(least)},[buyer,high])
- const raises=market.times.w+market.times.b,heard=useRef(raises)
+ const raises=Object.values(market.times).reduce((n,v)=>n+v,0),heard=useRef(raises)
  useEffect(()=>{if(raises>heard.current){sfx('coins',0,1+Math.min(.5,high/200))}heard.current=raises},[raises])
  const step=n=>{sfx('click',0,1+(sum+n)/200);set(v=>Math.max(least,Math.min(top,v+n)))}
  return <div className="bazaar auction" ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Auction"><div className="bazaarIn">
@@ -28,7 +28,7 @@ export default function Auction({market,ends,seats,buyer,busy,bid,leave,choose})
   {out||!can||leading?<div className="bidWait"/>:<div className="bidRow"><button aria-label="1 less" disabled={sum<=least} onClick={()=>step(-1)}><Minus/></button><span><Money n={sum}/></span><button aria-label="1 more" disabled={sum>=top} onClick={()=>step(1)}><Plus/></button>
    <input type="range" min={least} max={Math.max(least+1,top)} value={sum} aria-label="Your bid" onChange={e=>set(Math.min(top,Number(e.target.value)))}/>
    <button className="primary" disabled={busy} onClick={()=>bid(sum)}><Gavel/>Bid</button></div>}
-  <div className="bidders">{[me,foe].map(p=>{const gone=!!market.out[p.color],mineToo=p.color===buyer
+  <div className="bidders">{[me,...seats.filter(p=>p!==me)].map(p=>{const gone=!!market.out[p.color],mineToo=p.color===buyer
    return <div key={p.color} className={'bidder'+(gone?' gone':'')+(mineToo?' on':'')} onClick={p.mine&&!mineToo?()=>{sfx('flip',0,1.2);choose(p.color)}:undefined}><strong>{p.name}</strong>{p.coins!=null&&<Money n={p.coins}/>}
     <span className="bidCount" key={bids[p.color]}>{bids[p.color]>0&&<><Gavel/><Money n={bids[p.color]}/></>}</span>
     {gone?<em>OUT</em>:p===holder?<i/>:mineToo?<button className="imOut" disabled={busy} onClick={e=>{e.stopPropagation();sfx('page',0,1.4);leave(p.color)}}>I’m out</button>:<i className="mulling" aria-label="Deciding"><u/><u/><u/></i>}</div>})}</div>

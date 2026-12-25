@@ -51,7 +51,13 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,fallback
   const resize=new ResizeObserver(fit);resize.observe(canvas)
   const ray=new T.Raycaster()
   const at=(x,y)=>{const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((x-r.left)*2/r.width-1,1-(y-r.top)*2/r.height),camera);const hit=ray.intersectObjects([...tiles,...men.children],true)[0];let o=hit?.object;while(o&&!o.name)o=o.parent;return o?.name||null}
-  api.current={at,locate:(s,h=.2)=>{const r=canvas.getBoundingClientRect(),[x,z]=place(s),p=d=>new T.Vector3(x+Math.cos(angle)*d,h,z-Math.sin(angle)*d).project(camera),c=p(0);return {x:r.left+(c.x+1)*r.width/2,y:r.top+(1-c.y)*r.height/2,size:Math.abs(p(.5).x-p(-.5).x)*r.width/2}}}
+  // A fist on the table: everybody jumps, the nearest first.
+  const wave=(x=0,z=0)=>{
+   if(calm())return
+   const t0=performance.now(),all=men.children.filter(m=>!m.userData.busy).map(m=>{m.userData.busy=true;return [m,Math.hypot(m.position.x-x,m.position.z-z)]})
+   state.anims.push(now=>{let more=false;for(const [m,d] of all){const k=(now-t0-d*70)/440;if(k<1)more=true;m.position.y=k>0&&k<1?Math.sin(k*Math.PI)*Math.max(.25,1.3-d*.07):0}if(!more)all.forEach(([m])=>m.userData.busy=false);return more});state.kick()
+  }
+  api.current={at,wave,locate:(s,h=.2)=>{const r=canvas.getBoundingClientRect(),[x,z]=place(s),p=d=>new T.Vector3(x+Math.cos(angle)*d,h,z-Math.sin(angle)*d).project(camera),c=p(0);return {x:r.left+(c.x+1)*r.width/2,y:r.top+(1-c.y)*r.height/2,size:Math.abs(p(.5).x-p(-.5).x)*r.width/2}}}
   const click=e=>{const s=at(e.clientX,e.clientY);if(s)live.current.tap(s)}
   canvas.addEventListener('click',click)
   return ()=>{canvas.removeEventListener('webglcontextlost',fallback);canvas.removeEventListener('click',click);cancelAnimationFrame(state.frame);state.kick=()=>{};resize.disconnect();api.current=null;men.clear();for(const o of [scene,...Object.values(models)])o.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});renderer.dispose()}

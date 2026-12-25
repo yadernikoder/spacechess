@@ -1,11 +1,120 @@
-import {SIDES,FULL,HOME,LAST,setup,moves,plain,resolve,eaten,usable,aims,between,rebirth,chooses,mirrored,inCheck,depth,look} from '../src/trio.mjs'
-import {deck,volley,isSpell,isFake,disguise,secret,aimed,REDO,TIMER,FISH,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,HOLE,ARMOR,PEEK,REBORN} from '../src/cards.mjs'
+import {SIDES,FULL,HOME,LAST,setup,moves,plain,resolve,eaten,usable,aims,between,rebirth,chooses,mirrored,inCheck,kingOf,attacked,table,dues,stumble,depth,look} from '../src/trio.mjs'
+import {under,parts,payOf,giftOf,rollPrice,askPrice,betGoal,betPays,PAY,SPAN,CASH,MELT,VISIT,LOTS,HAGGLE,ARRIVE,RAISE,GAVEL,HURRY,RUN,STAKES,BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT,deck,volley,isSpell,isFake,disguise,secret,aimed,REDO,TIMER,FISH,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,HOLE,ARMOR,PEEK,REBORN} from '../src/cards.mjs'
 const any=l=>l[Math.floor(Math.random()*l.length)]
 const pool=(a,hand)=>[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!a.timed||hand.some(v=>look(v)===id)&&id!==DOUBLE?[]:id<7||id===DOUBLE?[id,id]:[id])
-const draw=(a,side)=>{const h=a.hands[side];if(h.length<FULL)h.push(any(pool(a,h)))}
+const earn=(a,side,n)=>{a.coins={...a.coins,[side]:(a.coins?.[side]||0)+n}}
+// Under the Chess rule a card is money, and so is one that finds no room.
+const draw=(a,side)=>{const h=a.hands[side];if(under(a.rule?.[side],CHESS))earn(a,side,MELT);else if(h.length<FULL)h.push(any(pool(a,h)));else earn(a,side,CASH)}
+const OFFERS=[BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT]
+function propose(a,side){
+ const kinds=[...new Set(Object.values(a.board).filter(p=>p[0]===side&&p[1]!=='k').map(p=>p[1]))]
+ const make=first=>{
+  const id=any(OFFERS.filter(id=>id!==first?.id&&!(id===BAN&&kinds.length<2)&&![[PACIFIST,HUNGRY],[SOLO,GUARDS]].some(p=>p.includes(id)&&p.includes(first?.id))))
+  return id===BAN?{id,piece:any(kinds)}:{id}
+ }
+ const deal=make();return Math.random()<.2?{...deal,also:make(deal)}:deal
+}
+// Three promises: hard, very hard and crazy. Nothing the very next move could settle.
+function promises(a,side){
+ const men=Object.values(a.board).filter(p=>p[0]!==side),near=a.turn===side?plain(a,side):[],soon=t=>near.some(m=>a.board[m.to]?.[1]===t&&a.board[m.to][0]!==side),prey=t=>men.some(p=>p[1]===t)&&!soon(t)
+ const hard=[...['n','b'].filter(prey).map(arg=>({kind:'take',arg})),{kind:'check'},{kind:'clean'}],tough=[{kind:'twice'},{kind:'two'},{kind:'snap'}],mad=[{kind:'three'},{kind:'eat'}]
+ if(a.hands[side].length>1)hard.push({kind:'cards'})
+ if(prey('r'))tough.push({kind:'take',arg:'r'})
+ if(prey('q'))mad.push({kind:'take',arg:'q'})
+ if(Object.keys(a.board).some(s=>a.board[s]===side+'p'&&depth(side,s)>8))tough.push({kind:'promo'})
+ return [[hard,2],[tough,3],[mad,5]].map(([l,pays])=>({...any(l),pays}))
+}
+function settle(a,side,won){
+ const {active}=a.bets[side];if(won)earn(a,side,active.stake*betPays(active))
+ a.news={...a.news,[side]:{n:++a.n,won,...active}};a.bets={...a.bets,[side]:{}}
+}
+function deed(a,side,kind,arg,by=1){
+ const bet=a.bets?.[side]?.active;if(!bet||bet.kind!==kind||bet.arg!==undefined&&bet.arg!==arg)return
+ bet.done+=by;if(kind!=='clean'&&bet.done>=betGoal(bet))settle(a,side,true)
+}
+function answer(a,side,yes){
+ const deal=a.offer?.[side];if(!deal)return 'No rule to answer'
+ a.offer={...a.offer,[side]:undefined};if(!yes)return
+ a.rule={...a.rule,[side]:{...deal,left:SPAN}}
+ earn(a,side,payOf(deal,a.hands[side].length));if(under(deal,CHESS)){a.hands[side]=[];delete a.full}
+ for(let i=0;i<giftOf(deal);i++)draw(a,side)
+ if(under(deal,BULLET)&&a.turn===side)a.due=Date.now()+HURRY
+}
+// The dealer calls once everybody has moved ten times more. Everything stops while they shop.
+function visit(a){
+ const round=Math.min(...a.alive.map(c=>a.turns?.[c]||0));if(a.market||!round||round%VISIT||a.marketed===round)return
+ const ids=new Set();while(ids.size<3)ids.add(any(pool(a,[])));a.marketed=round
+ a.market={n:round,ends:Date.now()+HAGGLE+ARRIVE,out:{},cards:[],...(Math.random()<LOTS?{lot:[...ids][0],bids:{},times:{}}:{cards:[...ids].map(id=>({id,price:askPrice(id)}))})}
+}
+const pack=a=>{if(a.market.cards.some(c=>c.sold))delete a.undo;delete a.market;if(a.due)a.due=Date.now()+HURRY}
+const leads=m=>SIDES.reduce((best,c)=>(m.bids[c]||0)>(best?m.bids[best]:0)?c:best,null)
+function hammer(a){
+ const m=a.market,winner=leads(m)
+ if(winner){earn(a,winner,-m.bids[winner]);delete a.undo;if(a.hands[winner].length<FULL)a.hands[winner].push(m.lot);else{lay(a,winner,-1);a.drawn={...a.drawn,[winner]:m.lot}}}
+ a.sold={n:++a.n,id:m.lot,bids:{r:0,b:0,g:0,...m.bids},winner};pack(a);if(a.due)a.due+=GAVEL
+}
+export function haggle(a,side,body){
+ const m=a.market,rest=a.alive.filter(c=>c!==side),cash=c=>a.coins?.[c]||0
+ if(body.market==null)return 'The dealer is here'
+ if(m.n!==body.market||m.out[side]||!a.alive.includes(side))return 'You are out'
+ if(m.lot!=null){
+  const top=leads(m),high=top?m.bids[top]:0
+  if(top===side)return 'Your bid is already the highest'
+  if(body.out)m.out={...m.out,[side]:true}
+  else{
+   if(!Number.isInteger(body.bid))return 'The dealer is here'
+   if(body.bid>cash(side))return 'Not enough bishoops'
+   if(under(a.rule?.[side],CHESS))return 'No cards under this rule'
+   if(body.bid<=high)return
+   m.bids={...m.bids,[side]:body.bid};m.times={...m.times,[side]:(m.times?.[side]||0)+1};const now=Date.now();m.ends=Math.min(Math.max(m.ends,now)+RAISE,now+HAGGLE)
+  }
+  const first=leads(m);if(a.alive.every(c=>c===first||m.out[c]||first&&(cash(c)<=m.bids[first]||under(a.rule?.[c],CHESS))))hammer(a)
+  return
+ }
+ const hand=a.hands[side]
+ if(body.out)m.out={...m.out,[side]:true}
+ else if(body.burn!=null){
+  const card=m.cards[body.burn],k=card?.sold===side&&!card.burned?hand.lastIndexOf(card.id):-1;if(k<0)return 'Nothing to burn'
+  card.burned=true;hand.splice(k,1);earn(a,side,CASH)
+ }else{
+  const card=m.cards[body.buy],{swap}=body
+  if(!card)return 'The dealer is here'
+  if(card.sold)return 'Already sold'
+  if(under(a.rule?.[side],CHESS))return 'No cards under this rule'
+  if(hand.length>=FULL&&(!Number.isInteger(swap)||swap<0||swap>hand.length))return 'Choose a card to swap'
+  if(cash(side)<card.price)return 'Not enough bishoops'
+  earn(a,side,-card.price);card.sold=side
+  if(hand.length>=FULL){earn(a,side,CASH);if(swap===hand.length)card.burned=true;else hand.splice(swap,1)}
+  if(!card.burned)hand.push(card.id)
+  if(m.cards.every(c=>c.sold))m.ends=Math.min(m.ends,Date.now()+5000)
+ }
+ if(a.alive.every(c=>m.out[c])||m.cards.every(c=>c.sold&&(c.burned||m.out[c.sold])))pack(a)
+}
+// A card bought off the deck is looked at first: keep it, swap it in, or burn it.
+function lift(a,side){
+ const hand=a.hands[side],price=rollPrice(a.spins?.[side])
+ if(a.drawn?.[side]!=null)return 'Place the card first'
+ if(!hand.length||under(a.rule?.[side],CHESS))return 'Choose a card'
+ if((a.coins?.[side]||0)<price)return 'Not enough bishoops'
+ earn(a,side,-price);a.spins={...a.spins,[side]:(a.spins?.[side]||0)+1};a.drawn={...a.drawn,[side]:any(pool(a,hand).filter(id=>!hand.includes(id)))};a.stir={n:++a.n,side}
+}
+function lay(a,side,i){
+ const id=a.drawn?.[side],hand=a.hands[side];if(id==null)return 'Nothing to place'
+ if(i===-1)earn(a,side,CASH);else if(Number.isInteger(i)&&i>=0&&i<hand.length)hand[i]=id;else if(i===hand.length&&i<FULL)hand.push(id);else return 'Choose a card'
+ a.drawn={...a.drawn,[side]:undefined};a.stir={n:++a.n,side,slot:i}
+}
+// Whoever lets a Bullet turn run out is passed over, and nobody waits for the dealer for ever.
+export function expire(a,now){
+ if(a.end)return false
+ if(a.market){if(now<a.market.ends+800)return false;a.market.lot!=null?hammer(a):pack(a);return true}
+ if(!a.due||now<a.due+800)return false
+ const side=a.turn;if(a.undo&&a.undo.color!==side)delete a.undo
+ a.last=null;event(a,-2,side);pass(a,side);return true
+}
 export function initial(timed){
  const a={board:setup(),home:[...HOME],turn:'r',alive:[...SIDES],hands:{r:[],b:[],g:[]},ply:0,n:0,still:0,timed:!!timed,out:[]}
  for(const c of SIDES)for(let i=c==='r'?0:1;i<3;i++)draw(a,c)
+ a.coins={r:0,b:0,g:0};a.turns={r:0,b:0,g:0};a.bets={r:{choices:promises(a,'r')}}
  return a
 }
 const event=(a,id,color,more)=>{a.cast={n:++a.n,id,color,...more}}
@@ -27,12 +136,21 @@ export function eliminate(a,side,why){
  a.shield=(a.shield||[]).filter(c=>c!==side)
  if(a.veil?.side===side)delete a.veil
  delete a.undo
- if(a.alive.length===1){a.end={winner:a.alive[0]};return}
+ for(const k of ['rule','offer','bets','drawn'])if(a[k])a[k]={...a[k],[side]:undefined}
+ if(a.alive.length===1){a.end={winner:a.alive[0]};delete a.market;delete a.due;return}
+ if(a.market){if(a.market.bids)delete a.market.bids[side];if(a.alive.every(c=>a.market.out[c]))a.market.lot!=null?hammer(a):pack(a)}
  if(a.turn===side)pass(a,side)
 }
 // The turn goes round to the next player who is still in.
 function pass(a,side){
- delete a.extra;delete a.bonus;delete a.encore;delete a.run;delete a.full
+ delete a.extra;delete a.bonus;delete a.encore;delete a.run;delete a.full;delete a.due
+ if(a.alive.includes(side)){
+  if(a.drawn?.[side]!=null)lay(a,side,-1)
+  const fee=Math.min(a.coins?.[side]||0,dues(a,side));if(fee){earn(a,side,-fee);a.toll={n:++a.n,side,fee}}
+  const bet=a.bets?.[side]?.active;if(bet&&--bet.left<=0){if(bet.kind==='clean'&&bet.done)settle(a,side,!bet.lost);else settle(a,side,false)}
+  a.turns={...a.turns,[side]:(a.turns?.[side]||0)+1};a.spins={...a.spins,[side]:0};a.offer={...a.offer,[side]:undefined}
+  if(a.rule?.[side]&&--a.rule[side].left<=0)a.rule={...a.rule,[side]:undefined}
+ }
  a.ice=(a.ice||[]).filter(v=>v.side!==side||v.hold&&v.hold--)
  if(a.still>=200||a.alive.every(c=>Object.values(a.board).filter(p=>p[0]===c).length===1)){a.end={draw:true};return}
  for(let i=0,at=SIDES.indexOf(side);i<3;i++){
@@ -44,6 +162,7 @@ function pass(a,side){
   if(a.veil?.side===c&&--a.veil.left<=0)delete a.veil
   if(a.ep)delete a.ep[c]
   if(a.hands[c].length>=FULL)a.full=true;else draw(a,c)
+  ready(a,c)
   // Somebody who cannot move at all is passed over.
   if(plain(a,c).length)return
   a.ice=(a.ice||[]).filter(v=>v.side!==c)
@@ -52,12 +171,19 @@ function pass(a,side){
  }
  a.end={draw:true}
 }
+// What waits for a player at the start of his turn: new bets, every fifth time a rule, and a fuse if he asked for one.
+function ready(a,c){
+ if(!a.bets?.[c]?.active)a.bets={...a.bets,[c]:{choices:promises(a,c)}}
+ const n=a.turns?.[c]||0;if(n&&n%SPAN===0&&a.offered?.[c]!==n&&!a.rule?.[c]){a.offered={...a.offered,[c]:n};a.offer={...a.offer,[c]:propose(a,c)}}
+ if(under(a.rule?.[c],BULLET))a.due=Date.now()+HURRY
+ visit(a)
+}
 function nope(a,side){
  const {color,slots,was}=a.undo,mine=a.hands[side].findIndex(v=>look(v)===NOPE),now={n:a.n,ply:a.ply}
  const before=keep(a),hand=was.hands[color].filter((_,i)=>!slots.includes(i))
  for(const k of Object.keys(a))delete a[k]
  Object.assign(a,structuredClone(was),{n:now.n,ply:now.ply+1})
- a.hands[color]=hand
+ a.hands[color]=hand;if(a.due)a.due=Date.now()+HURRY
  const i=a.hands[side].findIndex(v=>look(v)===NOPE);if(i>=0)a.hands[side].splice(i,1)
  event(a,NOPE,side,{victim:color})
  a.undo={color:side,slots:[mine],was:before}
@@ -68,16 +194,27 @@ const glimpse=(a,side)=>{const hidden=(a.ghosts||[]).filter(g=>g.side!==side);if
 export function play(a,side,body){
  if(a.end)return 'Game finished'
  if(!a.alive.includes(side))return 'You are out'
+ if(a.market)return haggle(a,side,body)
  const held=a.hands[side],hand=held.map(look)
  if(body.use!=null&&hand[body.use]===NOPE){
   if(isFake(held[body.use]))return fizz(a,side,[body.use])
   if(!usable(a,side,NOPE))return 'Nothing to cancel'
   nope(a,side);return
  }
+ if(body.place!=null)return lay(a,side,body.place)
+ if(body.reroll){const e=lift(a,side);if(!e&&a.undo&&a.undo.color!==side)delete a.undo;return e}
  if(a.turn!==side)return 'Wait for your turn'
+ if(a.drawn?.[side]!=null)return 'Place the card first'
+ if(body.rule!=null)return answer(a,side,body.rule===true)
+ if(body.bet!=null){
+  const pick=a.bets?.[side]?.choices?.[body.bet];if(!pick||a.bets[side].active)return 'No bet to place'
+  if(!STAKES.includes(body.stake))return 'Choose a stake'
+  if((a.coins?.[side]||0)<body.stake)return 'Not enough bishoops'
+  earn(a,side,-body.stake);a.bets={...a.bets,[side]:{active:{...pick,stake:body.stake,left:RUN,done:0}}};return
+ }
  if(body.discard!=null){
   if(!a.full||!Number.isInteger(body.discard)||hand[body.discard]===undefined)return 'Invalid card'
-  held.splice(body.discard,1);draw(a,side);delete a.full;event(a,-1,side,{slot:body.discard});return
+  held.splice(body.discard,1);draw(a,side);earn(a,side,CASH);delete a.full;event(a,-1,side,{slot:body.discard});return
  }
  const acted=()=>{delete a.full;if(a.undo&&a.undo.color!==side)delete a.undo}
  if(body.use!=null)return cast(a,side,body,held,hand,acted)
@@ -85,7 +222,7 @@ export function play(a,side,body){
  if(!Array.isArray(slots)||slots.length>hand.length||new Set(slots).size!==slots.length||slots.some(i=>!Number.isInteger(i)||hand[i]===undefined))return 'Invalid cards'
  if(slots.some(i=>isFake(held[i])))return fizz(a,side,slots.filter(i=>isFake(held[i])).slice(0,1))
  const ids=slots.map(i=>hand[i]),same=x=>x.from===move?.from&&x.to===move?.to&&x.promotion===move?.promotion
- const m=moves(a,side,ids).find(same)
+ let m=moves(a,side,ids).find(same)
  if(!m){
   // It looked fine to him, but somebody he cannot see is in the way.
   const seen=glimpse(a,side)
@@ -93,11 +230,12 @@ export function play(a,side,body){
   return 'Invalid move'
  }
  acted()
+ if(under(a.rule?.[side],DRUNK)&&Math.random()<.2)m=stumble(a,side,m)||m
  if(ids.length){a.undo={color:side,slots,was:keep(a)};a.played={...a.played,[side]:{id:ids.at(-1),n:++a.n}}}
  if(!a.bonus)a.past={...a.past,[side]:{board:a.board,home:a.home,alive:a.alive.length}}
  const bd=a.board,p=bd[m.from],lost=eaten(bd,m),prey=lost.map(s=>bd[s]),land=m.exit||m.to
  for(const s of lost)a.fallen={...a.fallen,[bd[s][0]]:s}
- a.last={n:++a.n,from:m.from,to:m.to,exit:m.exit,push:m.push,victim:m.victim,back:m.bounce,swap:m.swap,rook:m.rook,mask:m.mask,promotion:m.promotion,defender:prey[0],second:prey[1],piece:p,color:side,ids}
+ a.last={n:++a.n,from:m.from,to:m.to,exit:m.exit,push:m.push,victim:m.victim,back:m.bounce,drunk:m.drunk,swap:m.swap,rook:m.rook,mask:m.mask,promotion:m.promotion,defender:prey[0],second:prey[1],piece:p,color:side,ids}
  a.board=resolve(bd,m);a.home=a.home.filter(s=>s!==m.from&&s!==m.to&&s!==m.rook?.from||m.bounce&&s===m.from)
  follow(a,m,lost)
  if(m.rush)a.ep={...a.ep,[side]:{at:m.rush,pawn:m.to}}
@@ -109,10 +247,20 @@ export function play(a,side,body){
  if(ghost){if(m.swap||m.bounce||lost.length||m.promotion)a.ghosts=a.ghosts.filter(g=>g!==ghost);else if(ghost.square===land)a.last.veiled=true}
  if(m.friendly){draw(a,side);draw(a,side)}
  if(m.swap&&ids[0]===PRESIDENT&&a.run?.includes(GOLDEN))a.armor=[...(a.armor||[]),{square:m.from,side}]
+ const taken=prey.filter(v=>v[0]!==side),tired=under(a.rule?.[side],TIRED);if(tired)tired.square=m.bounce?m.from:land
+ if(ids.length)deed(a,side,'cards',undefined,ids.length)
+ for(const v of taken){
+  deed(a,side,'take',v[1]);for(const k of ['two','three','clean'])deed(a,side,k);if(v[1]==='k')deed(a,side,'eat')
+  const his=a.bets?.[v[0]]?.active;if(his?.kind==='clean')his.lost=true
+  const grudge=under(a.rule?.[v[0]],PACIFIST);if(grudge)grudge.avenge=land
+ }
+ if(m.promotion)deed(a,side,'promo')
+ if(a.alive.some(f=>{const k=f!==side&&kingOf(a.board,f);return k&&attacked(a.board,table(a,side).walls,k,[side])})){deed(a,side,'check');deed(a,side,'twice');if(taken.length)deed(a,side,'snap')}
+ if(taken.length&&under(a.rule?.[side],BUTTER)&&a.hands[side].length){const slot=Math.floor(Math.random()*a.hands[side].length);a.slip={n:++a.n,side,slot};a.hands[side].splice(slot,1)}
  const fallen=prey.find(v=>v[1]==='k')
  if(fallen){const undo=a.undo;eliminate(a,fallen[0],'king');if(a.end)return;if(undo)a.undo=undo}
  const again=a.encore;delete a.encore
- if(volley(ids)){a.encore=a.bonus=true;if(plain(a,side).length){a.ply++;return}delete a.encore;delete a.bonus}
+ if(volley(ids)){a.encore=a.bonus=true;if(plain(a,side).length){a.ply++;if(a.due)a.due=Date.now()+HURRY;return}delete a.encore;delete a.bonus}
  if(a.extra){delete a.extra;a.bonus=true;if(plain(a,side).length){a.ply++;return}}
  pass(a,side)
 }
@@ -139,6 +287,7 @@ function cast(a,side,body,held,hand,acted){
  const copy=mirrored(a,side)
  a.hands[side]=held.filter((_,k)=>k!==i&&k!==boost)
  event(a,id,side)
+ deed(a,side,'cards')
  if(!secret(id)&&id!==MIRROR)a.played={...a.played,[side]:{id,n:a.n}}
  const theirs=foe&&a.hands[foe],put=(k,v)=>{a[k]=[...(a[k]||[]),v]}
  if(id===MIRROR){a.cast.card=copy;a.hands[side].push(copy)}
@@ -172,9 +321,11 @@ function cast(a,side,body,held,hand,acted){
  }
 }
 export function view(a,side){
- const {hands,undo,past,ghosts,peek,cast,...rest}=a,seen=glimpse(a,side),mine=a.last?.veiled&&a.last.color!==side
+ const {hands,undo,past,ghosts,peek,cast,coins,rule,offer,bets,drawn,news,skips,spins,market,due,...rest}=a,seen=glimpse(a,side),mine=a.last?.veiled&&a.last.color!==side
  const hush=cast&&cast.color!==side&&secret(cast.id)&&!cast.fizz&&!cast.bump
  return {...rest,board:seen.board,you:side,hand:hands[side].map(look),hands:Object.fromEntries(SIDES.map(c=>[c,hands[c].length])),last:mine?null:a.last,unseen:!!mine,
   cast:cast&&(hush?{n:cast.n,color:cast.color,id:-1}:{...cast,card:cast.id!==YOINK||[cast.color,cast.foe].includes(side)?cast.card:undefined}),
+  coins:coins?.[side]||0,rule:{[side]:rule?.[side]},offer:a.turn===side?offer?.[side]:undefined,bets:bets?.[side],drawn:drawn?.[side],news:news?.[side],price:rollPrice(spins?.[side]),dueIn:due?Math.max(0,due-Date.now()):undefined,
+  market:market&&{...market,...(market.lot!=null?{bids:{r:0,b:0,g:0,...market.bids},times:{r:0,b:0,g:0,...market.times}}:{}),ends:undefined,endsIn:Math.max(0,market.ends-Date.now())},
   ghosts:(ghosts||[]).filter(g=>g.side===side),peek:peek&&{...peek,card:peek.side===side?peek.card:undefined},nope:!!undo&&undo.color!==side,past:past?.[side]?{[side]:{alive:past[side].alive}}:undefined,check:a.alive.filter(c=>inCheck(seen,c))}
 }

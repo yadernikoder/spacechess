@@ -1,5 +1,5 @@
 // Arcana for three on a T: a bar of 14 by 8 with a stem of 8 by 3. Red sits at the foot, Blue on the left, Green on the right.
-import {deck,volley,loaded,extensions,isSpell,grabs,look,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN} from './cards.mjs'
+import {under,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,PEACE,SOLO,GUARDS,RENT,FEE,RATE,deck,volley,loaded,extensions,isSpell,grabs,look,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN} from './cards.mjs'
 export const SIDES=['r','b','g'],FULL=5,LAST=11
 const X='abcdefghijklmn'
 export const sq=(x,y)=>x<0||x>13||y<0||y>10||y<3&&(x<3||x>10)?null:X[x]+(y+1)
@@ -118,13 +118,43 @@ function finish(a,side,list,c){
  }
  return list.flatMap(through).filter(m=>!eaten(bd,m).some(s=>c.armored.has(s))&&!c.ice.has(m.from)&&!c.ice.has(m.rook?.from)&&!(m.swap&&c.ice.has(m.to)))
 }
+// What a player promised. When his promises leave him nothing at all, they give way.
+function obey(a,side,list,cards,hungry=true){
+ const rule=a.rule?.[side];if(!rule)return list
+ const has=id=>under(rule,id),bd=a.board,ban=has(BAN)?.piece,calm=has(PACIFIST),still=has(TIRED)?.square,foes=a.alive.filter(c=>c!==side),walls=table(a,side).walls
+ const fine=m=>{
+  if(m.crown)return true
+  if(ban&&(bd[m.from][1]===ban||m.swap&&bd[m.to][1]===ban||m.rook&&ban==='r')||m.from===still)return false
+  if(calm&&eaten(bd,m).some(s=>bd[s][0]!==side&&s!==calm.avenge))return false
+  if(has(PEACE)){const after=resolve(bd,m);if(foes.some(f=>{const k=kingOf(after,f);return k&&attacked(after,walls,k,[side])}))return false}
+  if(m.swap||m.bounce)return true
+  const [x,y]=xy(m.from),[u,w]=xy(m.to)
+  return !(has(ONWARD)&&depth(side,m.to)<depth(side,m.from))&&!(has(TINY)&&Math.max(Math.abs(u-x),Math.abs(w-y))>2)
+ }
+ const bites=m=>m.crown||eaten(bd,m).some(s=>bd[s][0]!==side)
+ let kept=list.filter(fine)
+ if(hungry&&has(HUNGRY)&&(cards?plain({...a,rule:undefined},side):kept).some(bites))kept=kept.filter(bites)
+ return !cards&&!kept.length?list:kept
+}
+// What a turn costs: a king in the wrong company, and men past the middle.
+export function dues(a,side){
+ const rule=a.rule?.[side],k=kingOf(a.board,side),near=k&&around.some(([x,y])=>a.board[step(k,x,y)]?.[0]===side)
+ return (under(rule,near?SOLO:GUARDS)?FEE:0)+(under(rule,RENT)?RATE*Object.keys(a.board).filter(s=>a.board[s][0]===side&&depth(side,s)>6).length:0)
+}
+// One square off, onto anything but a king. Never into check.
+export function stumble(a,side,m){
+ const c=table(a,side),bd=a.board
+ if(m.swap||m.bounce||m.crown||m.rook||m.exit||m.promotion||m.friendly||m.victim)return null
+ const list=around.map(([x,y])=>step(m.to,x,y)).filter(s=>s&&s!==m.from&&bd[s]?.[1]!=='k'&&!c.walls.has(s)&&!c.armored.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s))&&(bd[m.from][1]!=='p'||depth(side,s)>1&&depth(side,s)<LAST)).map(to=>({from:m.from,to,mask:m.mask,drunk:m.to})).filter(n=>safe(a,side,n,c))
+ return list[Math.floor(Math.random()*list.length)]||null
+}
 // The plain moves. A player with no safe move left may play any move at all, and may be eaten for it.
 export function plain(a,side,c=table(a,side)){
  if(a.encore)return throws(a,side,c).filter(m=>safe(a,side,m,c))
  const list=finish(a,side,wild(a,side,c),c).filter(m=>!barred(a,m)).map(m=>kingly(a,m)?{...m,crown:true}:m)
- if(c.free)return list
+ if(c.free)return obey(a,side,list)
  const good=list.filter(m=>safe(a,side,m,c))
- return good.length?good:list
+ return good.length?obey(a,side,good):obey(a,side,list,false,false)
 }
 export const trapped=(a,side)=>{const c=table(a,side);return !c.free&&!a.encore&&inCheck(a,side)&&!finish(a,side,wild(a,side,c),c).some(m=>!barred(a,m)&&safe(a,side,m,c))}
 function throws(a,side,c){
@@ -198,7 +228,7 @@ export function moves(a,side,ids){
  const c=table(a,side)
  if(!ids?.length)return plain(a,side,c)
  if(a.encore)return []
- return finish(a,side,cards(a,side,ids,c),c).filter(m=>safe(a,side,m,c))
+ return obey(a,side,finish(a,side,cards(a,side,ids,c),c).filter(m=>safe(a,side,m,c)),true)
 }
 // The straight way between two squares, or null when there is none.
 export function between(x,y){

@@ -355,7 +355,7 @@ export const askPrice=id=>Math.round((WORTH[id]*.95-22)/5)*5
 // The dealer calls every ten moves. Everything stops for half a minute while both players shop. Bets run for two of one's own moves.
 export const LOTS=1/3,GAVEL=3800,RAISE=2000,VISIT=10,HAGGLE=30000,ARRIVE=1800,RUN=2,STAKES=[5,10,25,50,75,100]
 const things={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen'}
-export const betText=b=>({twice:'Check him twice',snap:'Capture with check',clean:'Capture without losing a piece',three:'Capture 3 pieces',mate:'Checkmate him',promo:'Promote a pawn',check:'Check him',take:'Capture a '+things[b.arg],two:'Capture 2 pieces',cards:'Play 3 cards',safe:'Don’t lose a piece',king:'Move your king twice',march:'Get a pawn to row '+b.arg,castle:'Castle'})[b.kind]
+export const betText=b=>({twice:'Check him twice',snap:'Capture with check',clean:'Capture without losing a piece',three:'Capture 3 pieces',mate:'Checkmate him',promo:'Promote a pawn',check:'Check him',take:'Capture a '+things[b.arg],two:'Capture 2 pieces',cards:'Play 3 cards',safe:'Don’t lose a piece',king:'Move your king twice',march:'Get a pawn to row '+b.arg,castle:'Castle',eat:'Eat a king'})[b.kind]
 export const betGoal=b=>['two','king','twice'].includes(b.kind)?2:['cards','three'].includes(b.kind)?3:1
 export const betPays=b=>b.pays||2
 // Which figure a square seems to hold while the board is muddled. The same seed always gives the same picture.

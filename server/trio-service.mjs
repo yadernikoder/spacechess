@@ -1,9 +1,9 @@
 // Lobbies for three. Same accounts and the same tables as everywhere else, but a server of its own.
-import {initial,play,view,eliminate} from './trio.mjs'
-import {act} from './trio-bot.mjs'
-import {SIDES} from '../src/trio.mjs'
+import {initial,play,view,eliminate,expire} from './trio.mjs'
+import {act,shop} from './trio-bot.mjs'
+import {SIDES,plain} from '../src/trio.mjs'
 import {COIN,TOSS} from '../src/cards.mjs'
-import {parse} from '../src/skins.mjs'
+import {parse,EMOTES} from '../src/skins.mjs'
 const enc=new TextEncoder()
 const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(text))),n=>n.toString(16).padStart(2,'0')).join('')
 const fail=(error,status=400)=>Response.json({error},{status}),error=text=>Response.json({error:text})
@@ -11,7 +11,7 @@ export async function serve(db,req){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return fail('JSON POST required')
  if(Number(req.headers.get('content-length'))>36000)return fail('Request too large',413)
  const body=await req.json().catch(()=>null)
- if(!body||!['create','join','poll','move','resign','peek','bot'].includes(body.action))return fail('Invalid request')
+ if(!body||!['create','join','poll','move','resign','peek','emote','bot'].includes(body.action))return fail('Invalid request')
  const now=Date.now(),sql=(q,...args)=>db.prepare(q).bind(...args)
  const person=await sql('select id from sessions join accounts on player=id where digest=? and expires>?',await hash(req.headers.get('x-game-session')||''),now).first()
  if(!person)return fail('Please log in again.',401)
@@ -21,7 +21,7 @@ export async function serve(db,req){
   const wear=parse(await sql('select data from lockers where player=?',id).first('data')).wear
   return {name:name||'Knight',wear,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
  }
- const answer=(s,side,key,gaze)=>Response.json({code:key,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,gaze})
+ const answer=(s,side,key,others)=>Response.json({code:key,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,paid:s.paid?.[side],...others})
  if(action==='create'){
   const ms=[10,30,60,180,300,600].includes(body.seconds)?body.seconds*1000:0,key='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase()
   const s={trio:true,ids:{r:id},players:{r:await player()},clock:ms?{r:ms,b:ms,g:ms,start:0}:null,a:null}
@@ -48,46 +48,72 @@ export async function serve(db,req){
   if(body.on===false){if(seat){delete s.ids[seat];delete s.players[seat];changed=true}}
   else if(!seat){const free=SIDES.findLast(c=>!s.ids[c]);if(free){s.ids[free]='bot';s.players[free]={name:'Bot',pic:'9',wear:{},bot:true};changed=true;begin()}}
  }
- const a=s.a,t=s.clock
+ const a=s.a,t=s.clock,put=(key,n,ms)=>sql('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires',key+code+':'+side,n,now+ms).run()
  // Where the pointer is over a hand. Only the place is shared, never the card.
  if(action==='peek'){
   if(!a||!Number.isInteger(body.slot)||body.slot<-1||body.slot>5)return error('Nothing to look at')
-  await sql('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires','peek:'+code+':'+side,body.slot,now+20000).run()
-  return Response.json({ok:true})
+  await put('peek:',body.slot,20000);return Response.json({ok:true})
  }
+ if(action==='emote'){
+  const {kind,arg=0,aim}=body
+  if(!a||a.end)return error('Not now')
+  // Where the lasers look: the number of a square.
+  if(Number.isInteger(aim)&&aim>=0&&aim<136){await put('aim:',aim,3000);return Response.json({ok:true})}
+  if(!Number.isInteger(kind)||kind<1||kind>=EMOTES.length||!Number.isInteger(arg)||arg<0||arg>135)return error('Unknown emote')
+  if(kind>1&&!parse(await sql('select data from lockers where player=?',id).first('data')).own.includes('emote:'+EMOTES[kind]))return error('You do not own that')
+  if(now<Number(await sql('select expires from limits where bucket=?','emote:'+code+':'+side).first('expires')||0)+22500)return error('Not now')
+  await put('emote:',Math.floor(now/1000)%20000*1e5+kind*1000+arg,7000);return Response.json({ok:true})
+ }
+ const over=!!a?.end,spend=(c,ply)=>{if(t?.start&&(a.turn!==c||a.ply!==ply)){t[c]=Math.max(1,t[c]-Math.max(0,now-t.start));t.start=now}}
  if(a&&!a.end&&!changed){
+  // The dealer's patience and a Bullet turn both run out on their own.
+  {const c=a.turn,ply=a.ply;if(expire(a,now)){spend(c,ply);changed=true}}
   // Whoever's clock ran out is out, and his army with him.
-  if(t?.start&&now-t.start>=t[a.turn]){t[a.turn]=0;eliminate(a,a.turn,'time');t.start=a.end?0:now;changed=true}
+  if(!a.end&&!a.market&&t?.start&&now-t.start>=t[a.turn]){t[a.turn]=0;eliminate(a,a.turn,'time');t.start=now;changed=true}
   if(!a.end&&(action==='move'||action==='resign')){
-   const turn=a.turn,ply=a.ply,spent=()=>{if(t?.start){t[turn]=Math.max(0,t[turn]-Math.max(0,now-t.start));t.start=now}}
-   if(action==='resign'){if(!a.alive.includes(side))return error('You are out');spent();eliminate(a,side,'resign')}
+   const c=a.turn,ply=a.ply
+   if(action==='resign'){if(!a.alive.includes(side))return error('You are out');eliminate(a,side,'resign')}
    else{
-    if(!Number.isInteger(body.n)||body.n!==a.n&&!body.late)return error('Game changed. Try again.')
-    const problem=play(a,side,body);if(problem)return changed?error('Game changed. Try again.'):error(problem)
-    if(a.turn!==turn||a.ply!==ply)spent()
-    if(t?.start&&a.cast?.id===COIN&&body.use!=null)t.start+=TOSS
+    // Shopping, rerolling and Nope! may come at any time. Everything else belongs to the turn it was meant for.
+    const loose=body.late||body.reroll||body.place!=null||body.market!=null
+    if(!loose&&body.ply!==a.ply)return error('Game changed. Try again.')
+    const problem=play(a,side,body);if(problem)return error(problem)
    }
-   if(a.end&&t)t.start=0
+   spend(c,ply);if(body.use!=null&&a.cast?.id===COIN&&action==='move'){if(t?.start)t.start+=TOSS;if(a.due)a.due+=TOSS}
    changed=true
   }
  }else if(action==='move'||action==='resign')return error(a?'Game finished':'Waiting for players')
  // The computer takes its time, and whoever asks next finds its move made.
- if(a&&!a.end&&s.ids[a.turn]==='bot'){
-  const c=a.turn,rushed=t&&t[c]<15000,wait=()=>s.think={n:a.n,ply:a.ply,at:now+(rushed?500:1300+Math.random()*1500)+(a.last?.ids?.length?900:0)+(a.cast?.id===COIN&&a.cast.n===a.n?TOSS:0)}
-  if(s.think?.n!==a.n||s.think.ply!==a.ply){wait();if(t?.start>now)s.think.at+=t.start-now;changed=true}
+ const bot=a&&!a.end&&SIDES.find(c=>s.ids[c]==='bot'&&a.alive.includes(c))
+ if(bot&&(a.market?!a.market.out[bot]:a.turn===bot)){
+  const shopping=!!a.market,key=[a.ply,a.cast?.n||0,shopping?a.market.n:0].join(':'),hurry=t&&t[bot]<15000||a.due
+  const wait=()=>s.think={key,at:now+(shopping?2600+Math.random()*2500:hurry?600:1300+Math.random()*1500)+(!shopping&&a.last?.ids?.length?900:0)+(a.cast?.id===COIN&&!shopping?TOSS:0)}
+  if(s.think?.key!==key){wait();if(t?.start>now)s.think.at+=t.start-now;changed=true}
   else if(now>=s.think.at){
-   const ply=a.ply;act(a,c);changed=true
-   if(t?.start&&(a.turn!==c||a.ply!==ply)){t[c]=Math.max(1,t[c]-Math.max(0,now-t.start));t.start=a.end?0:now}
-   if(t?.start&&a.cast?.id===COIN&&a.cast.color===c&&a.cast.n===a.n)t.start+=TOSS
-   if(a.end&&t)t.start=0
-   if(!a.end&&a.turn===c)wait()
+   const ply=a.ply;changed=true
+   if(shopping){try{shop(a,bot)}catch{play(a,bot,{out:true,market:a.market?.n})}wait()}
+   else{
+    try{act(a,bot)}catch(e){console.error('Bot stumbled',e?.message);const m=plain(a,bot)[0];if(m)play(a,bot,{slots:[],move:m})}
+    spend(bot,ply);if(a.cast?.id===COIN&&a.cast.color===bot&&t?.start)t.start+=TOSS;delete s.think
+   }
   }
  }
+ // Nobody's clock runs while the dealer is at the table, or once it is over.
+ if(changed&&a&&t){if(a.end||a.market)t.start=0;else if(!t.start)t.start=now}
+ let prize
+ // What is left becomes brooks: one for every 10 bishoops if you won, for every 25 if you did not.
+ if(changed&&a?.end&&!over&&a.end.winner){s.paid={};for(const c of SIDES)if(s.ids[c]!=='bot')s.paid[c]=Math.floor((a.coins?.[c]||0)/(c===a.end.winner?10:25));prize=s.paid}
  if(changed){
+  if(a)a.n++
   const r=await sql('update games set state=?,rev=rev+1 where code=? and rev=?',JSON.stringify(s),code,row.rev).run()
   if(!r.meta.changes)return error('Game changed. Try again.')
+  for(const c in prize)if(prize[c])await sql('insert into lockers(player,brooks) values(?,?) on conflict(player) do update set brooks=lockers.brooks+excluded.brooks',s.ids[c],prize[c]).run()
  }
- const gaze={}
- if(a&&!a.end)for(const c of SIDES)if(c!==side)gaze[c]=s.ids[c]==='bot'?(k=>k<a.hands[c].length?k:-1)(Math.floor(now/1100)*7%11):await sql('select attempts from limits where bucket=? and expires>?','peek:'+code+':'+c,now).first('attempts')??-1
- return answer(s,side,code,gaze)
+ const others={gaze:{},mood:{},aim:{}}
+ if(a&&!a.end){
+  const seats=SIDES.filter(c=>c!==side),names=seats.flatMap(c=>['peek:','emote:','aim:'].map(k=>k+code+':'+c))
+  const rows=await sql('select bucket,attempts from limits where bucket in (?,?,?,?,?,?) and expires>?',...names,now).all(),get=k=>{const v=rows.find(r=>r.bucket===k)?.attempts;return v==null?undefined:Number(v)}
+  for(const c of seats){others.gaze[c]=s.ids[c]==='bot'?(k=>k<a.hands[c].length?k:-1)(Math.floor(now/1100)*7%11):get('peek:'+code+':'+c)??-1;others.mood[c]=get('emote:'+code+':'+c)??0;others.aim[c]=get('aim:'+code+':'+c)}
+ }
+ return answer(s,side,code,others)
 }

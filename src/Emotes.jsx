@@ -12,13 +12,13 @@ export const [,POINT,SLAM,THINK,JUGGLE,LASER,SNAPS]=EMOTES.map((_,i)=>i),REST=30
 export const LAST={[THINK]:3600,[JUGGLE]:4600,[LASER]:BURN_TIME+500}
 export const emoteName={point:'Point',slam:'Table slam',think:'Think',juggle:'Juggle',laser:'Laser eyes',snap:'Brilliant snap'}
 // Four cards in the air, two hands below them.
-function Juggling({skin,back}){
+function Juggling({skin,back,pile:pile0}){
  const box=useRef()
  useLayoutEffect(()=>{
   // One loop: thrown from the left hand, over the head, caught by the right and handed back underneath.
   const cards=[...box.current.querySelectorAll('.jugCard')],gloves=[...box.current.querySelectorAll('.glove')],start=performance.now(),TAU=Math.PI*2,T=1750,N=cards.length,R=128,HX=96,CY=-Math.sqrt(R*R-HX*HX),THROW=Math.PI-Math.asin(-CY/R);let frame,tossed=-1
   // The cards leave his own deck one by one, and go back into it when he is done.
-  const near=!!box.current.closest('.near'),at=box.current.getBoundingClientRect(),pile=document.querySelector(near?'.aDeck':'.foeDeck'),p=pile?.getBoundingClientRect(),size=near?1:.72,dx=p?(p.left+p.width/2-at.left)/size:0,dy=p?(p.top+p.height/2-at.top)/size:30,ds=p?pile.offsetWidth/54/size:1,soft=v=>{const k=Math.max(0,Math.min(1,v));return k*k*(3-2*k)}
+  const near=!!box.current.closest('.near'),at=box.current.getBoundingClientRect(),pile=document.querySelector(near?'.aDeck':pile0||'.foeDeck'),p=pile?.getBoundingClientRect(),size=near?1:.72,dx=p?(p.left+p.width/2-at.left)/size:0,dy=p?(p.top+p.height/2-at.top)/size:30,ds=p?pile.offsetWidth/54/size:1,soft=v=>{const k=Math.max(0,Math.min(1,v));return k*k*(3-2*k)}
   const tick=now=>{
    const t=Math.max(0,now-start),end=t>3900?Math.min(1,(t-3900)/500):0,open=Math.min(1,t/450)*(1-end)
    cards.forEach((el,i)=>{
@@ -66,13 +66,13 @@ function Lasers({eyes,aim,near}){
 }
 const eyesOf=el=>{if(!el)return null;const r=el.getBoundingClientRect();return EYES.map(([x,y])=>({x:r.left+r.width*x,y:r.top+r.height*y}))}
 function Act({act,done}){
- const {kind,near,pic,color,skin,back,aim}=act,ref=useRef(),[spot]=useState(()=>{if(near)return null;const r=document.querySelector('.aRival .aHead')?.getBoundingClientRect();return r?{x:r.left+r.width/2,y:r.top+r.height/2,size:r.width}:{x:innerWidth/2,y:90,size:110}})
+ const {kind,near,pic,color,skin,back,aim,seat,pile}=act,ref=useRef(),[spot]=useState(()=>{if(near)return null;const r=document.querySelector(seat||'.aRival .aHead')?.getBoundingClientRect();return r?{x:r.left+r.width/2,y:r.top+r.height/2,size:r.width}:{x:innerWidth/2,y:90,size:110}})
  useEffect(()=>{const t=setTimeout(done,LAST[kind]+(kind===LASER?2200:0));return ()=>clearTimeout(t)},[])
- const own=()=>near?ref.current?.querySelector('.actHead'):document.querySelector('.aRival .aPic')
+ const own=()=>near?ref.current?.querySelector('.actHead'):document.querySelector(seat||'.aRival .aPic')
  return <><div ref={ref} className={'act k'+kind+(near?' near':' far')} style={{'--last':LAST[kind]+'ms',...(spot?{left:spot.x,top:spot.y,'--h':spot.size+'px'}:{})}}>
    {near&&<div className="actHead">{pic!=null?<Face pic={pic}/>:<Piece p={{type:'k',color}}/>}</div>}
    {kind===THINK&&<><Glove name="chin" skin={skin}/><div className="hmm"><i/><i/><b><u/><u/><u/></b></div></>}
-   {kind===JUGGLE&&<Juggling skin={skin} back={back}/>}</div>
+   {kind===JUGGLE&&<Juggling skin={skin} back={back} pile={pile}/>}</div>
   {kind===LASER&&<Lasers near={near} aim={aim} eyes={()=>eyesOf(own())}/>}</>
 }
 // A brilliant move deserves its badge, right on the piece.
@@ -83,7 +83,7 @@ function Badge({x,y,size,done}){
 export default function Stunts({api}){
  const [acts,set]=useState([]),n=useRef(0),off=key=>set(l=>l.filter(a=>a.key!==key))
  useImperativeHandle(api,()=>({
-  play:act=>{if(calm())return;set(l=>[...l.filter(a=>a.badge||a.near!==act.near),{...act,key:++n.current}])},
+  play:act=>{if(calm())return;set(l=>[...l.filter(a=>a.badge||a.near!==act.near||a.seat!==act.seat),{...act,key:++n.current}])},
   badge:p=>set(l=>[...l,{...p,badge:true,key:++n.current}])
  }),[])
  return <div className="stunts" aria-hidden="true">{acts.map(a=>a.badge?<Badge key={a.key} {...a} done={()=>off(a.key)}/>:<Act key={a.key} act={a} done={()=>off(a.key)}/>)}</div>
