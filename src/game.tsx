@@ -348,6 +348,7 @@ export default function Game({account,elo,username,signOut,send}){
  <button className="pref" aria-pressed={introOn} onClick={()=>{localStorage.duel=introOn?'off':'on';introSet(!introOn)}}>Opening standoff<span>{introOn?'On':'Off'}</span></button>
  <button className="pref" onClick={()=>{localStorage.arcView=localStorage.arcView==='flat'?'3d':'flat';refresh(n=>n+1)}}>Arcana board<span>{localStorage.arcView==='flat'?'2D':'3D'}</span></button>
  <button onClick={()=>{openHub('');beginDuel(pair)}}>Preview standoff</button>
+ <button onClick={()=>{openHub('');premiere({winner:{name:profile.name,pic:profile.pic},loser:{name:'Night Rider',pic:'9'},moves:[]})}}>Preview win</button>
 {analyze&&movies&&<button onClick={()=>{openHub('');show('cinema')}}><Swords/>Cutscene theater</button>}<button onClick={()=>{openHub('');show('ratings')}}><Info/>Move ratings</button><button className="signout" onClick={signOut}>Log out · {username}</button></>} close={()=>openHub('')}/>}
  {guest&&<Visit load={()=>send({action:'card',code:room.code,side:guest})} close={()=>meet(null)}/>}
  {modal==='stats'&&<Stats close={()=>show('')}/>}
