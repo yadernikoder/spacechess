@@ -1,5 +1,5 @@
 import {Chess} from '../chess.js'
-import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,LOTS,GAVEL,RAISE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
+import {volley,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,LOTS,GAVEL,RAISE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
 // With preget every card is drawn at the end of one's own turn instead, in the open, so both start with three.
@@ -85,7 +85,7 @@ export function glimpse(a,side){
  const f=board.fen().split(' ');f[3]='-'
  return f.join(' ')
 }
-export const context=(a,side=a.fen.split(' ')[1])=>({rival:a.hands[foeOf(side)].length,open:!!a.open,shield:a.shield,past:rewind(a)?2:0,extra:!!a.extra,bonus:!!a.bonus,timed:!!a.timed,veil:a.veil,
+export const context=(a,side=a.fen.split(' ')[1])=>({rival:a.hands[foeOf(side)].length,open:!!a.open,shield:a.shield,past:rewind(a)?2:0,extra:!!a.extra,bonus:!!a.bonus,encore:!!a.encore,timed:!!a.timed,veil:a.veil,
  portal:a.portals?.some(p=>!p.own||p.side===turnOf(a))?a.portals.filter(p=>!p.own||p.side===turnOf(a)).map(p=>p.squares):undefined,linked:!!a.portals?.some(p=>p.side===side),gates:a.portals?.length?a.portals:undefined,pits:a.holes?.length?a.holes.map(h=>h.square):undefined,grave:a.fallen?.[side],dug:!!a.holes?.some(h=>h.side===side),armor:a.armor&&a.armor.side!==turnOf(a)?a.armor.square:undefined,shell:a.armor?.square,echo:a.trace?.[foeOf(side)],
  ice:a.ice?.side===a.fen.split(' ')[1]?a.ice.square:undefined,frost:a.ice?.square,chilled:!!a.ice,haunts:a.ghost?.side===side,ghost:a.ghost?.side===side?a.ghost:undefined,
  ban:turnOf(a)===side?under(a.rule?.[side],BAN)?.piece:undefined,law:turnOf(a)===side?law(a,side):undefined,bombs:['w','b'].flatMap(c=>{const r=(c===side||a.open)&&under(a.rule?.[c],POTATO);return r?[{square:r.square,fuse:r.fuse,side:c}]:[]}),nope:!!a.undo&&a.undo.color!==side,copy:a.played?.[foeOf(side)]})
@@ -312,7 +312,7 @@ function take(a,side,discard){
  }
  return draw(hand,discard,a.timed,a.open)
 }
-const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','spins','moved','offered','holes','portals','armor','trace','skips','drawn','run','burner','bets','fallen','prior','clear']
+const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','encore','played','plant','discard','coins','rule','offer','spins','moved','offered','holes','portals','armor','trace','skips','drawn','run','burner','bets','fallen','prior','clear']
 const snap=a=>structuredClone(Object.fromEntries(kept.map(k=>[k,a[k]])))
 // Nope: back to the moment before the enemy's card. His card is spent, and it is his turn again.
 function nope(s,side,slot){
@@ -339,7 +339,7 @@ function handOver(s,side,next){
  blow(a)
  delete a.run
  if(a.drawn?.[side]!=null)settleDrawn(a,side,-1)
- delete a.extra;delete a.bonus;delete a.clear
+ delete a.extra;delete a.bonus;delete a.encore;delete a.clear
  const fee=Math.min(a.coins?.[side]||0,dues(at(a),side,a.rule?.[side]))
  if(fee){earn(a,side,-fee);a.toll={n:(a.toll?.n||0)+1,side,fee}}
  if(a.shield&&a.shield!==side)delete a.shield
@@ -639,6 +639,16 @@ function act(s,side,body){
  if(a.ice&&cold?.color!==a.ice.side)delete a.ice
  follow(a,side,m,land,lost,next)
  if(m.crown){s.end=full[side]+' wins by eating the king';return}
+ delete a.encore
+ if(volley(ids)){
+  // One more throw, if there is anything left to hit.
+  const again=passed(next),then={...a,fen:again.fen(),bonus:true,encore:true}
+  if(options(again,null,situation(again,a.hands[side].map(look),context(then))).length){
+   a.bonus=a.encore=true;a.fen=then.fen
+   s.moves.push('--')
+   return
+  }
+ }
  if(a.extra){
   // Heads: the same side goes again, if it still has a move to make.
   delete a.extra;a.bonus=true;a.spins={...a.spins,[side]:0}

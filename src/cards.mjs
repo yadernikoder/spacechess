@@ -67,10 +67,18 @@ export function draw(hand,discard,timed,open){
 }
 // Double on top of a coin makes it a loaded coin.
 export const loaded=ids=>ids.length===2&&ids.includes(COIN)&&ids.includes(DOUBLE)
+// Double and Boomerang together: a throw, then another one.
+export const volley=ids=>ids.length===2&&ids.includes(BOOMERANG)&&ids.includes(DOUBLE)
+// A card that lends a piece the steps of another can go with a Boomerang.
+const lends=id=>!!deck[id][2]&&id!==DOUBLE
 export function extensions(hand,slots){
+ const at=slots.findIndex(i=>hand[i]===BOOMERANG)
+ if(at===0&&slots.length===1)return hand.flatMap((id,i)=>i!==slots[0]&&(id===DOUBLE||lends(id))?[i]:[])
+ if(at>0||at===0&&hand[slots[1]]===DOUBLE)return []
+ const wraps=at<0&&slots.length>0&&(slots.length===1&&hand[slots[0]]===DOUBLE||slots.every(i=>lends(hand[i])))
  const tail=slots.length?deck[hand[slots.at(-1)]][2]:null
  const only=slots.length===1?hand[slots[0]]:null
- return hand.flatMap((id,i)=>!slots.includes(i)&&(!slots.length||only===COIN&&id===DOUBLE||only===DOUBLE&&id===COIN||tail&&deck[id][1]===tail&&(tail!=='p'||id===DOUBLE))?[i]:[])
+ return hand.flatMap((id,i)=>!slots.includes(i)&&(!slots.length||only===COIN&&id===DOUBLE||only===DOUBLE&&id===COIN||tail&&deck[id][1]===tail&&(tail!=='p'||id===DOUBLE)||wraps&&id===BOOMERANG)?[i]:[])
 }
 // Which cards in the hand make a combo with the ones already picked (or with the single one being looked at).
 export const TWINS=[[PORTAL,HOLE],[FROZEN,ARMOR],[GOLDEN,PRESIDENT]]
@@ -78,7 +86,8 @@ export function partners(hand,base){
  if(!base.length)return []
  const leads=slots=>{
   const ids=slots.map(i=>hand[i])
-  if(loaded(ids)||ids.every(id=>id===DOUBLE))return true
+  if(loaded(ids)||volley(ids)||ids.every(id=>id===DOUBLE))return true
+  if(ids.includes(BOOMERANG)){const rest=ids.filter(id=>id!==BOOMERANG);return rest.length>0&&deck[rest[0]][1]!==deck[rest.at(-1)][2]||extensions(hand,slots).some(i=>leads([...slots,i]))}
   if(ids.includes(COIN)||deck[ids[0]][1]==='&')return false
   return deck[ids[0]][1]!==deck[ids.at(-1)][2]||extensions(hand,slots).some(i=>leads([...slots,i]))
  }
@@ -139,6 +148,7 @@ function usable(board,id,ctx){
 // ice (a square whose piece is stuck), nope, copy (the enemy's last card),
 // extra (a second move is coming) and bonus (this is that move, which may not eat a king).
 export function canPlay(board,hand,slots=[],ctx={},rescue=false){
+ if(ctx.encore)return false
  const ids=slots.map(i=>hand[i])
  if(loaded(ids))return usable(board,COIN,ctx)&&!rescue
  if(ids.length&&isSpell(ids[0]))return ids.length===1&&usable(board,ids[0],ctx)&&!(rescue&&![REDO,GOLDEN,NOPE].includes(ids[0]))
@@ -184,6 +194,19 @@ function kingWalk(board,id){
  return list.filter(m=>!resolve(board,m).isAttacked(m.to,foe))
 }
 // Two squares for every Double, over empty squares only.
+// A borrowed step with a Boomerang: capture that way, then fly back.
+function hurl(board,rest){
+ const type=deck[rest[0]][1],mask=deck[rest.at(-1)][2],color=board.turn(),foe=color==='w'?'b':'w',home=royal(board,color),list=[]
+ if(type===mask)return []
+ for(const from of SQUARES){
+  const p=board.get(from)
+  if(p?.color!==color||p.type!==type)continue
+  const f=board.fen().split(' ');f[0]=color==='w'?f[0].replace('K','N'):f[0].replace('k','n');f[2]='-'
+  const trial=load(f.join(' '),board.walls);trial.put({color,type:mask},from)
+  for(const m of trial.moves({square:from,verbose:true}))if(m.captured&&m.captured!=='k')list.push({from,to:m.to,captured:m.captured,mask,bounce:true,bold:true})
+ }
+ return list.filter(m=>!home||!resolve(board,m).isAttacked(home,foe))
+}
 function rush(board,far){
  const color=board.turn(),foe=color==='w'?'b':'w',up=color==='w'?1:-1,home=royal(board,color),list=[]
  for(const from of SQUARES){
@@ -266,7 +289,7 @@ function warp(board,list,id,ctx){
  }
  const next=list.flatMap(through)
  // Coming out elsewhere can save a king that the plain move would have left in danger.
- if(id==null&&!ctx.free)for(const m of reckless(board)){
+ if(id==null&&!ctx.free&&!ctx.encore)for(const m of reckless(board)){
   if(board.get(m.to)?.type!=='k'&&!next.some(l=>l.from===m.from&&l.to===m.to&&l.promotion===m.promotion))next.push(...through(m).filter(w=>w.exit&&!next.some(l=>l.from===w.from&&l.to===w.to&&l.promotion===w.promotion)))
  }
  return ctx.free?next:next.filter(m=>{
@@ -352,6 +375,8 @@ export function options(board,id,ctx={}){
  return ctx.law?obey(board,id,list,ctx):list
 }
 function choices(board,id,ctx){
+ // The second throw of a pair is nothing but that.
+ if(ctx.encore)return id==null?tricks(board,BOOMERANG):[]
  const moves=[],prey=m=>board.get(m.to)?.type==='k'
  if(id==null){
   const wild=reckless(board),list=board.moves({verbose:true}).filter(m=>!prey(m))
@@ -360,6 +385,10 @@ function choices(board,id,ctx){
   return list
  }
  const ids=Array.isArray(id)?id:[id]
+ if(ids.length>1&&ids.every(v=>deck[v])&&(ids[0]===BOOMERANG||ids.at(-1)===BOOMERANG)){
+  const rest=ids[0]===BOOMERANG?ids.slice(1):ids.slice(0,-1)
+  return volley(ids)?tricks(board,BOOMERANG):rest.every((v,i)=>lends(v)&&(!i||deck[rest[i-1]][2]===deck[v][1]))?hurl(board,rest):[]
+ }
  if(ids.some((v,i)=>!deck[v]||(i&&deck[ids[i-1]][2]!==deck[v][1]))||isSpell(ids[0]))return []
  if(deck[ids[0]][1]==='&')return ids.length>1?[]:ids[0]===FRIENDLY?betrayals(board):ids[0]===COPYCAT?mimic(board,ctx.echo):tricks(board,ids[0])
  if(ids.includes(DOUBLE))return ids.every(v=>v===DOUBLE)?rush(board,ids.length*2):[]

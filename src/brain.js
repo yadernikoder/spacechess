@@ -67,6 +67,7 @@ export async function think(arc,side,level,fish,blind){
  const plain=options(board,null,now),crown=plain.find(m=>m.crown)
  const send=(slots,m)=>({slots,move:{from:m.from,to:m.to,promotion:m.promotion}})
  if(crown)return send([],crown)
+ if(now.encore)return send([],plain.map(m=>({m,v:-rough(resolve(board,m))+Math.random()*20})).sort((x,y)=>y.v-x.v)[0].m)
  // The bomb is about to go off: walk it somewhere safe.
  const bomb=under(arc.rule?.[side],POTATO)
  if(bomb?.fuse===1&&Math.random()<(bomb.piece==='p'?.5:.95)){

@@ -40,7 +40,7 @@ export const SKIES={
  nebula:{g:['#07041a','#1d0f45','#3a1460'],halo:'#ff9ee8',moon:'#ffe8ff',hills:['#4a2a78','#351d5e','#231345','#150b2e','#0a051a'],extra:'nebula'},
  void:{g:['#010104','#07050f','#140a1e'],halo:'#ffb45e',moon:null,hills:['#1d1426','#150e1e','#0e0916','#08050e','#030207'],extra:'hole'}
 }
-export const pieceVars=(...sides)=>Object.fromEntries(sides.flatMap(([c,id])=>PIECES[id]?[['--p'+c,`url(#sk-${id}-${c})`]]:[]))
+export const pieceVars=(...sides)=>Object.fromEntries(sides.flatMap(([c,id])=>PIECES[id]?[['--ink'+c,`url(#sk-${id}-${c})`]]:[]))
 export const backVars=id=>{const b=BACKS[id];return b?{'--bk':`radial-gradient(circle at 50% 50%,${b[0]},${b[1]} 58%,${b[2]})`,'--bs':b[3]}:{'--bk':'radial-gradient(circle at 50% 50%,#b53349,#6a1530 58%,#360b21)','--bs':'#e6bf86'}}
 export const Inks=()=><svg width="0" height="0" style={{position:'absolute'}} aria-hidden="true"><defs>{Object.entries(PIECES).flatMap(([id,p])=>['w','b'].map(c=><linearGradient key={id+c} id={`sk-${id}-${c}`} x2=".6" y2="1">{p[c].map((v,i)=><stop key={i} offset={[0,.57,1][i]} stopColor={v}/>)}</linearGradient>))}</defs></svg>
 const key='spacechess.wear'

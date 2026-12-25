@@ -597,3 +597,35 @@ console.log('Random starts passed')
  }
  assert(blind&&born&&slips&&tolls);house.trouble=.2;console.log('Third batch passed',{blind,born,slips,tolls})
 }
+{// Boomerang goes with borrowed steps, and twice with Double
+ const C=await import('./src/cards.mjs'),{BOOMERANG:B,DOUBLE,EQUALS,COIN,NOPE,extensions,partners,canPlay}=C,ok=e=>assert.equal(e,undefined)
+ const to=(fen,ids)=>options(load(fen),ids).map(m=>m.from+m.to).sort()
+ // Vault: the rook takes like a knight and comes home, whichever card was picked first.
+ const F='4k3/7p/8/8/8/1p6/8/R3K3 w - - 0 1'
+ for(const ids of [[2,B],[B,2]]){assert.deepEqual(to(F,ids),['a1b3']);const s=table(F,ids,[]);ok(go(s,'w','a1','b3',[0,1]));const b=load(s.arc.fen);assert.equal(b.get('a1').type,'r');assert(!b.get('b3'));assert.equal(b.turn(),'b');assert.equal(s.arc.hands.w.length,0);assert(!s.arc.encore)}
+ assert.deepEqual(to('4k3/8/8/8/1p6/8/3B4/4K3 w - - 0 1',[3,B]),[]);assert.deepEqual(to('4k3/8/3p4/8/8/8/3B4/4K3 w - - 0 1',[3,B]),['d2d6'])
+ assert.deepEqual(to('4k3/8/8/8/7p/8/8/4K3 w - - 0 1',[EQUALS,B]),['e1h4'])
+ // Chains too: knight as bishop as rook.
+ assert.deepEqual(to('4k3/8/3p4/8/8/8/3N4/4K3 w - - 0 1',[4,3,B]),['d2d6']);assert.deepEqual(to(F,[2,B,2]),[]);assert.deepEqual(to(F,[B,1]),[]);assert.deepEqual(to(F,[2,DOUBLE]),[])
+ // A pinned rook may not uncover its king, but it never really leaves.
+ assert.deepEqual(to('4r1k1/8/8/3p4/8/4R3/8/4K3 w - - 0 1',[2,B]),['e3d5'])
+ assert.deepEqual(extensions([2,B,DOUBLE,1,5],[1]),[0,2,4]);assert.deepEqual(extensions([2,B,4],[0]),[1,2]);assert.deepEqual(extensions([B,DOUBLE,DOUBLE],[0,1]),[]);assert.deepEqual(extensions([DOUBLE,B,DOUBLE],[0]),[1,2]);assert.deepEqual(partners([B,DOUBLE,2,1],[0]),[1,2])
+ // Two throws in one turn.
+ const G='4k3/7p/8/3p4/8/8/8/3QK2R w - - 0 1',s=table(G,[DOUBLE,B,COIN],[NOPE])
+ ok(go(s,'w','d1','d5',[0,1]));assert.equal(load(s.arc.fen).turn(),'w');assert.equal(s.arc.encore,true);assert(publicArc(s,'w').encore)
+ assert(go(s,'w','e1','e2'));assert(playArc(s,'w',{use:0}));ok(go(s,'w','h1','h7'))
+ let b=load(s.arc.fen);assert(!b.get('d5')&&!b.get('h7'));assert.equal(b.get('h1').type,'r');assert.equal(b.turn(),'b');assert(!s.arc.encore&&!s.arc.bonus)
+ // Nope takes both back.
+ ok(playArc(s,'b',{use:s.arc.hands.b.indexOf(NOPE)}));b=load(s.arc.fen);assert(b.get('d5')&&b.get('h7'));assert(!s.arc.encore)
+ // Nothing left to hit: the turn simply passes.
+ const one=table('4k3/8/8/3p4/8/8/8/3QK3 w - - 0 1',[B,DOUBLE],[]);ok(go(one,'w','d1','d5',[0,1]));assert.equal(load(one.arc.fen).turn(),'b');assert(!one.arc.encore)
+ // After heads the second move is still owed.
+ const h=table(G,[DOUBLE,B],[]);h.arc.extra=true;ok(go(h,'w','d1','d5',[0,1]));ok(go(h,'w','h1','h7'));assert.equal(load(h.arc.fen).turn(),'w');assert(!h.arc.encore);ok(go(h,'w','e1','e2'));assert.equal(load(h.arc.fen).turn(),'b')
+ // The computer knows what to do with it.
+ const {think}=await import('./src/brain.js').catch(()=>({}))
+ if(think){const t=table(G.replace(' w ',' w '),[DOUBLE,B],[]);ok(go(t,'w','d1','d5',[0,1]));const m=await think(t.arc,'w',1,null,false);assert(m.move);ok(playArc(t,'w',m))}
+ // Random stacks never break anything.
+ const any=l=>l[Math.floor(Math.random()*l.length)];let two=0
+ for(let g=0;g<60;g++){const t=table(null,[],[]);for(let n=0;n<60&&!t.end;n++){const a=t.arc,side=load(a.fen).turn();a.discard=false;delete a.offer;delete a.market;delete a.drawn;delete a.burner;if(!a.encore)a.hands={w:[],b:[],[side]:any([[DOUBLE,B],[any([0,2,3,4,5,6,EQUALS]),B]])};const bd=load(a.fen),c=situation(bd,a.hands[side],context(a,side));two+=!!a.encore;let l=a.encore?[]:options(bd,a.hands[side],c),slots=[0,1];if(!l.length){l=options(bd,null,c);slots=[]}if(!l.length)break;const m=any(l);ok(playArc(t,side,{slots,move:{from:m.from,to:m.to,promotion:m.promotion}}))}}
+ assert(two);console.log('Boomerang combos passed',{two,think:!!think})
+}

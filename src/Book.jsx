@@ -1,8 +1,8 @@
 import {Fragment,useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {ChevronLeft,ChevronRight,X} from 'lucide-react'
-import {ARMOR,COIN,DOUBLE,EQUALS,FISH,FROZEN,GOLDEN,HOLE,PORTAL,PRESIDENT,deck} from './cards.mjs'
-import {Stage,borrow,films,useFilm} from './Demo'
+import {ARMOR,BOOMERANG,COIN,DOUBLE,EQUALS,FISH,FROZEN,GOLDEN,HOLE,PORTAL,PRESIDENT,deck} from './cards.mjs'
+import {Stage,borrow,films,thrown,volleyFilm,useFilm} from './Demo'
 import {Face,hues} from './Card'
 import {calm} from './spells'
 import {sfx} from './sfx'
@@ -30,6 +30,8 @@ const combos=[
  {ids:[FROZEN,ARMOR],film:films.fortress,text:'The ice and the armor hold for 2 of his turns, not 1.'},
  {ids:[COIN,DOUBLE],film:films.coin,text:'It always lands on heads.'},
  {ids:[DOUBLE,DOUBLE],film:films.pawnRush,then:true,text:'Your pawn runs 4 squares.'},
+ {ids:[DOUBLE,BOOMERANG],film:volleyFilm,text:'Two boomerangs, one after the other.'},
+ ...LINKS.map(id=>({ids:[id,BOOMERANG],film:thrown(deck[id][1],deck[id][2]),text:'Your '+folk[deck[id][1]]+' captures like a '+folk[deck[id][2]]+', then flies back.'})),
  ...chains.sort((a,b)=>rank(a)-rank(b)).map(ids=>({ids,then:true,film:borrow(ids.length,deck[ids[0]][1],deck[ids.at(-1)][2]),text:tell(ids)}))
 ]
 const even=list=>list.length%2?[...list,null]:list

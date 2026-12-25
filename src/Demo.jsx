@@ -33,6 +33,10 @@ const marks={n:leaps,r:lines,b:slants},goal={n:[3,0],r:[2,0],b:[4,0]}
 const show=(n,type,from,lit,to)=>({men:{a:[type,'w']},frames:[...pick({a:from},n),{at:{a:from},lift:n,used:true,marks:lit,ms:1300},{at:{a:to},used:true,marks:lit,ms:900},{at:{a:to},used:true,ms:1300}]})
 // One piece borrowing the steps of another, after n cards.
 export const borrow=(n,type,like)=>show(n,type,[2,2],marks[like],goal[like])
+// The same, thrown with a Boomerang: it takes and comes home.
+export const thrown=(type,like)=>{const to=goal[like]||[4,0],at={a:[2,2],e:to};return {men:{a:[type,'w'],e:['p','b']},frames:[...pick(at),{at,used:true,marks:[to],ms:900},{at:{a:to},used:true,ms:700},{at:{a:[2,2]},used:true,ms:1500}]}}
+const pair={q:['q','w'],n:['n','b'],r:['r','b']},stand={q:[2,4],n:[0,2],r:[4,2]}
+export const volleyFilm={men:pair,frames:[...pick(stand),{at:stand,used:true,marks:[[0,2]],ms:800},{at:{q:[0,2],r:[4,2]},used:true,ms:650},{at:{q:[2,4],r:[4,2]},used:true,marks:[[4,2]],ms:900},{at:{q:[4,2]},used:true,ms:650},{at:{q:[2,4]},used:true,ms:1500}]}
 // A single card and what it does.
 const solo=(men,at,...rest)=>({men,frames:[...pick(at,1),...rest.map(f=>({used:true,ms:1000,...f}))]})
 const swapCards=(cards,at,...rest)=>({cards,frames:[...pick(at,1),...rest.map(f=>({used:true,ms:1000,...f}))]})
