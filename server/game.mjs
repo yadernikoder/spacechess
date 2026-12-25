@@ -92,21 +92,21 @@ export async function handleGame(db,id,body){
  }
  // Nobody's clock runs while the dealer is at the table.
  if(changed&&t&&s.arc&&s.b&&!s.end)t.start=s.arc.market?0:t.start||now+((s.arc.sold?.n||0)>sold?GAVEL:0)
- // Whatever the winner of an Arcana game has left becomes brooks.
+ // What is left at the end of an Arcana game becomes brooks: one for every 10 bishoops if you won, for every 25 if you lost.
  let prize
- if(changed&&open&&s.arc&&/^(White|Black) wins/.test(s.end)&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){const c=s.end[0]==='W'?'w':'b';prize=s.paid={side:c,n:s.arc.coins?.[c]||0}}
+ if(changed&&open&&s.arc&&/^(White|Black) wins/.test(s.end)&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){const c=s.end[0].toLowerCase(),n=q=>Math.floor((s.arc.coins?.[q]||0)/(q===c?10:25));prize=s.paid={w:n('w'),b:n('b')}}
  if(changed){
  if(s.arc&&s.b)film(s)
  const update=db.prepare('update games set state=?,rev=rev+1 where code=? and rev=?').bind(JSON.stringify(s),code,row.rev)
  const adjust=(playerId,d)=>db.prepare('insert into ratings(id,elo) select ?,1200+? where exists(select 1 from games where code=? and rev=?) on conflict(id) do update set elo=ratings.elo+?').bind(playerId,d,code,row.rev,d)
- const bank=()=>db.prepare('insert into lockers(player,brooks) select ?,? where exists(select 1 from games where code=? and rev=?) on conflict(player) do update set brooks=lockers.brooks+excluded.brooks').bind(s.ids[prize.side],prize.n,code,row.rev)
+ const bank=c=>db.prepare('insert into lockers(player,brooks) select ?,? where exists(select 1 from games where code=? and rev=?) on conflict(player) do update set brooks=lockers.brooks+excluded.brooks').bind(s.ids[c],prize[c],code,row.rev)
  const over=open&&(s.arc?s.end:delta!==undefined)&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b
- const r=(await db.batch([...(prize?.n?[bank()]:[]),...(delta===undefined?[]:[adjust(s.ids.w,delta),adjust(s.ids.b,-delta)]),...(over?[record(db,s,code,row.rev,delta,actual)]:[]),update])).at(-1)
+ const r=(await db.batch([...['w','b'].filter(c=>prize?.[c]).map(bank),...(delta===undefined?[]:[adjust(s.ids.w,delta),adjust(s.ids.b,-delta)]),...(over?[record(db,s,code,row.rev,delta,actual)]:[]),update])).at(-1)
  if(!r.meta.changes)return error('Game changed. Try again.')
  }
  const gaze=s.arc&&!s.end?await db.prepare('select attempts from limits where bucket=? and expires>?').bind(gazeKey(side==='w'?'b':'w'),now).first('attempts')??-1:undefined
  const emote=s.arc?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('emote:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??0:undefined
  const aim=emote&&Math.floor(emote%1e5/1000)===5?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('aim:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??undefined:undefined
  const hidden=s.arc?.veil?.side===side&&!s.end
- return Response.json({gaze,emote,aim,code,side,clock:hidden?null:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid})
+ return Response.json({gaze,emote,aim,code,side,clock:hidden?null:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid&&(s.paid.side?s.paid:{side,n:s.paid[side]})})
 }

@@ -198,7 +198,7 @@ console.log('Rules over the server passed')
  const b=await call('b','poll');assert.equal(b.arc.market.bids.w,30);assert.equal(b.clock.start,0)
  assert((await call('b','move',{ply:0,bid:61,market:10})).error);assert(!(await call('b','move',{ply:0,bid:31,market:10})).error);assert(!(await call('w','move',{ply:0,bid:35,market:10})).error)
  const d=await call('b','move',{ply:0,out:true,market:10});assert.deepEqual(d.arc.sold.bids,{w:35,b:31});assert.equal(d.arc.sold.winner,'w');assert.equal(d.arc.coins,60);assert(d.clock.start>Date.now()+3000)
- const was=bank.length,e=await call('b','resign',{ply:0});assert.deepEqual(e.paid,{side:'w',n:45});assert.deepEqual(bank.at(-1).slice(0,2),['w',45]);await call('w','poll');assert.equal(bank.length,was+1)
+ const was=bank.length,e=await call('b','resign',{ply:0});assert.deepEqual(e.paid,{side:'b',n:2});assert.deepEqual(bank.slice(was).map(r=>r.slice(0,2)),[['w',4],['b',2]]);assert.deepEqual((await call('w','poll')).paid,{side:'w',n:4});assert.equal(bank.length,was+2)
  console.log('Auction and brooks passed')
 }
 
