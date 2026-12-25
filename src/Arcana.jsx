@@ -1,7 +1,7 @@
 import {initial,playArc,publicArc} from '../server/arcana.mjs'
 import {format,Face as Portrait} from './round'
 import {memo,useState,useMemo,useEffect,useLayoutEffect,useRef} from 'react'
-import {Volume2,VolumeX,Box,Grid3x3,ChartColumn,RotateCw} from 'lucide-react'
+import {Volume2,VolumeX,Box,Grid3x3,ChartColumn,RotateCw,Flame} from 'lucide-react'
 import {SQUARES} from '../chess.js'
 import {Piece,Ghost,Sky as Scenery} from './art'
 import {Table,TRAVEL} from './Table'
@@ -23,7 +23,7 @@ const pieces={...names,b:'bishop'}
 const STAGGER=170,still=()=>{}
 const centre=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
 
-function Held({card,index,count,color,order,disabled,discard,alert,trade,wait,fresh,origin,choose,drag,read,turn,look}){
+function Held({card,index,count,color,order,disabled,discard,marked,alert,trade,wait,fresh,origin,choose,drag,read,turn,look}){
  const ref=useRef(),turned=useRef(false)
  if(read)turned.current=true
  const offset=index-(count-1)/2
@@ -46,10 +46,10 @@ function Held({card,index,count,color,order,disabled,discard,alert,trade,wait,fr
   s.setProperty('--ry',(x-.5)*26+'deg');s.setProperty('--rx',(.5-y)*20+'deg');s.setProperty('--mx',x*100+'%');s.setProperty('--my',y*100+'%')
  }
  return <div className={'slot'+(read?' read':'')} onPointerEnter={e=>{if(e.pointerType==='mouse'){flick(index);look(index)}}} onPointerLeave={()=>look(-1)} onContextMenu={e=>{e.preventDefault();turn(card.uid)}} style={{'--t':offset*5.5+'deg','--d':`calc(var(--card)*${(offset*offset*.028).toFixed(3)})`,'--hue':hues[card.id],zIndex:order>=0?20+order:undefined}}>
- <button ref={ref} className={'card'+(alert?' alert':trade?' trade':discard?' doom':'')} data-card={index} aria-label={label(card.id)+(read?'. '+deck[card.id][3]:'')} aria-pressed={order>=0} aria-disabled={disabled}
+ <button ref={ref} className={'card'+(alert?' alert':trade?' trade':discard?' doom'+(marked?' marked':''):'')} data-card={index} aria-label={label(card.id)+(read?'. '+deck[card.id][3]:'')} aria-pressed={order>=0||!!marked} aria-disabled={disabled}
   onKeyDown={e=>{if(e.key==='f'||e.key==='F')turn(card.uid)}} onFocus={()=>look(index)} onBlur={()=>look(-1)}
   onPointerMove={lean} onPointerDown={e=>drag(e,index,card.uid,disabled)} onClick={()=>{if(!disabled)choose(index)}}>
-  <div className="cTilt"><div className="cFlip"><Face id={card.id} color={color}/>{turned.current?<Reverse id={card.id} color={color}/>:<Back/>}</div>{order>=0&&<b className="cOrder">{order+1}</b>}</div></button></div>
+  <div className="cTilt"><div className="cFlip"><Face id={card.id} color={color}/>{turned.current?<Reverse id={card.id} color={color}/>:<Back/>}</div>{marked&&<b className="cFlame" aria-hidden="true"><Flame/></b>}{order>=0&&<b className="cOrder">{order+1}</b>}</div></button></div>
 }
 // Sweeping across the hand riffles the cards, each a touch higher than the last.
 let flicked=0
@@ -168,7 +168,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
 
  const layer=useRef(),table=useRef(),stage=useRef(),pointer=useRef(null),latest=useRef({})
  const [reading,flipTo]=useState(null),turnedAt=useRef(0)
- const [trading,trade]=useState(false)
+ const [trading,trade]=useState(false),[marked,mark]=useState(null)
  const [stats,openStats]=useState(false)
  const [casts,conjure]=useState([]),[coin,toss]=useState(null),[snatched,grabbed]=useState(null),[log,note]=useState([])
  const spot=(s,h=0)=>{
@@ -309,7 +309,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(arc){bump('games');if(end.startsWith(names[room.side]+' wins'))bump('wins')}
  },[end])
  useEffect(()=>{
-  const key=e=>{if(e.key==='Escape'){arm([]);pick('')}}
+  const key=e=>{if(e.key==='Escape'){arm([]);pick('');mark(null);trade(false)}}
   addEventListener('keydown',key)
   return ()=>removeEventListener('keydown',key)
  },[])
@@ -400,7 +400,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(kind==='home'){burst(at.x,at.y,'#ffcf4a',30,220);ring(at.x,at.y,'#ffd866',60)}
  }
  const chair=()=>{const el=document.querySelectorAll('.aSide:not(.aTale) .aPlayer')[owner===top?0:1];return el?centre(el):{x:innerWidth/2,y:innerHeight}}
- useEffect(()=>{trade(false)},[ply,castN,hand.join()])
+ useEffect(()=>{trade(false);mark(null)},[ply,castN,hand.join(),phase])
+ const full=phase==='discard'&&!end&&!deal&&!decree
  function choose(i){
   if(performance.now()-(latest.current.dragged||0)<350)return
   if(trading&&canTrade)return swapCard(i)
@@ -410,7 +411,12 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
    return arc?send('move',{use:i}):localMove({use:i})
   }
   if(deal)return
-  if(phase==='discard')return begin(i)
+  if(phase==='discard'){
+   // Burning a card takes two clicks: the first only picks it.
+   if(marked!==i){sfx('flip');mark(i);return}
+   mark(null)
+   return begin(i)
+  }
   if(phase!=='play')return
   const order=slots.indexOf(i)
   sfx('flip',0,order>=0?.85:1.1+slots.length*.1)
@@ -497,7 +503,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const purse=c=>c===owner?{coins:position.coins,rule:position.rule}:{coins:position.foeCoins,rule:position.foeRule}
  const canFeel=c=>arc?c===room.side&&room.ready:true
  const wait=ply&&!arc?Math.min(lead,650):250
- return <div className={'arc'+(deal?' deciding':'')} style={{'--glow':hue||'#d9a764','--lead':lead+'ms'}}><Sky/>
+ return <div className={'arc'+(deal?' deciding':full?' full':'')} style={{'--glow':hue||'#d9a764','--lead':lead+'ms'}}><Sky/>
  <div className="arcTop"><a href={location.pathname}>← SpaceChess</a><span className="aTools">
  <button aria-label="Sound" aria-pressed={loud} onClick={()=>{if(toggleAudio)return toggleAudio();localStorage.sound=loud?'off':'on';mute(!loud)}}>{loud?<Volume2/>:<VolumeX/>}</button>
  <button aria-label={flat?'3D view':'2D view'} onClick={()=>{localStorage.arcView=flat?'3d':'flat';view(!flat)}}>{flat?<Box/>:<Grid3x3/>}{flat?'3D':'2D'}</button>
@@ -533,10 +539,12 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  <div className={'aHand'+(phase==='wait'||end?' resting':'')}>
  <div className="aFan" key={owner}>{!end&&cards.map((c,i)=>{
  const order=slots.indexOf(i)
- return <Held key={c.uid} card={c} index={i} count={cards.length} color={owner} order={order} discard={phase==='discard'} alert={c.id===NOPE&&nopeReady&&!trading} trade={trading} wait={stolen||copied?FLY+430-i*130:wait} fresh={!dealt.current.has(c.uid)} origin={stolen&&i===cards.length-1?places.current.theirs[cast.slot]:copied&&i===cards.length-1?{x:innerWidth/2,y:innerHeight*.4}:null}
+ return <Held key={c.uid} card={c} index={i} count={cards.length} color={owner} order={order} discard={phase==='discard'} marked={full&&!trading&&marked===i} alert={c.id===NOPE&&nopeReady&&!trading} trade={trading} wait={stolen||copied?FLY+430-i*130:wait} fresh={!dealt.current.has(c.uid)} origin={stolen&&i===cards.length-1?places.current.theirs[cast.slot]:copied&&i===cards.length-1?{x:innerWidth/2,y:innerHeight*.4}:null}
   disabled={!trading&&!(c.id===NOPE&&nopeReady)&&(busy||!!deal||phase==='wait'||phase==='play'&&order<0&&!available.includes(i))} choose={choose} drag={drag} turn={turn} read={reading===c.uid} look={peek||still}/>})}</div>
  <div className="aDeck"><Back/><Back/><Back/>{!end&&<button className={'reroll'+(trading?' on':'')} aria-label={'Reroll a card for '+position.price+' bishoops'} aria-pressed={trading} disabled={!canTrade} onClick={()=>{sfx('flip',0,1.2);arm([]);pick('');trade(!trading)}}><RotateCw/><Bishoop/>{position.price}</button>}</div>
- {phase==='discard'&&!end&&<div className="aFull"><b>Hand full</b></div>}
+ {full&&<div className={'aFull'+(trading?' trading':'')} role="status"><strong>Hand full</strong><div className="fullModes">
+ <button className="burnMode" aria-pressed={!trading} onClick={()=>{if(trading){sfx('flip',0,1.2);trade(false)}else if(marked!=null)choose(marked)}}><Flame/>{!trading&&marked!=null?'Burn '+deck[hand[marked]][0]:'Burn 1 card'}</button>
+ <button className="rollMode" aria-pressed={trading} disabled={!canTrade} onClick={()=>{sfx('flip',0,1.2);mark(null);trade(true)}}><RotateCw/>Reroll<Bishoop/>{position.price}</button></div></div>}
  </div>
  {casts.map(({key,...c})=><Cast key={key} {...c} done={()=>conjure(list=>list.filter(v=>v.key!==key))}/>)}
  {snatched&&<Snatch {...snatched} key={snatched.key} done={()=>grabbed(null)}/>}
