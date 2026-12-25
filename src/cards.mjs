@@ -28,7 +28,7 @@ export const deck=[
  ['Ghost Pawn','*',null,'Your enemy can’t see one of your pawns for 3 of his turns.'],
  ['Nope!','*',null,'Cancels the last card your enemy played. Works on his turn too.'],
  ['Get Down, Mr. President!','&',null,'When checked, your king swaps with a piece right next to him.'],
- ['Portal','*',null,'Connect two empty squares for 3 turns. Anyone who lands on one comes out of the other.'],
+ ['Portal','*',null,'Connect two empty squares in a straight line, with no piece between them, for 3 turns. Anyone who lands on one comes out of the other.'],
  ['Friendly Fire','&',null,'Capture your own piece and draw 2 cards.'],
  ['Copycat','&',null,'A piece moves like the last piece your enemy moved.'],
  ['Black Hole','*',null,'Nothing can enter or slide past an empty square for 3 turns.'],
@@ -88,10 +88,18 @@ export function partners(hand,base){
  })
  return [...out]
 }
-// Squares an aimed spell may be cast on.
-export function aims(board,id,ctx={}){
+// The squares between two others in a straight line. Null when they are not in line.
+export function between(a,b){
+ const x=b.charCodeAt(0)-a.charCodeAt(0),y=b[1]-a[1],n=Math.max(Math.abs(x),Math.abs(y))
+ if(!n||x&&y&&Math.abs(x)!==Math.abs(y))return null
+ return Array.from({length:n-1},(_,i)=>String.fromCharCode(a.charCodeAt(0)+x/n*(i+1))+(+a[1]+y/n*(i+1)))
+}
+const joins=(board,a,b)=>!!between(a,b)?.every(s=>!board.get(s))
+// Squares an aimed spell may be cast on. A portal sees its other end from the first one.
+export function aims(board,id,ctx={},from){
  const color=board.turn()
- if(id===HOLE||id===PORTAL)return SQUARES.filter(s=>!solid(board,s)&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
+ if(id===PORTAL){const free=aims(board,HOLE,ctx);return free.filter(s=>from?joins(board,from,s):free.some(o=>joins(board,s,o)))}
+ if(id===HOLE)return SQUARES.filter(s=>!solid(board,s)&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
  if(id===ARMOR)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k').map(p=>p.square)
  return board.board().flat().filter(p=>p&&(id===GHOST?p.type==='p'&&p.color===color:p.type!=='k'&&p.color!==color)).map(p=>p.square)
 }
@@ -102,7 +110,7 @@ function usable(board,id,ctx){
  if(id===FROZEN)return !ctx.chilled&&aims(board,id).length>0
  if(id===GHOST)return !ctx.haunts&&aims(board,id).length>0
  if(id===HOLE)return !ctx.dug
- if(id===PORTAL)return !ctx.linked
+ if(id===PORTAL)return !ctx.linked&&aims(board,id,ctx).length>0
  if(id===ARMOR)return !ctx.shell&&aims(board,id).length>0
  if(id===REDO)return ctx.past>=2
  if(id===TIMER)return !!ctx.timed&&!ctx.veil

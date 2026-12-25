@@ -34,6 +34,7 @@ console.log('Card rules passed')
 // Special cards and eating the king.
 import {load,situation,canPlay,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN} from './src/cards.mjs'
 import {initial,playArc,publicArc,context} from './server/arcana.mjs'
+const pairUp=(C,board,id,ctx,a=C.aims(board,id,ctx)[0])=>{return a?[a,C.aims(board,id,ctx,a)[id===C.PORTAL?0:1]]:[]}
 const table=(fen,w=[],b=[],timed)=>{const s={arc:{...initial(timed),hands:{w,b}},moves:[]};if(fen)s.arc.fen=fen;return s}
 (await import('./server/arcana.mjs')).house.lots=0
 const shoo=s=>{const m=s.arc.market;if(m)for(const c of ['w','b'])if(s.arc.market)playArc(s,c,{out:true,market:m.n})}
@@ -217,9 +218,9 @@ console.log('Random starts passed')
    if(a.discard){ok(playArc(t,side,{discard:Math.random()*a.hands[side].length|0}));continue}
    const board=load(me.fen,me.pits),hand=me.hand,ctx=situation(board,hand,me)
    const spells=hand.map((id,i)=>i).filter(i=>deck[hand[i]][1]==='*'&&canPlay(board,hand,[i],ctx))
-   if(spells.length&&Math.random()<.6){const i=any(spells),r=playArc(t,side,{use:i,pick:0,square:C.aimed(hand[i])?any(C.aims(board,hand[i],ctx)):undefined,squares:C.aims(board,hand[i],ctx).slice(0,2)});assert.equal(r,undefined,deck[hand[i]][0]+' '+r);if(t.arc.cast.fizz)fizz++;continue}
+   if(spells.length&&Math.random()<.6){const i=any(spells),r=playArc(t,side,{use:i,pick:0,square:C.aimed(hand[i])?any(C.aims(board,hand[i],ctx)):undefined,squares:pairUp(C,board,hand[i],ctx)});assert.equal(r,undefined,deck[hand[i]][0]+' '+r);if(t.arc.cast.fizz)fizz++;continue}
    const plays=[];if(options(board,null,ctx).length)plays.push([]);hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&options(board,[id],ctx).length)plays.push([i])})
-   if(!plays.length){if(spells.length){const i=any(spells);playArc(t,side,{use:i,pick:0,square:any(C.aims(board,hand[i],ctx)),squares:C.aims(board,hand[i],ctx).slice(0,2)});continue}break}
+   if(!plays.length){if(spells.length){const i=any(spells);playArc(t,side,{use:i,pick:0,square:any(C.aims(board,hand[i],ctx)),squares:pairUp(C,board,hand[i],ctx)});continue}break}
    const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>hand[i]):null,ctx)),r=playArc(t,side,{slots,move:m})
    assert.equal(r,undefined,JSON.stringify([a.fen,me.fen,slots.map(i=>hand[i]),m,r]));if(t.arc.cast?.bump)bumps++
   }
@@ -267,7 +268,7 @@ console.log('Random starts passed')
    if(me.hand.length&&me.coins>=me.price&&Math.random()<.4){ok(playArc(t,side,{reroll:me.hand.length-1}));continue}
    if(a.discard){ok(playArc(t,side,{discard:0}));continue}
    const board=load(me.fen,me.pits),ctx=situation(board,me.hand,me),spells=me.hand.map((_,i)=>i).filter(i=>deck[me.hand[i]][1]==='*'&&canPlay(board,me.hand,[i],ctx)),l=options(board,null,ctx)
-   if(spells.length&&(Math.random()<.4||!l.length)){const i=any(spells);ok(playArc(t,side,{use:i,pick:0,square:(await import('./src/cards.mjs')).aims(board,me.hand[i],ctx)[0],squares:(await import('./src/cards.mjs')).aims(board,me.hand[i],ctx).slice(0,2)}));continue}
+   if(spells.length&&(Math.random()<.4||!l.length)){const i=any(spells);ok(playArc(t,side,{use:i,pick:0,square:(await import('./src/cards.mjs')).aims(board,me.hand[i],ctx)[0],squares:pairUp(await import('./src/cards.mjs'),board,me.hand[i],ctx)}));continue}
    if(!l.length){const i=me.hand.findIndex(id=>deck[id][1]!=='*'&&options(board,[id],ctx).length);if(i<0)break;ok(playArc(t,side,{slots:[i],move:options(board,[me.hand[i]],ctx)[0]}));continue}
    ok(playArc(t,side,{slots:[],move:any(l)}))}}
  assert(taken>50);console.log('Game rules passed',{taken})
@@ -290,7 +291,7 @@ console.log('Random starts passed')
  ok(go(s,'b','a7','a6'));for(const [a,b,c,d] of [['a3','a4','a6','a5'],['b2','b3','b7','b6']]){clear(s);assert(s.arc.holes.length);ok(go(s,'w',a,b));clear(s);ok(go(s,'b',c,d))}
  assert(!s.arc.holes.length);clear(s);ok(go(s,'w','h2','h3'));clear(s);ok(go(s,'b','e7','e5'))
  // Portal: both players, safe exits only, blocked when the far end is taken
- s=table(null,[PORTAL],[]);assert(use(s,'w',PORTAL,{squares:['e4','e4']}));assert(use(s,'w',PORTAL,{squares:['e4','e2']}));assert(use(s,'w',PORTAL,{square:'e4'}));ok(use(s,'w',PORTAL,{squares:['e4','c5']}))
+ s=table(null,[PORTAL],[]);assert(use(s,'w',PORTAL,{squares:['e4','e4']}));assert(use(s,'w',PORTAL,{squares:['e4','e2']}));assert(use(s,'w',PORTAL,{square:'e4'}));assert(use(s,'w',PORTAL,{squares:['e4','c5']}),'not in line');assert(use(s,'w',PORTAL,{squares:['e4','e8']}));assert(!C.aims(load(s.arc.fen),PORTAL,{},'a3').includes('a7'));ok(use(s,'w',PORTAL,{squares:['e4','c6']}));s.arc.portals[0].squares=['e4','c5']
  ok(go(s,'w','e2','e4'));assert(!at(s).get('e4'));assert.equal(at(s).get('c5').type,'p');assert.equal(s.arc.last.exit,'c5');clear(s)
  ok(go(s,'b','b7','b6'));clear(s);ok(go(s,'w','d2','d3'));clear(s);ok(go(s,'b','b6','c5'));assert.equal(at(s).get('e4').type,'p');assert.equal(at(s).get('e4').color,'b');assert(!at(s).get('c5'))
  assert(!lst('3r2k1/8/8/8/8/8/8/4K3 w - - 0 1',null,{portal:[['e2','d5']]}).some(m=>m.startsWith('e1e2')),'never out into check')
@@ -329,7 +330,7 @@ console.log('Random starts passed')
    if(Math.random()<.35&&me.hand.length<5){const extra=25+Math.random()*6|0;a.hands[side].push(extra);me.hand.push(extra)}
    const board=load(me.fen,me.pits),ctx=situation(board,me.hand,me),spells=me.hand.map((_,i)=>i).filter(i=>deck[me.hand[i]][1]==='*'&&canPlay(board,me.hand,[i],ctx)),plays=[]
    if(options(board,null,ctx).length)plays.push([]);me.hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&options(board,[id],ctx).length)plays.push([i],[i])})
-   if(spells.length&&(Math.random()<.5||!plays.length)){const i=any(spells),l=C.aims(board,me.hand[i],ctx).sort(()=>Math.random()-.5),r=playArc(t,side,{use:i,pick:0,square:l[0],squares:l.slice(0,2)});assert.equal(r,undefined,deck[me.hand[i]][0]+' '+r);continue}
+   if(spells.length&&(Math.random()<.5||!plays.length)){const i=any(spells),l=C.aims(board,me.hand[i],ctx).sort(()=>Math.random()-.5),r=playArc(t,side,{use:i,pick:0,square:l[0],squares:pairUp(C,board,me.hand[i],ctx,l[0])});assert.equal(r,undefined,deck[me.hand[i]][0]+' '+r);continue}
    if(!plays.length)break
    const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>me.hand[i]):null,ctx)),r=playArc(t,side,{slots,move:m});assert.equal(r,undefined,JSON.stringify([a.fen,me.pits,me.portal,slots.map(i=>me.hand[i]),m,r]));if(m.exit)warps++}}
  console.log('Six cards and Bullet passed',{warps,skips})
@@ -373,7 +374,7 @@ console.log('Random starts passed')
    if(a.burner){burns++;if(me.coins>=me.skipPrice&&Math.random()<.5){skips++;ok(playArc(t,side,{skip:true}))}else ok(playArc(t,side,{discard:0}));continue}
    const board=load(me.fen,me.pits),ctx=situation(board,me.hand,me),spells=me.hand.map((_,i)=>i).filter(i=>deck[me.hand[i]][1]==='*'&&canPlay(board,me.hand,[i],ctx)),plays=[]
    if(options(board,null,ctx).length)plays.push([]);me.hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&options(board,[id],ctx).length)plays.push([i])})
-   if(spells.length&&(Math.random()<.3||!plays.length)){const C=await import('./src/cards.mjs'),i=any(spells),l=C.aims(board,me.hand[i],ctx).sort(()=>Math.random()-.5);ok(playArc(t,side,{use:i,pick:0,square:l[0],squares:l.slice(0,2)}));continue}
+   if(spells.length&&(Math.random()<.3||!plays.length)){const C=await import('./src/cards.mjs'),i=any(spells),l=C.aims(board,me.hand[i],ctx).sort(()=>Math.random()-.5);ok(playArc(t,side,{use:i,pick:0,square:l[0],squares:pairUp(C,board,me.hand[i],ctx,l[0])}));continue}
    if(!plays.length)break
    const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>me.hand[i]):null,ctx));ok(playArc(t,side,{slots,move:m}))}
   if(t.end)ends++}
@@ -450,7 +451,7 @@ console.log('Random starts passed')
    const now=V(t,side),board=load(now.fen,now.pits),ctx=situation(board,now.hand,now),plays=[]
    if(options(board,null,ctx).length)plays.push([]);now.hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&options(board,[id],ctx).length)plays.push([i])})
    const spells=now.hand.map((_,i)=>i).filter(i=>deck[now.hand[i]][1]==='*'&&canPlay(board,now.hand,[i],ctx)),C=await import('./src/cards.mjs')
-   if(spells.length&&(Math.random()<.4||!plays.length)){const i=any(spells),l=C.aims(board,now.hand[i],ctx).sort(()=>Math.random()-.5);ok(playArc(t,side,{use:i,pick:0,square:l[0],squares:l.slice(0,2)}));continue}
+   if(spells.length&&(Math.random()<.4||!plays.length)){const i=any(spells),l=C.aims(board,now.hand[i],ctx).sort(()=>Math.random()-.5);ok(playArc(t,side,{use:i,pick:0,square:l[0],squares:pairUp(C,board,now.hand[i],ctx,l[0])}));continue}
    if(!plays.length)break
    const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>now.hand[i]):null,ctx));ok(playArc(t,side,{slots,move:m}))
    for(const c of ['w','b'])if(a.news?.[c]&&!a.news[c].seen){a.news[c].seen=1;a.news[c].won?won++:lost++}}}

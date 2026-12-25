@@ -173,7 +173,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  // An aimed spell lights up the pieces it can be cast on.
  const aiming=spell!=null&&aimed(hand[spell])
  const linking=aiming&&hand[spell]===PORTAL
- const moves=useMemo(()=>aiming?linking&&from?aims(board,PORTAL,ctx).filter(to=>to!==from).map(to=>({from,to})):aims(board,hand[spell],ctx).map(from=>({from,to:null})):spell!=null?[]:options(board,slots.length?slots.map(i=>hand[i]):null,ctx),[board,slots,hand,ctx,spell,aiming,linking&&from])
+ const moves=useMemo(()=>aiming?linking&&from?aims(board,PORTAL,ctx,from).map(to=>({from,to})):aims(board,hand[spell],ctx).map(from=>({from,to:null})):spell!=null?[]:options(board,slots.length?slots.map(i=>hand[i]):null,ctx),[board,slots,hand,ctx,spell,aiming,linking&&from])
  const available=useMemo(()=>spell!=null&&(coined||hand[spell]!==COIN)?[]:extensions(hand,slots).filter(i=>canPlay(board,hand,[...slots,i],ctx)),[board,slots,hand,ctx,spell])
  const played=last?.ids??(last?.id!=null?[last.id]:[])
  const end=arc?room.end:timedOut?names[other]+' wins on time':game.end

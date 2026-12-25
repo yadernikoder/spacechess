@@ -89,7 +89,7 @@ export async function think(arc,side,level,fish,blind){
  }
  if(spell(PORTAL)>=0&&Math.random()<.35){
   // One end within reach of his own pieces, the other deep in the enemy's half.
-  const spots=aims(board,PORTAL,now),reach=new Set(plain.map(m=>m.to)),near=spots.filter(s=>reach.has(s)),far=spots.filter(s=>side==='w'?s[1]>'4':s[1]<'5'),a=any(near.length?near:spots),b=any(far.filter(s=>s!==a))
+  const spots=aims(board,PORTAL,now),reach=new Set(plain.map(m=>m.to)),near=spots.filter(s=>reach.has(s)),far=spots.filter(s=>side==='w'?s[1]>'4':s[1]<'5'),a=any(near.length?near:spots),b=a&&any(aims(board,PORTAL,now,a).filter(s=>far.includes(s)))
   if(a&&b)return {use:spell(PORTAL),squares:[a,b]}
  }
  if(spell(PEEK)>=0)return {use:spell(PEEK),pick:Math.floor(Math.random()*arc.hands[side==='w'?'b':'w'].length)}

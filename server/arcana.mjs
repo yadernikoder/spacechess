@@ -1,5 +1,5 @@
 import {Chess} from '../chess.js'
-import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,aims,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,LOTS,GAVEL,RAISE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
+import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,LOTS,GAVEL,RAISE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
 // With preget every card is drawn at the end of one's own turn instead, in the open, so both start with three.
@@ -397,12 +397,19 @@ function act(s,side,body){
   const i=body.use,id=hand[i]
   if(!Number.isInteger(i)||!isSpell(id)||!canPlay(board,hand,[i],now))return 'Invalid card'
   if(aimed(id)){
-   const spots=aims(board,id,now),want=id===PORTAL?body.squares:[body.square]
+   const spots=aims(board,id===PORTAL?HOLE:id,now),want=id===PORTAL?body.squares:[body.square]
    if(!Array.isArray(want)||want.length!==(id===PORTAL?2:1)||want[0]===want[1])return 'Choose a square'
    if(want.some(q=>!spots.includes(q))){
     // The square only looked empty.
     if(a.ghost&&a.ghost.side!==side&&want.includes(a.ghost.square)&&(id===PORTAL||id===HOLE))return spooked()
     return 'Choose a square'
+   }
+   if(id===PORTAL){
+    const way=between(...want)?.filter(q=>board.get(q))
+    if(!way)return 'Choose a square in line'
+    // Only a ghost he cannot see is in the way.
+    if(a.ghost&&a.ghost.side!==side&&way.length===1&&way[0]===a.ghost.square)return spooked()
+    if(way.length)return 'A piece is in the way'
    }
   }
   const foe=a.hands[side==='w'?'b':'w'],pick=!reaches(id)?null:a.open||body.pick!=null?body.pick:Math.floor(Math.random()*foe.length)

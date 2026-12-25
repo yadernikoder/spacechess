@@ -39,7 +39,7 @@ const swapCards=(cards,at,...rest)=>({cards,frames:[...pick(at,1),...rest.map(f=
 const hers={h1:[.5,.1,'back'],h2:[2.5,.1,'back']}
 export const films={
  pawnRush:show(2,'p',[2,4],[[2,0]],[2,0]),
- private:(()=>{const G=[[0,1],[4,3]],s={a:[0,4],b:[4,0]},x={gates:G,own:true,hole:[[2,2]],used:true};return {men:{a:['r','w'],b:['r','b']},frames:[...pick(s),{at:s,...x,ms:1000},{at:{a:[0,1],b:[4,0]},...x},{at:{a:[4,3],b:[4,0]},...x,warp:'a',ms:900},{at:{a:[4,3],b:[0,0]},...x},{at:{a:[4,3],b:[0,1]},...x,no:[0,1],shake:'b',ms:1700}]}})(),
+ private:(()=>{const G=[[0,1],[4,1]],s={a:[0,4],b:[4,0]},x={gates:G,own:true,hole:[[2,2]],used:true};return {men:{a:['r','w'],b:['r','b']},frames:[...pick(s),{at:s,...x,ms:1000},{at:{a:[0,1],b:[4,0]},...x},{at:{a:[4,1],b:[4,0]},...x,warp:'a',ms:900},{at:{a:[4,1],b:[0,0]},...x},{at:{a:[4,1],b:[0,1]},...x,no:[0,1],shake:'b',ms:1700}]}})(),
  guard:(()=>{const s={k:[2,4],q:[1,4],r:[2,0]},t={k:[1,4],q:[2,4],r:[2,0]};return {men:{k:['k','w'],q:['q','w'],r:['r','b']},frames:[...pick(s),{at:s,used:true,marks:[[2,1],[2,2],[2,3],[2,4]],ms:900},{at:t,used:true,ms:900},{at:t,used:true,armor:'q',ms:900},{at:{...t,r:[2,3]},used:true,armor:'q'},{at:{...t,r:[2,3]},used:true,armor:'q',shake:'r',no:[2,3],ms:1500}]}})(),
  fortress:(()=>{const s={r:[1,3],n:[3,1]},x={ice:'n',armor:'r',used:true};return {men:{r:['r','w'],n:['q','b']},frames:[...pick(s),{at:s,...x,ms:900},{at:s,...x,turn:1,shake:'n',ms:1200},{at:s,...x,turn:2,shake:'n',ms:1500},{at:s,used:true,ms:1000}]}})(),
  coin:{coins:true,frames:[...pick({}),{at:{},used:true,toss:true,ms:1000},{at:{},used:true,done:true,ms:2400}]},
@@ -62,7 +62,7 @@ export const films={
  21:solo({r:['r','w'],n:['n','w']},{r:[0,4],n:[3,1]},{at:{r:[0,4],n:[3,1]},marks:[[0,4],[3,1]]},{at:{r:[3,1],n:[0,4]},ms:1600}),
  23:solo({p:['p','w'],r:['r','b']},{p:[1,3],r:[4,0]},{at:{p:[1,3],r:[4,0]},ghost:'p'},{at:{p:[1,2],r:[4,0]},ghost:'p'},{at:{p:[1,1],r:[4,0]},ghost:'p',ms:1400}),
  25:(()=>{const s={k:[2,4],q:[1,4],r:[2,0]};return solo({k:['k','w'],q:['q','w'],r:['r','b']},s,{at:s,marks:[[2,1],[2,2],[2,3],[2,4]]},{at:{k:[1,4],q:[2,4],r:[2,0]},ms:1600})})(),
- 26:(()=>{const G=[[0,1],[4,3]],s={a:[0,4],b:[4,0]},x={gates:G};return solo({a:['r','w'],b:['b','b']},s,{at:s,...x},{at:{...s,a:G[0]},...x,ms:800},{at:{...s,a:G[1]},...x,warp:'a'},{at:{a:[2,3],b:[4,0]},...x},{at:{a:[2,3],b:G[1]},...x,ms:800},{at:{a:[2,3],b:G[0]},...x,warp:'b',ms:1500})})(),
+ 26:(()=>{const G=[[0,1],[4,1]],s={a:[0,4],b:[2,3]},x={gates:G};return solo({a:['r','w'],b:['b','b']},s,{at:s,...x},{at:{...s,a:G[0]},...x,ms:800},{at:{...s,a:G[1]},...x,warp:'a'},{at:{a:[4,4],b:[2,3]},...x},{at:{a:[4,4],b:G[1]},...x,ms:800},{at:{a:[4,4],b:G[0]},...x,warp:'b',ms:1500})})(),
  27:solo({r:['r','w'],n:['n','w']},{r:[1,4],n:[1,1]},{at:{r:[1,4],n:[1,1]},marks:[[1,1]]},{at:{r:[1,1]},ms:800},{at:{r:[1,1]},tag:'+2',ms:1600}),
  28:{men:{n:['n','b'],r:['r','w']},frames:[{at:{n:[3,1],r:[2,4]},lift:0},{at:{n:[1,0],r:[2,4]},lift:0},{at:{n:[1,0],r:[2,4]},lift:1},{at:{n:[1,0],r:[2,4]},lift:1,used:true,marks:[[1,2],[3,2],[0,3],[4,3]],ms:1300},{at:{n:[1,0],r:[3,2]},used:true,ms:1600}]},
  29:solo({r:['r','b']},{r:[2,0]},{at:{r:[2,0]},hole:[[2,2]]},{at:{r:[2,1]},hole:[[2,2]],ms:700},{at:{r:[2,1]},hole:[[2,2]],shake:'r',no:[2,2],ms:1600}),
