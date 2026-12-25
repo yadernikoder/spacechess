@@ -1,10 +1,10 @@
 import {Chess} from '../chess.js'
-import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,look,isFake,disguise,secret,aimed,aims,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
+import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,aims,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
 // With preget every card is drawn at the end of one's own turn instead, in the open, so both start with three.
 export function initial(timed=false,open=false,preget=false){
- const deal=n=>{let hand=[];while(hand.length<n)hand=draw(hand,undefined,timed);return hand}
+ const deal=n=>{let hand=[];while(hand.length<n)hand=draw(hand,undefined,timed,open||preget);return hand}
  const start={fen:new Chess().fen(),hands:{w:[],b:[]}}
  return {bets:{w:{choices:promises(start,'w')},b:{choices:promises(start,'b')}},open:open||preget,...(preget?{preget}:{}),fen:new Chess().fen(),hands:{w:deal(3),b:deal(preget?3:2)},discard:false,timed,history:[]}
 }
@@ -31,7 +31,7 @@ export function glimpse(a,side){
  const f=board.fen().split(' ');f[3]='-'
  return f.join(' ')
 }
-export const context=(a,side=a.fen.split(' ')[1])=>({rival:a.hands[foeOf(side)].length,shield:a.shield,past:rewind(a)?2:0,extra:!!a.extra,bonus:!!a.bonus,timed:!!a.timed,veil:a.veil,
+export const context=(a,side=a.fen.split(' ')[1])=>({rival:a.hands[foeOf(side)].length,open:!!a.open,shield:a.shield,past:rewind(a)?2:0,extra:!!a.extra,bonus:!!a.bonus,timed:!!a.timed,veil:a.veil,
  portal:a.portals?.some(p=>!p.own||p.side===turnOf(a))?a.portals.filter(p=>!p.own||p.side===turnOf(a)).map(p=>p.squares):undefined,linked:!!a.portals?.some(p=>p.side===side),gates:a.portals?.length?a.portals:undefined,pits:a.holes?.length?a.holes.map(h=>h.square):undefined,dug:!!a.holes?.some(h=>h.side===side),armor:a.armor&&a.armor.side!==turnOf(a)?a.armor.square:undefined,shell:a.armor?.square,echo:a.trace?.[foeOf(side)],
  ice:a.ice?.side===a.fen.split(' ')[1]?a.ice.square:undefined,frost:a.ice?.square,chilled:!!a.ice,haunts:a.ghost?.side===side,ghost:a.ghost?.side===side?a.ghost:undefined,
  ban:a.rule?.[a.fen.split(' ')[1]]?.id===BAN&&a.fen.split(' ')[1]===side?a.rule[side].piece:undefined,nope:!!a.undo&&a.undo.color!==side,copy:a.played?.[foeOf(side)]})
@@ -43,7 +43,7 @@ export function publicArc(s,side){
  // The enemy's cards leave the server only when the host chose open hands. Secrets never do.
  const mine=a.rule?.[side],his=a.rule?.[foeOf(side)]
  return {...context(a,side),rev:a.rev||0,coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.rolls),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),last:last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
-  market:a.market&&{...a.market,ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bribePrice:a.open?undefined:rollPrice(a.bribes?.[side]),bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],drawn:a.drawn?.side===side&&!a.market?a.drawn.id:undefined,
+  market:a.market&&{...a.market,ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],drawn:a.drawn?.side===side&&!a.market?a.drawn.id:undefined,
   rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color}:cast,ply:s.moves.length}
 }
 const full={w:'White',b:'Black'}
@@ -78,7 +78,7 @@ function visit(a){
  const rounds=Math.min(a.moved.w,a.moved.b)
  if(!rounds||rounds%VISIT||a.marketed===rounds)return
  const ids=new Set()
- while(ids.size<3)ids.add(draw([],undefined,a.timed)[0])
+ while(ids.size<3)ids.add(draw([],undefined,a.timed,a.open)[0])
  a.marketed=rounds;a.market={n:rounds,ends:Date.now()+HAGGLE+ARRIVE,out:{},cards:[...ids].map(id=>({id,price:askPrice(id)}))}
 }
 // He packs up once both are out, once everything is gone, or when his patience is.
@@ -112,16 +112,6 @@ function haggle(s,side,{buy:i,burn,market:n,swap,out}){
   if(m.cards.every(c=>c.sold))m.ends=Math.min(m.ends,Date.now()+5000)
  }
  if(m.out.w&&m.out.b||m.cards.every(c=>c.sold&&(c.burned||m.out[c.sold])))pack(s)
-}
-// Money under the table shows one hidden card. The other player notices which one was looked at.
-function bribe(a,side,slot){
- const card=a.hands[foeOf(side)][slot],price=rollPrice(a.bribes?.[side])
- if(a.open)return 'Nothing is hidden'
- if(!Number.isInteger(slot)||card===undefined)return 'Choose a card'
- if((a.coins?.[side]||0)<price)return 'Not enough bishoops'
- earn(a,side,-price)
- a.bribes={...a.bribes,[side]:(a.bribes?.[side]||0)+1}
- a.peek={n:(a.peek?.n||0)+1,side,slot,card:look(card)}
 }
 // Three promises, one of each kind: hard, very hard and crazy. Nothing the very next move could settle.
 function promises(a,side){
@@ -164,7 +154,7 @@ function deed(a,side,kind,arg,by=1){
 // A bonus card, or its price when the hand has no room for it.
 function bonus(a,side){
  if(a.rule?.[side]?.id===CHESS||a.hands[side].length>=5)earn(a,side,CASH)
- else a.hands[side]=draw(a.hands[side],undefined,a.timed)
+ else a.hands[side]=draw(a.hands[side],undefined,a.timed,a.open)
 }
 function answer(s,side,yes){
  const a=s.arc,deal=a.offer?.[side]
@@ -183,7 +173,7 @@ function reroll(a,side,i){
  if((a.coins?.[side]||0)<price)return 'Not enough bishoops'
  earn(a,side,-price);a.rolls=(a.rolls||0)+1
  let next=hand[i]
- while(next===hand[i])next=draw([],undefined,a.timed)[0]
+ while(next===hand[i])next=draw([],undefined,a.timed,a.open)[0]
  a.hands[side]=hand.map((v,k)=>k===i?next:v)
 }
 // A bought card is shown first. It then replaces one in the hand, or burns for its ashes.
@@ -192,7 +182,7 @@ function lift(a,side){
  if(!hand.length)return 'Choose a card'
  if((a.coins?.[side]||0)<price)return 'Not enough bishoops'
  earn(a,side,-price);a.rolls=(a.rolls||0)+1
- let next;do next=draw([],undefined,a.timed)[0];while(hand.includes(next))
+ let next;do next=draw([],undefined,a.timed,a.open)[0];while(hand.includes(next))
  a.drawn={side,id:next}
 }
 function settleDrawn(a,side,i){
@@ -214,9 +204,9 @@ function take(a,side,discard){
   a.plant={...a.plant,[side]:a.plant[side]-1}
   return [...next,disguise()]
  }
- return draw(hand,discard,a.timed)
+ return draw(hand,discard,a.timed,a.open)
 }
-const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portals','armor','trace','skips','drawn','run','burner','bets','bribes']
+const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portals','armor','trace','skips','drawn','run','burner','bets']
 const snap=a=>structuredClone(Object.fromEntries(kept.map(k=>[k,a[k]])))
 // Nope: back to the moment before the enemy's card. His card is spent, and it is his turn again.
 function nope(s,side,slot){
@@ -326,7 +316,6 @@ function act(s,side,body){
   const error=body.reroll===true?lift(a,side):reroll(a,side,body.reroll);if(!error)seal();return error
  }
  if(body.buy!=null||body.burn!=null||body.out)return 'The dealer is gone'
- if(body.bribe!=null)return bribe(a,side,body.bribe)
  if(side!==actor(a))return 'Wait for your turn'
  if(body.bet!=null)return a.burner||a.offer?.[side]?'Not now':wager(a,side,body.bet,body.stake)
  if(body.rule!=null){const error=answer(s,side,body.rule===true);if(!error)seal();return error}
@@ -376,8 +365,8 @@ function act(s,side,body){
     return 'Choose a square'
    }
   }
-  const foe=a.hands[side==='w'?'b':'w'],pick=!grabs(id)?null:a.open?body.pick:Math.floor(Math.random()*foe.length)
-  if(grabs(id)&&(!Number.isInteger(pick)||foe[pick]===undefined))return 'Choose a card'
+  const foe=a.hands[side==='w'?'b':'w'],pick=!reaches(id)?null:a.open||body.pick!=null?body.pick:Math.floor(Math.random()*foe.length)
+  if(reaches(id)&&(!Number.isInteger(pick)||foe[pick]===undefined))return 'Choose a card'
   const boost=body.boost
   if(boost!=null&&(id!==COIN||boost===i||hand[boost]!==DOUBLE))return 'Invalid cards'
   acted()
@@ -401,6 +390,8 @@ function act(s,side,body){
    if(id===YOINK)a.hands[side].push(card)
    Object.assign(a.cast,{slot:pick,card:look(card)})
   }
+  // The other player notices which card was looked at.
+  if(id===PEEK){a.cast.slot=pick;a.peek={n:(a.peek?.n||0)+1,side,slot:pick,card:look(foe[pick])}}
   if(id===TIMER)a.veil={side:side==='w'?'b':'w',left:5}
   if(id===GOLDEN)a.shield=side
   if(id===REDO){

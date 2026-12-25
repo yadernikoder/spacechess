@@ -1,4 +1,4 @@
-import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,passed,aims,BAN,CHESS,rollPrice,WORTH as keep,isFake,look} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,PEEK,passed,aims,BAN,CHESS,rollPrice,WORTH as keep,isFake,look} from './cards.mjs'
 import {context,mayRoll} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
 const any=list=>list[Math.floor(Math.random()*list.length)]
@@ -62,7 +62,6 @@ export async function think(arc,side,level,fish,blind){
   const i=deals.map((b,i)=>({i,v:((b.arg==='q'?.1:b.arg==='r'?.18:odds[b.kind])||0)*b.pays+Math.random()*.4})).sort((a,b)=>b.v-a.v)[0].i
   return {bet:i,stake:coins>=200?50:coins>=90?25:10}
  }
- if(!arc.open&&arc.hands[side==='w'?'b':'w'].length&&coins>=rollPrice(arc.bribes?.[side])*3&&Math.random()<.12)return {bribe:Math.floor(Math.random()*arc.hands[side==='w'?'b':'w'].length)}
  const now=situation(board,hand,context(arc,side)),spell=id=>{const i=hand.indexOf(id);return i>=0&&canPlay(board,hand,[i],now)?i:-1}
  const depth=Math.max(1,blind?Math.ceil(skill.depth/3):skill.depth),ms=blind?skill.ms/3:skill.ms
  const plain=options(board,null,now),crown=plain.find(m=>m.crown)
@@ -93,11 +92,12 @@ export async function think(arc,side,level,fish,blind){
   const spots=aims(board,PORTAL,now),reach=new Set(plain.map(m=>m.to)),near=spots.filter(s=>reach.has(s)),far=spots.filter(s=>side==='w'?s[1]>'4':s[1]<'5'),a=any(near.length?near:spots),b=any(far.filter(s=>s!==a))
   if(a&&b)return {use:spell(PORTAL),squares:[a,b]}
  }
+ if(spell(PEEK)>=0)return {use:spell(PEEK),pick:Math.floor(Math.random()*arc.hands[side==='w'?'b':'w'].length)}
  for(const id of [YOINK,SABOTAGE])if(spell(id)>=0){
-  // He may only choose when hands are open. Otherwise the table picks for him.
-  const foe=arc.hands[side==='w'?'b':'w'];let pick=0
+  // With hidden hands he has to guess.
+  const foe=arc.hands[side==='w'?'b':'w'];let pick=Math.floor(Math.random()*foe.length)
   if(arc.open)foe.forEach((v,i)=>{if(keep[v]>keep[foe[pick]])pick=i})
-  return {use:spell(id),...(arc.open?{pick}:{})}
+  return {use:spell(id),pick}
  }
  const orders=[]
  const chain=slots=>{for(const i of extensions(hand,slots)){

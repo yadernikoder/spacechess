@@ -51,8 +51,8 @@ export async function handleGame(db,id,body){
  if(t?.start){t[turn]=Math.max(0,t[turn]-elapsed);t.start=s.end?0:now}
  turn=waited();elapsed=0;changed=true
  }
- // The dealer and the bribe are first come, first served, whoever's turn it is.
- const loose=!!s.arc&&action==='move'&&(body.buy!=null||body.burn!=null||body.out!=null||body.bribe!=null||body.place!=null),count=s.moves.length
+ // The dealer is first come, first served, whoever's turn it is.
+ const loose=!!s.arc&&action==='move'&&(body.buy!=null||body.burn!=null||body.out!=null||body.place!=null),count=s.moves.length
  const timeout=t?.start&&elapsed>=t[turn]&&!s.end
  if(timeout||action==='move'||action==='resign'){
  if(!s.b||s.end||(!timeout&&!loose&&s.moves.length!==ply))return error('Game changed. Try again.')

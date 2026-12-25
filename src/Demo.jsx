@@ -66,5 +66,6 @@ export const films={
  27:solo({r:['r','w'],n:['n','w']},{r:[1,4],n:[1,1]},{at:{r:[1,4],n:[1,1]},marks:[[1,1]]},{at:{r:[1,1]},ms:800},{at:{r:[1,1]},tag:'+2',ms:1600}),
  28:{men:{n:['n','b'],r:['r','w']},frames:[{at:{n:[3,1],r:[2,4]},lift:0},{at:{n:[1,0],r:[2,4]},lift:0},{at:{n:[1,0],r:[2,4]},lift:1},{at:{n:[1,0],r:[2,4]},lift:1,used:true,marks:[[1,2],[3,2],[0,3],[4,3]],ms:1300},{at:{n:[1,0],r:[3,2]},used:true,ms:1600}]},
  29:solo({r:['r','b']},{r:[2,0]},{at:{r:[2,0]},hole:[[2,2]]},{at:{r:[2,1]},hole:[[2,2]],ms:700},{at:{r:[2,1]},hole:[[2,2]],shake:'r',no:[2,2],ms:1600}),
- 30:(()=>{const s={n:[2,4],r:[2,0]};return solo({n:['n','w'],r:['r','b']},s,{at:s,armor:'n'},{at:{n:[2,4],r:[2,3]},armor:'n'},{at:{n:[2,4],r:[2,3]},armor:'n',shake:'r',no:[2,3],ms:1600})})()
+ 30:(()=>{const s={n:[2,4],r:[2,0]};return solo({n:['n','w'],r:['r','b']},s,{at:s,armor:'n'},{at:{n:[2,4],r:[2,3]},armor:'n'},{at:{n:[2,4],r:[2,3]},armor:'n',shake:'r',no:[2,3],ms:1600})})(),
+ 31:swapCards({h1:3,h2:5},hers,{at:{h1:hers.h1,h2:[2.5,.45]},ms:2000},{at:hers,ms:900})
 }

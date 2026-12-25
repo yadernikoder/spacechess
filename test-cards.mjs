@@ -400,7 +400,7 @@ console.log('Random starts passed')
  let s=table(null,[],[]);shuffle(s,VISIT*2-1);assert(!s.arc.market);s.arc.rule={w:{id:BULLET,left:9}};shuffle(s,1);const m=V(s,'w').market;assert.equal(m.cards.length,3);assert.equal(new Set(m.cards.map(c=>c.id)).size,3);assert(m.endsIn>30000&&m.ends===undefined);assert(!s.arc.due,'the fuse waits too')
  s.arc.hands={w:[],b:[]};s.arc.coins={w:200,b:200};const n=m.n,rich=()=>{s.arc.coins={w:200,b:200}}
  // Everything else waits
- assert.equal(go(s,'w','e2','e4'),'The dealer is here');assert(playArc(s,'w',{reroll:0}));assert(playArc(s,'b',{bribe:0}));assert(playArc(s,'w',{bet:0,stake:5}))
+ assert.equal(go(s,'w','e2','e4'),'The dealer is here');assert(playArc(s,'w',{reroll:0}));assert(playArc(s,'w',{bet:0,stake:5}))
  assert(playArc(s,'b',{buy:0,market:99}));ok(playArc(s,'b',{buy:0,market:n}));assert.deepEqual(s.arc.hands.b,[m.cards[0].id]);assert.equal(s.arc.coins.b,200-m.cards[0].price);assert.equal(playArc(s,'w',{buy:0,market:n}),'Already sold')
  s.arc.hands.w=[1,2,3,4,5];assert.equal(playArc(s,'w',{buy:1,market:n}),'Choose a card to swap');assert(playArc(s,'w',{buy:1,market:n,swap:7}));ok(playArc(s,'w',{buy:1,market:n,swap:2}));assert.deepEqual(s.arc.hands.w,[1,2,4,5,m.cards[1].id]);assert.equal(s.arc.coins.w,200-m.cards[1].price+10,'the swapped card pays');assert.equal(V(s,'b').market.cards[1].sold,'w')
  s.arc.coins.w=0;s.arc.hands.w=[];assert.equal(playArc(s,'w',{buy:2,market:n}),'Not enough bishoops');ok(playArc(s,'w',{out:true,market:n}));rich();assert.equal(playArc(s,'w',{buy:2,market:n}),'You are out');assert(s.arc.market)
@@ -414,8 +414,8 @@ console.log('Random starts passed')
  s.arc.hands.w=[1,2,3,4,5];const had=s.arc.coins.w;ok(playArc(s,'w',{buy:1,market:n,swap:5}));assert.deepEqual(s.arc.hands.w,[1,2,3,4,5]);assert.equal(s.arc.coins.w,had+10-m2.cards[1].price);assert(playArc(s,'w',{buy:2,market:n,swap:6}));ok(playArc(s,'w',{buy:2,market:n,swap:5}));assert(!s.arc.market,'nothing left at all')
  s=visitNow();assert(!expire(s));assert(!expire(s,s.arc.market.ends+500));assert(expire(s,s.arc.market.ends+900));assert(!s.arc.market);assert.equal(s.moves.length%2,0,'nobody loses a turn');assert(!expire(s,Date.now()+1e6))
  // Bribe
- s=table(null,[1],[2,122]);s.arc.coins={w:70,b:0};ok(playArc(s,'w',{bribe:1}));assert.equal(V(s,'w').peek.card,22);assert.equal(V(s,'b').peek.card,undefined);assert.equal(V(s,'b').peek.slot,1);assert.equal(s.arc.coins.w,50);assert.equal(V(s,'w').bribePrice,40)
- assert(playArc(s,'w',{bribe:5}));assert(playArc(s,'b',{bribe:0}),'no money');assert(!JSON.stringify(V(s,'b')).includes('122'));s.arc.open=true;assert(playArc(s,'w',{bribe:0}));assert.equal(V(s,'w').bribePrice,undefined)
+ s=table(null,[31,15,16],[2,122,4,5]);assert(playArc(s,'w',{use:0,pick:9}));ok(playArc(s,'w',{use:0,pick:1}));assert.equal(V(s,'w').peek.card,22);assert.equal(V(s,'b').peek.card,undefined);assert.equal(V(s,'b').peek.slot,1);assert.equal(s.arc.hands.b.length,4);assert(!JSON.stringify(V(s,'b')).includes('122'))
+ ok(playArc(s,'w',{use:0,pick:2}));assert.deepEqual(s.arc.hands.w,[16,4]);ok(playArc(s,'w',{use:0,pick:0}));assert.deepEqual(s.arc.hands.b,[122,5]);s=table(null,[31],[2]);s.arc.open=true;assert(playArc(s,'w',{use:0,pick:0}),'nothing is hidden')
  // Bets
  const bet=(fen,choice,stake=25)=>{const s=table(fen,[],[]);s.arc.coins={w:100,b:100};s.arc.bets={w:{choices:[choice]}};ok(playArc(s,'w',{bet:0,stake}));assert.equal(s.arc.coins.w,100-stake);return s}
  const free=s=>{s.arc.hands={w:[],b:[]};s.arc.discard=false;s.arc.offer={}},step=(s,side,a,b)=>{free(s);ok(go(s,side,a,b))}
@@ -436,13 +436,12 @@ console.log('Random starts passed')
  // One of each kind, and never something within reach already
  for(let i=0;i<300;i++){s=table('rnb1kbnr/pppp1ppp/8/4p1q1/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 3',[],[1,2]);ok(go(s,'b','a7','a6'));const c=V(s,'w').bets.choices;assert.deepEqual(c.map(b=>b.pays),[2,3,5]);assert(!c.some(b=>b.arg==='q'),'the queen is already hanging')}
  // Storm: nobody goes into debt, hands stay legal, both sides grab at any time
- let bought=0,bribed=0,won=0,lost=0
+ let bought=0,won=0,lost=0
  for(let g=0;g<14;g++){const {actor}=await import('./server/arcana.mjs'),t={arc:initial(true,false,g%3===0),moves:[]};if(g%2)t.arc.open=false;let n=0
   while(!t.end&&n++<260){const a=t.arc;a.coins??={w:60,b:60};const side=actor(a),me=V(t,side),any=l=>l[Math.random()*l.length|0]
    assert(a.coins.w>=0&&a.coins.b>=0,'debt');assert(a.hands.w.length<6&&a.hands.b.length<6)
    if(a.market){const c=any(['w','b']),v=V(t,c),i=v.market.cards.findIndex(k=>!k.sold&&k.price<=v.coins);if(v.market.out[c])continue;if(i>=0&&v.rule?.id!==CHESS&&Math.random()<.7){ok(playArc(t,c,{buy:i,market:v.market.n,swap:0}));bought++}else if(v.market.cards.some(k=>k.sold===c&&!k.burned)&&Math.random()<.5){const b=v.market.cards.findIndex(k=>k.sold===c&&!k.burned),r=playArc(t,c,{burn:b,market:v.market.n});assert(!r||!a.hands[c].includes(v.market.cards[b].id),r)}else ok(playArc(t,c,{out:true,market:v.market.n}));continue}
-   for(const c of ['w','b']){const v=V(t,c)
-    if(v.bribePrice&&v.rival&&a.coins[c]>=v.bribePrice&&Math.random()<.05){ok(playArc(t,c,{bribe:0}));bribed++}}
+   for(const c of ['w','b']){const v=V(t,c)}
    if(a.due&&Math.random()<.2){const {expire}=await import('./server/arcana.mjs');expire(t,a.due+1000);continue}
    if(me.offer&&!a.burner){ok(playArc(t,side,{rule:Math.random()<.8}));continue}
    if(a.discard){ok(playArc(t,side,{discard:0}));continue}
@@ -454,7 +453,7 @@ console.log('Random starts passed')
    if(!plays.length)break
    const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>now.hand[i]):null,ctx));ok(playArc(t,side,{slots,move:m}))
    for(const c of ['w','b'])if(a.news?.[c]&&!a.news[c].seen){a.news[c].seen=1;a.news[c].won?won++:lost++}}}
- assert(bought&&bribed&&won&&lost);console.log('Market, bets and bribes passed',{bought,bribed,won,lost})
+ assert(bought&&won&&lost);console.log('Market, bets and bribes passed',{bought,won,lost})
 }
 
 {// A bought card is shown first, then replaces one or burns

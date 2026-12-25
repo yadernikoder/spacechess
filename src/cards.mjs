@@ -17,8 +17,8 @@ export const deck=[
  ['Golden King','*',null,'While in check: move any piece. Your king can’t be eaten next turn.'],
  ['Flip a Coin','*',null,'Heads: two moves in a row. Tails: your turn is skipped.'],
  ['Equals','k','q','Your king moves like a queen.'],
- ['Yoink!','*',null,'Steal a random card from your enemy. With open hands, you pick it.'],
- ['Sabotage','*',null,'Burn a random card in your enemy’s hand. With open hands, you pick it.'],
+ ['Yoink!','*',null,'Steal a card from your enemy. You pick which one.'],
+ ['Sabotage','*',null,'Burn a card in your enemy’s hand. You pick which one.'],
  ['Double','p','p','A pawn moves 2 squares ahead.'],
  ['Mirror Mirror','*',null,'Turns into the last card your enemy played.'],
  ['Frozen','*',null,'Freeze an enemy piece. It can’t move on his next turn.'],
@@ -32,11 +32,12 @@ export const deck=[
  ['Friendly Fire','&',null,'Capture your own piece and draw 2 cards.'],
  ['Copycat','&',null,'A piece moves like the last piece your enemy moved.'],
  ['Black Hole','*',null,'Nothing can enter or slide past an empty square for 3 turns.'],
- ['Plot Armor','*',null,'One of your pieces can’t be captured on your enemy’s next turn.']
+ ['Plot Armor','*',null,'One of your pieces can’t be captured on your enemy’s next turn.'],
+ ['Take a Peek','*',null,'Look at a hidden card in your enemy’s hand. You pick which one. He sees which one you looked at.']
 ]
 export const REDO=7,PASS=8,TIMER=9,FISH=10,CASTLE=11,GOLDEN=12,COIN=13,EQUALS=14,YOINK=15,SABOTAGE=16,DOUBLE=17
 export const MIRROR=18,FROZEN=19,BOOMERANG=20,SWAP=21,FAKE=22,GHOST=23,NOPE=24
-export const PRESIDENT=25,PORTAL=26,FRIENDLY=27,COPYCAT=28,HOLE=29,ARMOR=30
+export const PRESIDENT=25,PORTAL=26,FRIENDLY=27,COPYCAT=28,HOLE=29,ARMOR=30,PEEK=31
 // A fake is stored as 100 plus the card it pretends to be. Players are only ever told the pretence.
 export const look=v=>v%100,isFake=v=>v>=100
 export const disguise=()=>{const l=[0,2,3,4,5,6,14,15,16];return 100+l[Math.floor(Math.random()*l.length)]}
@@ -45,6 +46,8 @@ export const secret=id=>id===FAKE||id===GHOST
 export const aimed=id=>[FROZEN,GHOST,PORTAL,HOLE,ARMOR].includes(id)
 // These two reach into the enemy's hand.
 export const grabs=id=>id===YOINK||id===SABOTAGE
+// Cards played on one of the enemy's cards.
+export const reaches=id=>grabs(id)||id===PEEK
 // How long the coin is in the air. Clocks wait for it.
 export const TOSS=2900
 export const isSpell=id=>deck[id]?.[1]==='*'
@@ -55,9 +58,9 @@ const royal=(board,color)=>board.board().flat().find(p=>p?.type==='k'&&p.color==
 const step=(s,x,y)=>{const f=s.charCodeAt(0)-97+x,r=Number(s[1])+y;return f<0||f>7||r<1||r>8?null:String.fromCharCode(97+f)+r}
 const around=[-1,0,1].flatMap(x=>[-1,0,1].map(y=>[x,y])).filter(([x,y])=>x||y)
 // Movement cards come up twice as often as the special ones.
-export function draw(hand,discard,timed){
+export function draw(hand,discard,timed,open){
  const next=hand.filter((_,i)=>i!==discard)
- const pool=[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!timed?[]:id<7||id===DOUBLE?[id,id]:[id])
+ const pool=[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!timed||id===PEEK&&open?[]:id<7||id===DOUBLE?[id,id]:[id])
  if(next.length<5)next.push(pool[Math.floor(Math.random()*pool.length)])
  return next
 }
@@ -88,6 +91,7 @@ function usable(board,id,ctx){
  if(id===TIMER)return !!ctx.timed&&!ctx.veil
  if(id===COIN)return !ctx.extra&&!ctx.bonus
  if(grabs(id))return ctx.rival>0
+ if(id===PEEK)return ctx.rival>0&&!ctx.open
  return id===GOLDEN&&board.inCheck()&&ctx.shield!==board.turn()
 }
 // ctx holds the table state: rival (cards in the enemy's hand), shield (whose king is golden), past, timed, veil,
@@ -235,7 +239,7 @@ function warp(board,list,id,ctx){
 export const BAN=0,MUDDLE=1,CHESS=2,BULLET=3,HURRY=15000,PAY=[200,35,25,250],GIFT=[2,1,0,3],SPAN=5,CASH=10
 export const rollPrice=rolls=>20*((rolls||0)+1)
 // How good each card is, by its number. The computer plans with it and the dealer prices with it.
-export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66]
+export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66,46]
 export const askPrice=id=>Math.round((WORTH[id]*.95-22)/5)*5
 // The dealer calls every ten moves. Everything stops for half a minute while both players shop. Bets run for two of one's own moves.
 export const VISIT=10,HAGGLE=30000,ARRIVE=1800,RUN=2,STAKES=[5,10,25,50,75,100]
