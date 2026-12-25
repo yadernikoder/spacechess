@@ -111,21 +111,23 @@ export default function Trio({code,start,send,profile,audio,toggleAudio,leave}){
  const chair=(c,slot)=>{const f=document.querySelector(`[data-foe="${c}"] ${slot==null?'.tBacks':`[data-slot="${slot}"]`}`)||document.querySelector(`[data-foe="${c}"]`);return f?{...centre(f),tilt:180,scale:.5}:{x:innerWidth/2,y:-100,tilt:180}}
  const throwCard=(id,color,more)=>{if(!calm())conjure(l=>[...l,{key:++counter.current,id,color:'w',skin:backVars(room?.players?.[color]?.wear?.back),...more}])}
  const gone=(id,i)=>{const p=held(i);if(p)throwCard(id,side,{from:p})}
- const snap=(c,p)=>{const w=document.querySelector('.aDeck')?.offsetWidth/.72||150,far=c!==side,spotted=()=>({x:p.x+(far?-1:1)*w*.62,y:p.y+(far?-.5:.12)*w}),t=GLIDE;if(calm())return sfx('snap');hands.current?.(far?'far':'near',[{t:t-170,at:spotted,pose:'squeeze',rot:far?undefined:-.06},{t:t-25,at:spotted,pose:'tense',rot:far?undefined:-.16},{t:t+45,at:spotted,pose:'snapped',rot:far?undefined:.1,sharp:true,act:()=>{sfx('snap');burst(p.x,p.y,'#fff3b8',14,190)}},{t:t+470,at:spotted,pose:'snap',rot:far?undefined:-.01}])}
+ // Everybody reaches in from his own side of the table.
+ const reach=(c,moments)=>hands.current?.(c===side?'near':'far',c===side?moments:moments.map(m=>({...m,side:SEATS[side][c]})))
+ const snap=(c,p)=>{const w=document.querySelector('.aDeck')?.offsetWidth/.72||150,far=c!==side,spotted=()=>({x:p.x+(far?-1:1)*w*.62,y:p.y+(far?-.5:.12)*w}),t=GLIDE;if(calm())return sfx('snap');reach(c,[{t:t-170,at:spotted,pose:'squeeze',rot:far?undefined:-.06},{t:t-25,at:spotted,pose:'tense',rot:far?undefined:-.16},{t:t+45,at:spotted,pose:'snapped',rot:far?undefined:.1,sharp:true,act:()=>{sfx('snap');burst(p.x,p.y,'#fff3b8',14,190)}},{t:t+470,at:spotted,pose:'snap',rot:far?undefined:-.01}])}
  // Emotes: the same six as everywhere, seen by both of the others.
  const stunts=useRef(),cursor=useRef(null),aims3=useRef({}),heard=useRef(null),[menu,openMenu]=useState(false),[pointing,aimAt]=useState(false),[used,use]=useState(0),cool=Math.max(0,used+REST-Date.now())
  aims3.current=room?.aim||{}
  useEffect(()=>{const f=e=>{cursor.current={x:e.clientX,y:e.clientY}};addEventListener('pointermove',f,{passive:true});addEventListener('pointerdown',f,{passive:true});return ()=>{removeEventListener('pointermove',f);removeEventListener('pointerdown',f)}},[])
  useEffect(()=>{if(!pointing)return;const k=e=>{if(e.key==='Escape')aimAt(false)};addEventListener('keydown',k);return ()=>removeEventListener('keydown',k)},[pointing])
  function react(c,kind,arg=0){
-  const far=c!==side,p=room.players[c],base={kind,near:!far,color:'w',pic:p?.pic??'0',skin:p?.wear?.glove,back:p?.wear?.back,...(far?{seat:`[data-foe="${c}"] .tHead`,pile:`[data-foe="${c}"] .foeDeck`}:{})},who=far?'far':'near'
+  const far=c!==side,p=room.players[c],base={kind,near:!far,color:'w',pic:p?.pic??'0',skin:p?.wear?.glove,back:p?.wear?.back,...(far?{seat:`[data-foe="${c}"] .tHead`,pile:`[data-foe="${c}"] .foeDeck`}:{})}
   if(kind===POINT){
    const q=ALL[arg]||'h6',at=()=>spot(q,.12),back=()=>{const p=at();return {x:p.x+(far?-1:1)*p.size*.42,y:p.y+(far?-1:1)*p.size*.8}},rot=far?-.3:-.34,hit=()=>{const p=at();voice(18);ring(p.x,p.y,TINT[c],p.size*1.7,0,.55)}
-   hands.current?.(who,[{t:280,at:back,pose:'point',rot},{t:440,at,pose:'point',rot,act:hit},{t:610,at:back,pose:'point',rot},{t:770,at,pose:'point',rot,act:hit},{t:2100,at,pose:'point',rot}])
+   reach(c,[{t:280,at:back,pose:'point',rot},{t:440,at,pose:'point',rot,act:hit},{t:610,at:back,pose:'point',rot},{t:770,at,pose:'point',rot,act:hit},{t:2100,at,pose:'point',rot}])
   }else if(kind===SLAM){
    const at=y=>()=>({x:innerWidth*.5,y:far?innerHeight*(.9-y):innerHeight*y}),hit=()=>{const p=at(.6)();sfx('slam');table.current?.wave?.();ring(p.x,p.y,'#ffc27a',innerWidth*.5,0,.7);burst(p.x,p.y,'#ffb45e',60,520);if(!calm())document.querySelectorAll('[data-card] .cTilt,.tBacks>*,.triFlat .piece').forEach((e,i)=>e.animate([{translate:'0 0'},{translate:'0 -26px'},{translate:'0 0'}],{duration:420,delay:60+i*14,easing:'ease-out'}))}
    if(calm())return sfx('slam')
-   hands.current?.(who,[{t:260,at:at(.38),pose:'fist',rot:-.1},{t:560,at:at(.32),pose:'fist',rot:-.24},{t:660,at:at(.6),pose:'fist',rot:0,sharp:true,act:hit},{t:1250,at:at(.6),pose:'fist',rot:0}])
+   reach(c,[{t:260,at:at(.38),pose:'fist',rot:-.1},{t:560,at:at(.32),pose:'fist',rot:-.24},{t:660,at:at(.6),pose:'fist',rot:0,sharp:true,act:hit},{t:1250,at:at(.6),pose:'fist',rot:0}])
   }else if(kind===SNAPS){
    const q=v.last&&(v.last.exit||v.last.to),at=()=>q?spot(q,.6):middle();snap(c,at())
    setTimeout(()=>{const b=at();shoutOut('great');stunts.current?.badge({x:b.x,y:b.y-b.size*.2,size:b.size});ring(b.x,b.y,'#38e0d0',b.size*3.2,0,.7);burst(b.x,b.y,'#7ff5ea',70,460)},calm()?0:FLY)
@@ -189,7 +191,7 @@ export default function Trio({code,start,send,profile,audio,toggleAudio,leave}){
   if(v.out.length>was.out)v.out.slice(was.out).forEach(o=>{const wait=(o.why==='king'?lead+560:0);setTimeout(()=>{sfx('blast');yell({key:++counter.current,text:names[o.side].toUpperCase()+' IS OUT!',at:middle(),tone:'small cash'});ring(innerWidth/2,innerHeight*.44,TINT[o.side],innerWidth*.4)},wait);note(l=>[...l.slice(-20),{key:'o'+o.n,color:o.side,ids:[],spell:o.why==='time'?'Out of time':o.why==='resign'?'Resigned':'King eaten'}])})
   if(v.end&&!was.end)sfx('end',lead+1300)
   if(v.turn===side&&was.turn!==side&&!v.end)sfx('tick',lead+600,1.3)
-  if(v.stir&&v.stir.n>(was.stir||0)&&v.stir.side!==side){const c=v.stir.side,from=document.querySelector(`[data-foe="${c}"] .foeDeck`),el=document.querySelector(`[data-foe="${c}"] .tBacks`);sfx(v.stir.slot==null?'coins':v.stir.slot===-1?'burn':'draw');if(from&&el&&!calm()&&v.stir.slot==null){const a=centre(from);hands.current?.('far',[{t:0,at:()=>a,pose:'pinch',prop:'card'},{t:460,at:()=>centre(el),pose:'pinch',prop:'card'},{t:600,at:()=>centre(el),pose:'open'}])}}
+  if(v.stir&&v.stir.n>(was.stir||0)&&v.stir.side!==side){const c=v.stir.side,from=document.querySelector(`[data-foe="${c}"] .foeDeck`),el=document.querySelector(`[data-foe="${c}"] .tBacks`);sfx(v.stir.slot==null?'coins':v.stir.slot===-1?'burn':'draw');if(from&&el&&!calm()&&v.stir.slot==null){const a=centre(from);reach(c,[{t:0,at:()=>a,pose:'pinch',prop:'card'},{t:460,at:()=>centre(el),pose:'pinch',prop:'card'},{t:600,at:()=>centre(el),pose:'open'}])}}
   if(v.last?.drunk&&v.last.n!==was.last)setTimeout(()=>{sfx('slide',0,1.2);yell({key:++counter.current,text:'HIC!',at:spot(v.last.to,.6),tone:'ghost'})},lead+560)
  },[room?.v])
  const landed=last=>{const p=spot(last.to,.1),hit=!!last.defender;sfx(hit?'capture':'move');if(hit){burst(p.x,p.y,last.ids.length?hues[last.ids.at(-1)]:'#ffd58a',46,430)}else dust(p.x,p.y,'#e7cfae');if(last.promotion)sfx('promotion',140);else if(current.current?.v?.check?.length)sfx('check',120);if(last.exit){voice(11);const b=spot(last.exit,.1);ring(b.x,b.y,'#ffa03c',b.size*1.7)}}

@@ -34,7 +34,7 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
   function focus(p){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;if(!p||p.z===1)camera.clearViewOffset();else camera.setViewOffset(w,h,-p.x/p.z,-p.y/p.z,w/p.z,h/p.z);state.kick()}
   function fit(){
    const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
-   camera.clearViewOffset();camera.aspect=w/h;camera.updateProjectionMatrix();const wide=innerWidth>1000?Math.min(.95,.74*innerWidth/w):.95;renderer.setSize(w,h,false)
+   camera.clearViewOffset();camera.aspect=w/h;camera.updateProjectionMatrix();const wide=innerWidth>1000?Math.min(.95,.62*innerWidth/w):.95;renderer.setSize(w,h,false)
    for(let d=11;d<60;d+=.4){
     home.set(0,d*.8,d*.66).applyAxisAngle(turn,angle);camera.position.copy(home);camera.lookAt(look);camera.updateMatrixWorld()
     if(tiles.every(m=>{const p=new T.Vector3(m.position.x,.6,m.position.z).project(camera);return Math.abs(p.x)<wide&&p.y<.95&&p.y>-.84}))break

@@ -95,7 +95,7 @@ export function paint(g,p,prop,skin){
  g.restore()
 }
 const ease=t=>t*t*(3-2*t),ENTER=250,LEAVE=340
-// api.current(seat,moments): seat is near or far; a moment is {t,at,pose,prop,rot,act}.
+// api.current(seat,moments): seat is near or far; a moment is {t,at,pose,prop,rot,act}, and side if he sits at one.
 export default function Hands({api,skins}){
  const wear=useRef(skins);wear.current=skins
  const near=useRef(),far=useRef()
@@ -106,7 +106,7 @@ export default function Hands({api,skins}){
    return {el,g,turned,acts:[],keys:[],spot:null}
   }
   const seats={near:make(near.current,false),far:make(far.current,true)}
-  const home=(s,at)=>()=>{const p=at?.()||{x:innerWidth/2,y:innerHeight/2};return s.turned?{x:mix(p.x,innerWidth*.58,.3),y:-150}:{x:mix(p.x,innerWidth*.62,.35)+60,y:innerHeight+190}}
+  const home=(s,at,side)=>()=>{const p=at?.()||{x:innerWidth/2,y:innerHeight/2};return side==='left'?{x:-170,y:mix(p.y,innerHeight*.36,.4)}:side==='right'?{x:innerWidth+170,y:mix(p.y,innerHeight*.36,.4)}:s.turned?{x:mix(p.x,innerWidth*.58,.3),y:-150}:{x:mix(p.x,innerWidth*.62,.35)+60,y:innerHeight+190}}
   const off=k=>poses[k.pose].palm?k.pose:'open'
   // Gestures that touch are joined, with a trip off the table wherever there is time for one.
   function plan(s){
@@ -114,14 +114,14 @@ export default function Hands({api,skins}){
    s.acts.sort((a,b)=>a[0].t-b[0].t).forEach((act,i,all)=>{
     const before=keys.at(-1)
     if(!before||act[0].t-before.t>ENTER+LEAVE+150){
-     if(before)keys.push({...before,t:before.t+LEAVE,at:home(s,before.at),pose:off(before),prop:null,act:null})
-     keys.push({...act[0],t:act[0].t-ENTER,at:home(s,act[0].at),act:null})
+     if(before)keys.push({...before,t:before.t+LEAVE,at:home(s,before.at,before.side),pose:off(before),prop:null,act:null})
+     keys.push({...act[0],t:act[0].t-ENTER,at:home(s,act[0].at,act[0].side),act:null})
     }
     const next=all[i+1]?.[0].t??Infinity
     keys.push(...act.filter((k,j)=>!j||k.t<next-60))
    })
    const end=keys.at(-1)
-   if(end)keys.push({...end,t:end.t+LEAVE,at:home(s,end.at),pose:off(end),prop:null,act:null})
+   if(end)keys.push({...end,t:end.t+LEAVE,at:home(s,end.at,end.side),pose:off(end),prop:null,act:null})
    s.keys=keys
   }
   function draw(s,now){
@@ -137,7 +137,7 @@ export default function Hands({api,skins}){
    if(!turning)shape.palm=A.palm
    // A streak grows with the slip and is gone a moment later.
    shape.smear=b.sharp?k:a.sharp?1-(now-a.t)/130:0
-   const size=Math.max(.42,Math.min(.78,innerHeight/1150,innerWidth/900))*(s.turned?.86:1),base=s.turned?Math.PI:0,face=q=>q.turn??base+(q.rot??-.34),from=face(a),swing=Math.atan2(Math.sin(face(b)-from),Math.cos(face(b)-from)),turn=from+swing*k
+   const size=Math.max(.42,Math.min(.78,innerHeight/1150,innerWidth/900))*(s.turned?.86:1),base=s.turned?Math.PI:0,face=q=>q.turn??base+(q.side==='left'?-Math.PI/2:q.side==='right'?Math.PI/2:0)+(q.rot??-.34),from=face(a),swing=Math.atan2(Math.sin(face(b)-from),Math.cos(face(b)-from)),turn=from+swing*k
    const [gx,gy]=shape.grip,c=Math.cos(turn)*size,n=Math.sin(turn)*size
    paint(s.g,shape,a.prop,wear.current?.[s.turned?'far':'near'])
    s.el.style.visibility='visible'
