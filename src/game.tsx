@@ -190,7 +190,7 @@ export default function Game({account,elo,username,signOut,send}){
  effect(()=>{
  rate([]);last.current=0;worker.current=null
  if(!analyze)return
- const w=new Worker('./rank-worker.js?v=fork12');worker.current=w
+ const w=new Worker('./rank-worker.js?v=fork13');worker.current=w
  w.onmessage=({data:g})=>{
  let r=current.current
  if(r.moves[g.index]!==g.san)return

@@ -10,6 +10,12 @@ export const poses={
  coin:pose([[-33,-98],[-66,-120],[-92,-112],[-98,-90]],[[-11,-105],[-32,-134],[-58,-130],[-68,-108]],[[13,-102],[4,-130],[-18,-130],[-30,-112]],[[34,-90],[32,-114],[16,-118],[2,-106]],[[-30,-40],[-68,-54],[-98,-74],[-112,-100]],[-114,-124]),
  flick:pose([[-33,-98],[-64,-116],[-86,-102],[-86,-80]],[[-11,-105],[-32,-134],[-58,-130],[-68,-108]],[[13,-102],[4,-130],[-18,-130],[-30,-112]],[[34,-90],[32,-114],[16,-118],[2,-106]],[[-30,-40],[-72,-66],[-94,-108],[-100,-152]],[-114,-124]),
  press:pose([[-33,-98],[-52,-144],[-60,-174],[-62,-198]],[[-11,-105],[-36,-150],[-66,-164],[-92,-150]],[[13,-102],[10,-134],[-10,-146],[-30,-138]],[[34,-90],[36,-117],[22,-130],[5,-126]],[[-30,-40],[-70,-64],[-94,-98],[-98,-134]],[-96,-142]),
+ point:pose([[-33,-98],[-40,-146],[-43,-182],[-45,-212]],[[-11,-105],[-32,-134],[-52,-128],[-58,-106]],[[13,-102],[6,-132],[-14,-132],[-26,-114]],[[34,-90],[34,-116],[18,-120],[4,-108]],[[-30,-40],[-62,-68],[-66,-96],[-46,-112]],[-45,-212]),
+ thumb:pose([[-33,-98],[-60,-120],[-78,-108],[-76,-86]],[[-11,-105],[-32,-134],[-52,-128],[-58,-106]],[[13,-102],[6,-132],[-14,-132],[-26,-114]],[[34,-90],[34,-116],[18,-120],[4,-108]],[[-30,-40],[-72,-42],[-106,-46],[-138,-48]],[-60,-80]),
+ drum0:pose([[-33,-98],[-43,-124],[-50,-142],[-54,-156]],[[-11,-105],[-13,-153],[-14,-186],[-15,-211]],[[13,-102],[21,-146],[26,-175],[29,-198]],[[34,-90],[50,-124],[61,-146],[67,-164]],[[-30,-40],[-67,-58],[-92,-78],[-110,-96]],[0,-140]),
+ drum1:pose([[-33,-98],[-43,-141],[-50,-170],[-54,-192]],[[-11,-105],[-13,-135],[-14,-155],[-15,-170]],[[13,-102],[21,-146],[26,-175],[29,-198]],[[34,-90],[50,-124],[61,-146],[67,-164]],[[-30,-40],[-67,-58],[-92,-78],[-110,-96]],[0,-140]),
+ drum2:pose([[-33,-98],[-43,-141],[-50,-170],[-54,-192]],[[-11,-105],[-13,-153],[-14,-186],[-15,-211]],[[13,-102],[21,-129],[26,-147],[29,-161]],[[34,-90],[50,-124],[61,-146],[67,-164]],[[-30,-40],[-67,-58],[-92,-78],[-110,-96]],[0,-140]),
+ drum3:pose([[-33,-98],[-43,-141],[-50,-170],[-54,-192]],[[-11,-105],[-13,-153],[-14,-186],[-15,-211]],[[13,-102],[21,-146],[26,-175],[29,-198]],[[34,-90],[50,-111],[61,-125],[67,-135]],[[-30,-40],[-67,-58],[-92,-78],[-110,-96]],[0,-140]),
  snap:pose([[-33,-98],[-66,-136],[-92,-160],[-113,-178]],[[-11,-105],[-30,-128],[-44,-108],[-42,-84]],[[13,-102],[4,-128],[-14,-122],[-22,-102]],[[34,-90],[36,-117],[22,-130],[5,-126]],[[-30,-40],[-74,-54],[-106,-68],[-132,-84]],[-96,-142])
 }
 const fingers=['pinky','ring','middle','index','thumb'],INK='#0a0418'
@@ -108,7 +114,7 @@ export default function Hands({api}){
    if(!pa||!pb)return true
    a.seen=pa;b.seen=pb
    const spot=s.spot={x:mix(pa.x,pb.x,k),y:mix(pa.y,pb.y,k)},shape=blend(poses[a.pose],poses[b.pose],b.sharp?Math.min(1,k*2.500):k)
-   const size=Math.max(.42,Math.min(.78,innerHeight/1150,innerWidth/900))*(s.turned?.86:1),lean=mix(a.rot??-.34,b.rot??-.34,k),turn=(s.turned?Math.PI:0)+lean
+   const size=Math.max(.42,Math.min(.78,innerHeight/1150,innerWidth/900))*(s.turned?.86:1),base=s.turned?Math.PI:0,face=q=>q.turn??base+(q.rot??-.34),from=face(a),swing=Math.atan2(Math.sin(face(b)-from),Math.cos(face(b)-from)),turn=from+swing*k
    const [gx,gy]=shape.grip,c=Math.cos(turn)*size,n=Math.sin(turn)*size
    paint(s.g,shape,a.prop)
    s.el.style.visibility='visible'
@@ -116,11 +122,12 @@ export default function Hands({api}){
    return true
   }
   const tick=now=>{frame=0;const a=draw(seats.near,now),b=draw(seats.far,now);if(a||b)frame=requestAnimationFrame(tick)}
-  api.current=(seat,moments)=>{
+  // A held pose ends as soon as the hand has anything else to do.
+  api.current=(seat,moments,hold)=>{
    if(calm()||document.hidden)return
    const s=seats[seat],now=performance.now(),act=moments.map(k=>({...k,t:now+k.t})),flying=s.keys.length>1&&s.keys[0].t<=now&&s.spot
-   s.acts=s.acts.map(a=>a.filter(k=>k.t>now&&!k.done)).filter(a=>a.length)
-   s.acts.push(act);plan(s)
+   s.acts=s.acts.filter(a=>!a.hold).map(a=>a.filter(k=>k.t>now&&!k.done)).filter(a=>a.length)
+   act.hold=hold;s.acts.push(act);plan(s)
    // Caught in the middle of something: carry on from right here.
    if(flying){const here={...s.spot},first=s.keys.findIndex(k=>k.t>now);s.keys=[{t:now,at:()=>here,pose:'open'},...s.keys.slice(Math.max(0,first))]}
    if(!frame)frame=requestAnimationFrame(tick)
@@ -128,4 +135,10 @@ export default function Hands({api}){
   return ()=>{cancelAnimationFrame(frame);api.current=null}
  },[])
  return <div className="hands" aria-hidden="true"><canvas ref={far}/><canvas ref={near}/></div>
+}
+// A small picture of a gesture, for buttons.
+export function Glove({name,turn=0}){
+ const ref=useRef()
+ useLayoutEffect(()=>paint(ref.current.getContext('2d'),poses[name]),[])
+ return <span className="glove"><canvas ref={ref} width={W} height={H} style={{'--turn':turn+'deg'}}/></span>
 }

@@ -2,7 +2,7 @@
 const clips={coins:[.95,0],page:[1,0],coin:[.95,0],click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
 const bank={},timers=new Set()
 let on=true
-export function setSound(value){on=value;if(!on)hush()}
+export function setSound(value){on=value;if(!on){hush();hushVoice()}}
 export function preload(){
  for(const id in clips)if(!bank[id]){bank[id]=new Audio('./sounds/'+id+'.mp3');bank[id].preload='auto'}
 }
@@ -18,6 +18,15 @@ export function sfx(id,delay=0,rate=1){
  if(!delay)return start()
  const t=setTimeout(()=>{timers.delete(t);if(on)start()},delay)
  timers.add(t)
+}
+// Voice lines and jingles from the classic game. A new one cuts off the last.
+let line
+export function hushVoice(){if(line){line.pause();line=null}}
+export function shoutOut(id){
+ hushVoice()
+ if(!on||!id)return
+ if(id==='up'||id==='down')return voice(id==='up'?21:22)
+ line=new Audio('./sounds/'+id+'.mp3');line.volume=.84;line.play().catch(()=>{})
 }
 let ac
 // Short made-up noises for the emotes, so no extra files are needed.
@@ -47,6 +56,13 @@ export function voice(kind){
   if(kind===15)note('square',1150,1050,0,.045,.07)
   if(kind===16){note('square',2600,700,0,.035,.22);note('triangle',1500,420,.004,.07,.34)}
   if(kind===17){note('triangle',900,1900,0,.05,.2);note('sine',2400,3300,.02,.22,.12)}
+  if(kind===4+100){note('sine',620,880,0,.12,.14);note('sine',880,660,.14,.14,.14);note('sine',620,880,.3,.12,.14)}
+  if(kind===18)note('sine',190,90,0,.06,.45)
+  if(kind===19){[147,175,165,123].forEach((f,i)=>note('triangle',f,f*.98,i*.17,.26,.24));note('sine',2100,2600,.7,.3,.06)}
+  if(kind===20){note('sine',900,1300,0,.09,.12);note('sine',1300,880,.1,.16,.12)}
+  if(kind===21)[294,440,587,740].forEach((f,i)=>note('triangle',f,f,i*.078,.36,.16))
+  if(kind===22)[294,220,146,73].forEach((f,i)=>note('triangle',f,f,i*.078,.36,.2))
+  if(kind===23){note('sawtooth',300,120,0,.5,.12);note('sawtooth',220,90,.12,.6,.12)}
   if(kind===5)[523,659,784,1047].forEach((f,i)=>note('triangle',f,f,i*.07,.5,.13))
  }catch{}
 }

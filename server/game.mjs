@@ -33,12 +33,12 @@ export async function handleGame(db,id,body){
  // Only the position in the hand is shared, never the card. Rows expire with the login limits.
  const gazeKey=c=>'peek:'+code+':'+c
  if(action==='peek'){
- if(!s.arc||s.end||!Number.isInteger(body.slot)||body.slot<-1||body.slot>4)return error('Nothing to look at')
+ if(!s.arc||s.end||!Number.isInteger(body.slot)||body.slot<-1||body.slot>14||body.slot>4&&body.slot<10)return error('Nothing to look at')
  await db.prepare('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires').bind(gazeKey(side),body.slot,Date.now()+20000).run()
  return Response.json({ok:true})
  }
  if(action==='emote'){
- if(!s.arc||![1,2,3].includes(body.kind))return error('Unknown emote')
+ if(!s.arc||![1,2,3,4,5,6,7].includes(body.kind))return error('Unknown emote')
  const at=Date.now(),stamp=Math.floor(at/1000)%1e8*10+body.kind
  await db.prepare('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires').bind('emote:'+code+':'+side,stamp,at+6000).run()
  return Response.json({ok:true})
@@ -51,13 +51,15 @@ export async function handleGame(db,id,body){
  if(t?.start){t[turn]=Math.max(0,t[turn]-elapsed);t.start=s.end?0:now}
  turn=waited();elapsed=0;changed=true
  }
+ // The dealer and the bribe are first come, first served, whoever's turn it is.
+ const loose=!!s.arc&&action==='move'&&(body.buy!=null||body.bribe!=null),count=s.moves.length
  const timeout=t?.start&&elapsed>=t[turn]&&!s.end
  if(timeout||action==='move'||action==='resign'){
- if(!s.b||s.end||(!timeout&&s.moves.length!==ply))return error('Game changed. Try again.')
- const c=new Chess(),same=()=>s.moves.length===ply&&(!s.arc||waited()===turn)
+ if(!s.b||s.end||(!timeout&&!loose&&s.moves.length!==ply))return error('Game changed. Try again.')
+ const c=new Chess(),same=()=>s.moves.length===count&&(!s.arc||waited()===turn)
  if(!s.arc)for(const m of s.moves)c.move(m)
  if(c.isGameOver())return error('Game finished')
- if(t){t[turn]=Math.max(0,t[turn]-elapsed);if(!timeout&&action==='move'&&now<t.start)return error('Wait for the countdown')}
+ if(t){t[turn]=Math.max(0,t[turn]-elapsed);if(!timeout&&!loose&&action==='move'&&now<t.start)return error('Wait for the countdown')}
  if(timeout)s.end=(turn==='w'?'Black':'White')+' wins on time'
  else if(action==='resign')s.end=(side==='w'?'Black':'White')+' wins by resignation'
  else{

@@ -99,6 +99,22 @@ export function gradePosition({fen,san,index,recaptured},lines){
  return {index,san,grade,sac,missed,worst,rank:rank+1,loss,detail,extra}
 }
 
+// A move no engine would list: compare the best ordinary move with where the card led.
+export function gradeCard({fen,after,index,to,captured,promotion,type},best,reply){
+ const actual=-reply,loss=best-actual,c=new Chess(after),before=new Chess(fen),foe=c.turn()
+ let sac
+ if(!c.isGameOver()){
+  const old=before.inCheck()?new Map():exposed(before,foe)
+  for(const [sq,gain] of exposed(c,foe)){
+   const kind=c.get(sq).type
+   if(kind==='p'||gain-(val[captured]||0)-(promotion?val[promotion]-100:0)<150)continue
+   if(sq!==to&&(old.get(sq)||0)>=gain)continue
+   if(!sac||val[kind]>val[sac])sac=kind
+  }
+ }
+ const grade=sac&&actual>=80&&loss<40?'Brilliant':sac&&loss>=150?'Blunder':loss<=-150?'Great':loss>200||loss>=100&&actual<=-300&&best>-200?'Terrible':loss>=100?'Bad':loss>=40?'Slight Inaccuracy':loss<=0?'Best':'Good'
+ return {index,grade,sac,loss,type}
+}
 // Use only complete MultiPV iterations so every legal move is compared at the same depth.
 export function createRanker(){
  const sf=new Worker('./engine/stockfish-19-lite-single.js')
@@ -109,11 +125,21 @@ export function createRanker(){
  function start(){
  if(!ready||job||!queue.length)return
  job=queue.pop()
+ if(job.after)return card()
  job.count=new Chess(job.fen).moves().length
  lines=[];complete=null;depth=0
  sf.postMessage('setoption name MultiPV value '+job.count)
  sf.postMessage('position fen '+job.fen)
  sf.postMessage('go depth 10 movetime 650')
+ }
+ // Two short searches: the position before the card and the one after it.
+ function card(){
+ job.scores=[];complete=null;depth=0;lines=[]
+ const king=new Chess(job.after,{skipValidation:true}),foe=king.turn()==='w'?'b':'w',home=king.board().flat().find(p=>p?.type==='k'&&p.color===foe)
+ if(!home||king.isAttacked(home.square,king.turn())){unavailable(job);job=null;return start()}
+ if(king.isCheckmate()||king.isStalemate()){unavailable(job);job=null;return start()}
+ sf.postMessage('setoption name MultiPV value 1')
+ sf.postMessage('position fen '+job.fen);sf.postMessage('go depth 10 movetime 450')
  }
  sf.onerror=()=>{failed=true;sf.terminate();if(job)unavailable(job);queue.splice(0).forEach(unavailable)}
  sf.onmessage=({data:s})=>{
@@ -121,6 +147,15 @@ export function createRanker(){
  if(s==='uciok'){sf.postMessage('setoption name Hash value 16');sf.postMessage('isready');return}
  if(s==='readyok'){ready=true;start();return}
  if(!job)return
+ if(job.after){
+ const v=/upperbound|lowerbound/.test(s)?null:s.match(/^info depth \d+.*? score (cp|mate) (-?\d+)/)
+ if(v)job.now=v[1]==='mate'?Math.sign(Number(v[2]))*(30000-Math.abs(v[2])):Number(v[2])
+ if(!s.startsWith('bestmove'))return
+ job.scores.push(job.now??0);job.now=undefined
+ if(job.scores.length<2){sf.postMessage('position fen '+job.after);sf.postMessage('go depth 10 movetime 450');return}
+ try{api.onmessage({data:gradeCard(job,...job.scores)})}catch(e){unavailable(job)}
+ job=null;start();return
+ }
  if(s.startsWith('bestmove')){
  try{
  if(complete)api.onmessage({data:gradePosition(job,complete)})

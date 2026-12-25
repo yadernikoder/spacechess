@@ -391,3 +391,48 @@ console.log('Random starts passed')
  s.arc.portal={squares:['a4','a5'],side:'w',left:2};assert.deepEqual(publicArc(s,'b').portal,[['a4','a5']]);assert(!s.arc.portal)
  console.log('Portals for both passed')
 }
+
+{// Black market, bets and bribes
+ const {BULLET,CHESS,askPrice,VISIT,STAKES,deck:D,look:face}=await import('./src/cards.mjs'),ok=r=>assert.equal(r,undefined),V=publicArc
+ const shuffle=(s,n)=>{for(let i=0;i<n;i++){const side=load(s.arc.fen).turn(),r=side==='w'?'g':'g',home=side==='w'?'1':'8';s.arc.hands={w:[],b:[]};s.arc.discard=false;s.arc.offer={};const at=load(s.arc.fen).get('g'+home)?.type==='n';ok(go(s,side,at?'g'+home:'f'+(side==='w'?'3':'6'),at?'f'+(side==='w'?'3':'6'):'g'+home))}}
+ for(let id=0;id<D.length;id++)assert(askPrice(id)>=10&&askPrice(id)<=75,D[id][0])
+ let s=table(null,[],[]);shuffle(s,VISIT*2-1);assert(!s.arc.market);shuffle(s,1);const m=V(s,'w').market;assert.equal(m.cards.length,3);assert.equal(new Set(m.cards.map(c=>c.id)).size,3)
+ s.arc.hands={w:[],b:[]};s.arc.coins={w:200,b:200}
+ assert(playArc(s,'b',{buy:0,market:99}));ok(playArc(s,'b',{buy:0,market:m.n}));assert.deepEqual(s.arc.hands.b,[m.cards[0].id]);assert.equal(s.arc.coins.b,200-m.cards[0].price);assert.equal(playArc(s,'w',{buy:0,market:m.n}),'Already sold')
+ s.arc.hands.w=[1,1,1,1,1];assert(playArc(s,'w',{buy:1,market:m.n}));s.arc.hands.w=[];s.arc.coins.w=0;assert(playArc(s,'w',{buy:1,market:m.n}));s.arc.coins.w=200;ok(playArc(s,'w',{buy:1,market:m.n}));assert.equal(V(s,'b').market.cards[1].sold,'w')
+ shuffle(s,3);assert(s.arc.market);shuffle(s,1);assert(!s.arc.market,'the dealer leaves')
+ // Bribe
+ s=table(null,[1],[2,122]);s.arc.coins={w:70,b:0};ok(playArc(s,'w',{bribe:1}));assert.equal(V(s,'w').peek.card,22);assert.equal(V(s,'b').peek.card,undefined);assert.equal(V(s,'b').peek.slot,1);assert.equal(s.arc.coins.w,50);assert.equal(V(s,'w').bribePrice,40)
+ assert(playArc(s,'w',{bribe:5}));assert(playArc(s,'b',{bribe:0}),'no money');assert(!JSON.stringify(V(s,'b')).includes('122'));s.arc.open=true;assert(playArc(s,'w',{bribe:0}));assert.equal(V(s,'w').bribePrice,undefined)
+ // Bets
+ const bet=(fen,choice,stake=25)=>{const s=table(fen,[],[]);s.arc.coins={w:100,b:100};s.arc.bets={w:{choices:[choice]}};ok(playArc(s,'w',{bet:0,stake}));assert.equal(s.arc.coins.w,100-stake);return s}
+ const free=s=>{s.arc.hands={w:[],b:[]};s.arc.discard=false;s.arc.offer={}},step=(s,side,a,b)=>{free(s);ok(go(s,side,a,b))}
+ s=table(null,[],[]);s.arc.coins={w:100,b:0};s.arc.bets={w:{choices:[{kind:'check'}]}};assert(playArc(s,'w',{bet:0,stake:7}));assert(playArc(s,'w',{bet:3,stake:5}));assert(playArc(s,'b',{bet:0,stake:5}));ok(playArc(s,'w',{bet:0,stake:100}));assert(playArc(s,'w',{bet:0,stake:5}),'one at a time')
+ s=bet(null,{kind:'check'});step(s,'w','e2','e4');step(s,'b','f7','f6');step(s,'w','d1','h5');assert.equal(s.arc.coins.w,125);assert(V(s,'w').news.won);assert.equal(V(s,'b').news,undefined)
+ s=bet(null,{kind:'check'});for(const [a,b,c,d] of [['a2','a3','a7','a6'],['b2','b3','b7','b6'],['c2','c3','c7','c6']]){step(s,'w',a,b);step(s,'b',c,d)}assert.equal(s.arc.coins.w,75);assert.equal(s.arc.news.w.won,false);assert.equal(V(s,'w').bets.choices.length,3)
+ s=bet(null,{kind:'take',arg:'p'},50);step(s,'w','e2','e4');step(s,'b','d7','d5');step(s,'w','e4','d5');assert.equal(s.arc.coins.w,150)
+ s=bet(null,{kind:'safe'});for(const [a,b,c,d] of [['a2','a3','a7','a6'],['b2','b3','b7','b6'],['c2','c3','c7','c6']]){assert(!s.arc.news);step(s,'w',a,b);step(s,'b',c,d)}assert.equal(s.arc.coins.w,125)
+ s=bet(null,{kind:'safe'});step(s,'w','e2','e4');step(s,'b','d7','d5');step(s,'w','a2','a3');step(s,'b','d5','e4');assert.equal(s.arc.coins.w,75);assert.equal(s.arc.news.w.won,false)
+ s=bet('4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1',{kind:'castle'});step(s,'w','e1','g1');assert(s.arc.news.w.won)
+ s=bet(null,{kind:'march',arg:4});step(s,'w','e2','e4');assert(s.arc.news.w.won)
+ s=bet(null,{kind:'king'});step(s,'w','e2','e3');step(s,'b','a7','a6');step(s,'w','e1','e2');step(s,'b','b7','b6');step(s,'w','e2','f3');assert(s.arc.news.w.won)
+ // Storm: nobody goes into debt, hands stay legal, both sides grab at any time
+ let bought=0,bribed=0,won=0,lost=0
+ for(let g=0;g<14;g++){const {actor}=await import('./server/arcana.mjs'),t={arc:initial(true,false,g%3===0),moves:[]};if(g%2)t.arc.open=false;let n=0
+  while(!t.end&&n++<260){const a=t.arc;a.coins??={w:60,b:60};const side=actor(a),me=V(t,side),any=l=>l[Math.random()*l.length|0]
+   assert(a.coins.w>=0&&a.coins.b>=0,'debt');assert(a.hands.w.length<6&&a.hands.b.length<6)
+   for(const c of ['w','b']){const v=V(t,c);if(v.market&&Math.random()<.3){const i=v.market.cards.findIndex(k=>!k.sold&&k.price<=v.coins);if(i>=0&&v.hand.length<5&&v.rule?.id!==CHESS){ok(playArc(t,c,{buy:i,market:v.market.n}));bought++}}
+    if(v.bribePrice&&v.rival&&a.coins[c]>=v.bribePrice&&Math.random()<.05){ok(playArc(t,c,{bribe:0}));bribed++}}
+   if(a.due&&Math.random()<.2){const {expire}=await import('./server/arcana.mjs');expire(t,a.due+1000);continue}
+   if(me.offer&&!a.burner){ok(playArc(t,side,{rule:Math.random()<.8}));continue}
+   if(a.discard){ok(playArc(t,side,{discard:0}));continue}
+   if(me.bets?.choices&&a.coins[side]>=5&&Math.random()<.4){ok(playArc(t,side,{bet:any([0,1,2]),stake:any(STAKES.filter(v=>v<=a.coins[side]))}));continue}
+   const now=V(t,side),board=load(now.fen,now.pits),ctx=situation(board,now.hand,now),plays=[]
+   if(options(board,null,ctx).length)plays.push([]);now.hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&options(board,[id],ctx).length)plays.push([i])})
+   const spells=now.hand.map((_,i)=>i).filter(i=>deck[now.hand[i]][1]==='*'&&canPlay(board,now.hand,[i],ctx)),C=await import('./src/cards.mjs')
+   if(spells.length&&(Math.random()<.4||!plays.length)){const i=any(spells),l=C.aims(board,now.hand[i],ctx).sort(()=>Math.random()-.5);ok(playArc(t,side,{use:i,pick:0,square:l[0],squares:l.slice(0,2)}));continue}
+   if(!plays.length)break
+   const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>now.hand[i]):null,ctx));ok(playArc(t,side,{slots,move:m}))
+   for(const c of ['w','b'])if(a.news?.[c]&&!a.news[c].seen){a.news[c].seen=1;a.news[c].won?won++:lost++}}}
+ assert(bought&&bribed&&won&&lost);console.log('Market, bets and bribes passed',{bought,bribed,won,lost})
+}

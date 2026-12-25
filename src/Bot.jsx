@@ -3,7 +3,7 @@ import Arcana from './Arcana'
 import {initial,publicArc,playArc,glimpse,expire,actor} from '../server/arcana.mjs'
 import {load,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
 import {openFish} from './fish'
-import {levels,think,barter} from './brain'
+import {levels,think,barter,shop} from './brain'
 const rand=(a,b)=>a+Math.random()*(b-a)
 const rest=ms=>new Promise(r=>setTimeout(r,ms))
 // Plays the part of the game server on this device, with the computer in the other chair.
@@ -75,7 +75,14 @@ export default function Bot({open}){
    if(turn()==='w'){
     const trade=barter({...s.arc,hands:{...s.arc.hands,b:s.arc.hands.b.map(real)}},'b')
     if(trade&&s.arc.preget){await rest(rand(900,1600));if(live&&!s.end&&turn()==='w')act('b',trade);return}
-    while(live){await rest(rand(900,2600));const n=s.arc.hands.b.length;glance(n&&Math.random()<.45?Math.floor(rand(0,n)):-1)}
+    const tired=Date.now()+rand(14000,26000);let bored=false
+    while(live){
+     await rest(rand(900,2600));const n=s.arc.hands.b.length
+     // The dealer waits for nobody.
+     const want=s.end?null:shop({...s.arc,hands:{...s.arc.hands,b:s.arc.hands.b.map(real)}},'b');if(live&&want&&Math.random()<.4&&!act('b',want))return
+     if(live&&!bored&&Date.now()>tired){bored=true;feel(7)}
+     glance(n&&Math.random()<.45?Math.floor(rand(0,n)):-1)
+    }
     return
    }
    const hurry=s.clock&&s.clock.b<20000||s.arc.due&&s.arc.due-Date.now()<8000,blind=s.arc.veil?.side==='b'
@@ -88,12 +95,15 @@ export default function Bot({open}){
     if(live&&!s.end&&!act('b',{use:mine}))setTimeout(()=>feel(1),1500)
     return
    }
+   const want=shop(sight,'b');if(want&&Math.random()<.7){await rest(rand(900,2200));if(live&&!s.end)act('b',want);return}
    const answer=think(sight,'b',level,fish.current,blind)
    if(!hurry){
     const again=brisk.current
     await rest(again?800:s.arc.last||s.arc.cast?1700:600)
     brisk.current=false
     for(let i=again?1:1+Math.floor(rand(0,3));i>0&&live;i--){const n=s.arc.hands.b.length;glance(n?Math.floor(rand(0,n)):-1);await rest(rand(300,650))}
+    // Now and then he picks up a card only to put it back.
+    if(live&&!again&&s.arc.hands.b.length&&Math.random()<.3){glance(10+Math.floor(rand(0,s.arc.hands.b.length)));await rest(rand(900,1500));glance(-1);await rest(350)}
    }
    const body=await answer
    if(!live||s.end)return
@@ -106,12 +116,12 @@ export default function Bot({open}){
    brisk.current=!body.move
    if(act('b',body))return
    const taken=s.arc.last
-   if(body.move&&taken?.defender&&'qr'.includes(taken.defender.type)&&Math.random()<.75)setTimeout(()=>feel(1),1700)
+   if(body.move&&taken?.defender&&'qr'.includes(taken.defender.type)&&Math.random()<.75)setTimeout(()=>feel(Math.random()<.4?6:1),1700)
   }
   run()
   return ()=>{live=false}
  },[key,room.end])
- function emote(kind){if(Math.random()<.45)setTimeout(()=>feel(kind===1?3:1),900)}
+ function emote(kind){if(kind===4||Math.random()<.45)setTimeout(()=>feel(kind===1?3:kind===4?4:kind===6?5:1),1100)}
  const k=table.current.clock
  return <Arcana room={room} busy={false} message="" send={send} emote={emote} invite={()=>{}} clocks={k?{w:left('w'),b:left('b')}:null}/>
 }

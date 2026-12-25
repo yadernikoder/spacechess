@@ -222,6 +222,14 @@ function warp(board,list,id,ctx){
 // Game rules, offered to each player after every five of his own turns.
 export const BAN=0,MUDDLE=1,CHESS=2,BULLET=3,HURRY=15000,PAY=[200,35,25,250],GIFT=[2,1,0,3],SPAN=5,CASH=10
 export const rollPrice=rolls=>20*((rolls||0)+1)
+// How good each card is, by its number. The computer plans with it and the dealer prices with it.
+export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66]
+export const askPrice=id=>Math.round((WORTH[id]*.95-22)/5)*5
+// The dealer calls every ten moves and stays for two turns each. Bets run for three of one's own moves.
+export const VISIT=10,STAY=4,RUN=3,STAKES=[5,10,25,50,75,100]
+const things={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen'}
+export const betText=b=>({check:'Check him',take:'Capture a '+things[b.arg],two:'Capture 2 pieces',cards:'Play 3 cards',safe:'Don’t lose a piece',king:'Move your king twice',march:'Get a pawn to row '+b.arg,castle:'Castle'})[b.kind]
+export const betGoal=b=>b.kind==='two'||b.kind==='king'?2:b.kind==='cards'?3:1
 // Which figure a square seems to hold while the board is muddled. The same seed always gives the same picture.
 export const guise=(seed,square,type)=>{
  let h=seed*2654435761+square.charCodeAt(0)*7919+square.charCodeAt(1)*104729

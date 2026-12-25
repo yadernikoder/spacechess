@@ -85,7 +85,7 @@ assert((await call('stranger','peek',{slot:0})).error)
 console.log('Hover sharing passed')
 assert.equal((await call('b','poll')).emote,undefined??0)
 assert((await call('w','emote',{kind:3})).ok)
-assert((await call('w','emote',{kind:7})).error)
+assert((await call('w','emote',{kind:8})).error)
 assert.equal((await call('b','poll')).emote%10,3)
 {
  const h=await call('w','create',{arcana:true,seconds:60});code=h.code;await call('b','join')
@@ -169,4 +169,15 @@ console.log('Rules over the server passed')
  const k=await call('b','move',{ply:1,move:{from:'e7',to:'e5'}});assert(!k.error,k.error);assert(k.clock.b<=295000);assert((await call('w','move',{ply:2,reroll:0})).error)
  Date.now=real
  console.log('Preget over the server passed')
+}
+
+{// The dealer serves whoever pays first, whoever's turn it is and whatever the clock says
+ const g=await call('w','create',{arcana:true,seconds:300});code=g.code;await call('b','join')
+ const s=JSON.parse(row.state);s.arc.market={n:10,left:4,cards:[{id:3,price:40},{id:22,price:25},{id:8,price:20}]};s.arc.coins={w:100,b:100};row.state=JSON.stringify(s)
+ const b=await call('b','move',{ply:7,buy:0,market:10});assert(!b.error,b.error);assert.equal(b.arc.coins,60);assert(b.arc.hand.includes(3));assert(b.arc.dueIn===undefined);assert.equal(b.clock.w,300000)
+ assert.equal((await call('w','move',{ply:0,buy:0,market:10})).error,'Already sold');assert(!(await call('w','move',{ply:0,buy:1,market:10})).error)
+ const p=await call('b','move',{ply:0,bribe:1});assert(!p.error,p.error);assert.equal(typeof p.arc.peek.card,'number');const w=await call('w','poll');assert.equal(w.arc.peek.slot,1);assert.equal(w.arc.peek.card,undefined);assert.equal(w.arc.foeBet,undefined)
+ assert.equal((await call('b','peek',{slot:11})).ok,true);assert.equal((await call('w','poll')).gaze,11);assert((await call('b','peek',{slot:7})).error)
+ const m=await call('w','move',{ply:0,move:{from:'e2',to:'e4'}});assert(!m.error,m.error);assert(m.clock.w<300000)
+ console.log('Dealer and bribe over the server passed')
 }

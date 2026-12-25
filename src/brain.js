@@ -1,7 +1,6 @@
-import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,passed,aims,BAN,CHESS,rollPrice} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,passed,aims,BAN,CHESS,rollPrice,WORTH as keep,isFake,look} from './cards.mjs'
 import {context,mayRoll} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
-const keep=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66]
 const any=list=>list[Math.floor(Math.random()*list.length)]
 export const levels={
  1:{name:'Tadpole',pic:'7',depth:2,ms:80,looks:3,slack:170,daring:.5},
@@ -33,6 +32,14 @@ export function barter(arc,side){
  const hand=arc.hands[side],coins=arc.coins?.[side]||0,weak=hand.reduce((low,id,i)=>low<0||keep[id]<keep[hand[low]]?i:low,-1)
  return mayRoll(arc,side)&&weak>=0&&keep[hand[weak]]<62&&(arc.rolls||0)<2&&coins>=rollPrice(arc.rolls)*1.5?{reroll:weak}:null
 }
+// The dealer: worth a visit for a strong card and a little money left over.
+export function shop(arc,side){
+ const m=arc.market,coins=arc.coins?.[side]||0
+ if(!m||arc.hands[side].length>3||arc.rule?.[side]?.id===CHESS)return null
+ const i=m.cards.map((c,i)=>({i,c})).filter(({c})=>!c.sold&&c.price<=coins&&keep[c.id]>=58).sort((a,b)=>keep[b.c.id]-keep[a.c.id])[0]?.i
+ return i==null?null:{buy:i,market:m.n}
+}
+const odds={check:.6,safe:.35,take:.4,king:.3,cards:.3,two:.25,march:.45,castle:.3}
 // Returns the same message a player would send: a sacrifice, a spell or a move.
 export async function think(arc,side,level,fish,blind){
  const skill=levels[level],hand=arc.hands[side],board=load(arc.fen,arc.holes?.map(h=>h.square))
@@ -46,6 +53,12 @@ export async function think(arc,side,level,fish,blind){
   if(keep[hand[low]]>=60&&coins>=rollPrice(arc.skips?.[side]))return {skip:true}
   return {discard:low}
  }
+ const deals=arc.bets?.[side]?.choices
+ if(deals&&coins>=30&&Math.random()<.3){
+  const i=deals.map((b,i)=>({i,v:(odds[b.kind]||0)+(b.arg==='p'?.2:0)+Math.random()*.2})).sort((a,b)=>b.v-a.v)[0].i
+  return {bet:i,stake:coins>=200?50:coins>=90?25:10}
+ }
+ if(!arc.open&&arc.hands[side==='w'?'b':'w'].length&&coins>=rollPrice(arc.bribes?.[side])*3&&Math.random()<.12)return {bribe:Math.floor(Math.random()*arc.hands[side==='w'?'b':'w'].length)}
  const now=situation(board,hand,context(arc,side)),spell=id=>{const i=hand.indexOf(id);return i>=0&&canPlay(board,hand,[i],now)?i:-1}
  const depth=Math.max(1,blind?Math.ceil(skill.depth/3):skill.depth),ms=blind?skill.ms/3:skill.ms
  const plain=options(board,null,now),crown=plain.find(m=>m.crown)
