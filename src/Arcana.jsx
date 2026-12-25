@@ -27,7 +27,7 @@ import Fuse from './Fuse'
 import Coin,{LAUNCH,FLIGHT} from './Coin'
 import {attach,burst,calm,dust,ring,setTether} from './spells'
 import {preload,setSound,sfx,hush,voice} from './sfx'
-import {under,payOf,partners,TWINS,loaded,deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,reaches,PEEK,look,aimed,aims,secret} from './cards.mjs'
+import {FLIP,REBORN,under,payOf,partners,TWINS,loaded,deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,reaches,PEEK,look,aimed,aims,secret} from './cards.mjs'
 
 const Sky=memo(Scenery)
 const names={w:'White',b:'Black',r:'rook',n:'knight',p:'pawn',q:'queen',k:'king'}
@@ -167,7 +167,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const state=position,veil=state.veil
  // While the enemy thinks, his moves are his business: only the mover's options are worked out.
  const mine=phase==='play'
- const ctx=useMemo(()=>situation(board,mine?hand:[],state),[board,hand,mine,state.shield,state.past,!!veil,state.extra,state.bonus,state.rival,state.ice,state.chilled,state.haunts,state.nope,state.copy,state.ban,state.portal?.join(),state.linked,state.armor,state.shell,state.echo,state.dug,JSON.stringify(state.law)])
+ const ctx=useMemo(()=>situation(board,mine?hand:[],state),[board,hand,mine,state.shield,state.past,!!veil,state.extra,state.bonus,state.rival,state.ice,state.chilled,state.haunts,state.nope,state.copy,state.ban,state.portal?.join(),state.linked,state.armor,state.shell,state.echo,state.dug,JSON.stringify(state.law),state.grave,state.dim])
  const coined=loaded(slots.map(i=>hand[i])),spell=coined?slots.find(i=>hand[i]===COIN):slots.length===1&&isSpell(hand[slots[0]])?slots[0]:null
  const reach=spell!=null&&reaches(hand[spell])
  // An aimed spell lights up the pieces it can be cast on.
@@ -373,7 +373,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(cast.squares){const far=spot(cast.squares[1],.2),c=GATES[cast.color][1];ring(far.x,far.y,c,far.size*2,wait+160,.55);burst(far.x,far.y,c,40,300,wait+160)}
   ring(to.x,to.y,tint,tight?to.size*2:innerWidth*.34,wait,.55);burst(to.x,to.y,tint,tight?40:70,tight?300:560,wait)
   const t=setTimeout(()=>{
-   voice({[REDO]:4,[FROZEN]:7,[NOPE]:8,[GHOST]:9,[FAKE]:9,[-1]:9,[PORTAL]:11,[HOLE]:12,[ARMOR]:13}[cast.id]||5)
+   voice({[REDO]:4,[FROZEN]:7,[NOPE]:8,[GHOST]:9,[FAKE]:9,[-1]:9,[PORTAL]:11,[HOLE]:12,[ARMOR]:13,[REBORN]:9}[cast.id]||5)
+   if(cast.id===REBORN){table.current?.quake?.(.3);burst(to.x,to.y,'#8dffb0',60,360);if(cast.felled)sfx('capture')}
    if(cast.id===HOLE)table.current?.quake?.(.4)
    if(cast.id===NOPE){yell({key:++counter.current,text:'NOPE!',at:to,tone:'nope'});table.current?.quake?.(.8)}
   },wait)
@@ -627,6 +628,29 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   const t=setTimeout(()=>{const p=spot(last.to,.6);sfx('slide',0,1.2);yell({key:++counter.current,text:'HIC!',at:p,tone:'ghost'})},calm()?0:lead+TRAVEL)
   return ()=>clearTimeout(t)
  },[ply])
+ // A card slips out of his hand, money leaves his purse, and what was hidden comes to light.
+ const slipN=useRef(raw.slip?.n||0),tollN=useRef(raw.toll?.n||0),clearN=useRef(0)
+ useLayoutEffect(()=>{
+  const v=position.slip;if(!v||v.n===slipN.current)return
+  slipN.current=v.n
+  const el=v.side===owner?document.querySelector('.aHand'):document.querySelector('.aBacks'),p=el?centre(el):{x:innerWidth/2,y:innerHeight*.5},wait=calm()?0:lead+TRAVEL+120
+  const t=setTimeout(()=>{
+   sfx('leaf');sfx('burn',calm()?0:FLY);yell({key:++counter.current,text:'OOPS!',at:{x:p.x,y:v.side===owner?p.y-150:p.y+90},tone:'ghost'})
+   if(!calm())conjure(l=>[...l,{key:++counter.current,id:v.card??-1,color:v.side,from:{x:p.x,y:p.y}}])
+  },wait)
+  return ()=>clearTimeout(t)
+ },[position.slip?.n])
+ useEffect(()=>{
+  const v=position.toll;if(!v||v.n===tollN.current)return
+  tollN.current=v.n
+  const t=setTimeout(()=>{sfx('coins',0,.8);yell({key:++counter.current,text:'-'+v.fee,at:{x:innerWidth*(v.side===(arc&&room.side==='b'?'b':'w')?.72:.28),y:innerHeight*.36},tone:'nope small'})},calm()?0:lead+TRAVEL+200)
+  return ()=>clearTimeout(t)
+ },[position.toll?.n])
+ useEffect(()=>{
+  const n=position.clear||0;if(!n||n===clearN.current)return
+  clearN.current=n;arm([]);pick('');voice(10)
+  yell({key:++counter.current,text:'WAIT, WHAT?!',at:{x:innerWidth/2,y:innerHeight*.4},tone:'fake'})
+ },[position.clear])
  const peekN=useRef(position.peek?.n||0)
  useEffect(()=>{
   const p=position.peek;if(!p||p.n===peekN.current)return
@@ -795,7 +819,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  },[game])
  const veneer=played.length?last?.mask||deck[played.at(-1)][2]:null,mark2=last&&[last.from,last.to,last.exit]
  const locked=busy||!!deal||phase!=='play'||!!end||!!promote||!!risen||unveiling
- const flipped=arc?room.side==='b':false
+ const flipped=arc?room.side==='b':false,turned=flipped!==(!end&&!!under(position.rule,FLIP))
  const title=end||(raw.market?raw.market.lot!=null?'Auction':'Black market':null)||(arc&&!room.ready?'Lobby '+room.code:names[acting]+(tossing?' flips a coin':raw.burner?' has a full hand':mine&&ctx.trapped?' is trapped':board.inCheck()?' in check':' to move'))
  const loser=end&&/^(White|Black) wins/.test(end)?end.startsWith('White')?'b':'w':null
  const who=c=>room?.players?.[c]?.name||names[c]
@@ -823,16 +847,16 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  {(room||game).evaluation&&<div className="arcMeter" aria-label={'Material '+material}><div style={{width:(50+45*Math.tanh(material/6))+'%'}}/>{material!==0&&<b>{material>0?'+':''}{material}</b>}</div>}
  <Player name={who(low)} color={low} ms={clocks?.[low]} active={!end&&acting===low} twice={pair(low)} pic={room?.players?.[low]?.pic} blind={hidden} hush={hush(low)} mood={feelings[low]} feel={canFeel(low)?express(low):null} {...purse(low)}>{low===owner?<Bets bets={end?null:position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player></div>
  <div className="aStage" ref={stage}>
- {!flat&&<Table {...{board:scene,check:board.inCheck(),pits,gates:shownGates||undefined,armor:state.shell,bombs:end?undefined:state.bombs,flipped,from,moves,last,tap,hue,lead,loser,undone,fog,banned,owner,skins}} golden={state.shield} ice={state.frost} ghost={state.ghost?.square} api={table} glow={played.length?hues[played.at(-1)]:null} mask={veneer} active={!!slots.length} disabled={locked} fallback={()=>view(true)}/>}
+ {!flat&&<Table {...{board:scene,check:board.inCheck(),pits,gates:shownGates||undefined,armor:state.shell,bombs:end?undefined:state.bombs,flipped:turned,from,moves,last,tap,hue,lead,loser,undone,fog,banned,owner,skins}} golden={state.shield} ice={state.frost} ghost={state.ghost?.square} api={table} glow={played.length?hues[played.at(-1)]:null} mask={veneer} active={!!slots.length} disabled={locked} fallback={()=>view(true)}/>}
  <div className={'aBoard '+(flat?'flatBoard':'srBoard')+(spell!=null&&!aiming&&!reach?' spellBoard':'')}>
- {(flipped?[...SQUARES].reverse():SQUARES).map((s,i)=>{
- const swapped=last?.swap&&last.from===s,flung=last?.back&&last.from===s,warped=last?.exit===s&&log.length>0,landing=(last?.to===s&&!last.back&&!last.exit||swapped||flung)&&log.length>0,direction=flipped?-100:100,start=landing?s===last.from?last.to:last.from:''
+ {(turned?[...SQUARES].reverse():SQUARES).map((s,i)=>{
+ const swapped=last?.swap&&last.from===s,flung=last?.back&&last.from===s,warped=last?.exit===s&&log.length>0,landing=(last?.to===s&&!last.back&&!last.exit||swapped||flung)&&log.length>0,direction=turned?-100:100,start=landing?s===last.from?last.to:last.from:''
  const travel=landing?{'--dx':direction*(start.charCodeAt(0)-s.charCodeAt(0))+'%','--dy':direction*(s[1]-start[1])+'%','--sx':Math.sign(direction*(start.charCodeAt(0)-s.charCodeAt(0))),'--sy':Math.sign(direction*(s[1]-start[1]))}:{}
  const real=scene.get(s),bomb=!end&&state.bombs?.find(b=>b.square===s),p=real&&{...real,type:figure(s,real.type)},target=moves.some(m=>m.from===from&&m.to===s)
  const ready=!locked&&slots.length>0&&!from&&moves.some(m=>m.from===s)
  return <button key={s} data-sq={s} tabIndex={flat||!locked?0:-1} aria-label={s+(p?' '+names[p.color]+' '+pieces[p.type]:'')} disabled={locked} onClick={()=>tap(s)}
  className={[(i+(i>>3))%2?'aDark':'',mark2?.includes(s)?'aLast':'',position.pits?.includes(s)?'aHole':'',gateAt(s),s===state.shell?'aArmor':'',ready?'aReady':'',s===from?'aFrom':'',target?'aTarget':'',real?.type==='k'&&real.color===state.shield?'aGold':'',s===state.frost?'aIced':'',s===state.ghost?.square?'aGhost':'',banned&&real?.type===banned&&real.color===owner?'aBanned':'',real?.type==='k'&&real.color===side&&board.inCheck()?'aCheck':''].join(' ')}>
- {flat&&log.length>0&&last?.defender&&(last.victim||last.to)===s&&<span className={'aFallen'+(takeOf(last)?' f-'+takeOf(last):'')} style={flyBy(last,flipped)} key={'x'+ply}><Piece p={last.defender}/>{takeOf(last)==='sword'&&<><Piece p={last.defender}/><Sword/></>}</span>}{flat&&log.length>0&&last?.second&&last.exit===s&&<span className="aFallen" key={'z'+ply}><Piece p={last.second}/></span>}
+ {flat&&log.length>0&&last?.defender&&(last.victim||last.to)===s&&<span className={'aFallen'+(takeOf(last)?' f-'+takeOf(last):'')} style={flyBy(last,turned)} key={'x'+ply}><Piece p={last.defender}/>{takeOf(last)==='sword'&&<><Piece p={last.defender}/><Sword/></>}</span>}{flat&&log.length>0&&last?.second&&last.exit===s&&<span className="aFallen" key={'z'+ply}><Piece p={last.second}/></span>}
  {flat&&p&&<span className={warped?'aWarp':landing?flung?'aFling':'aLand'+(takeOf(last)&&s===last.to?' t-'+takeOf(last):''):''} style={travel} key={s+(landing||warped?ply:'')}><Piece p={p}/>{landing&&veneer&&<i style={{color:hues[played.at(-1)]}}><Ghost type={veneer}/></i>}</span>}{flat&&p&&bomb&&<span className={'aBomb'+(bomb.fuse<2?' hot':'')} key={'b'+bomb.fuse}><Bomb/><b>{bomb.fuse}</b></span>}
  <small>{i%8===0?s[1]:''}{i>=56?s[0]:''}</small></button>
  })}</div>

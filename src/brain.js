@@ -1,4 +1,4 @@
-import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,PEEK,passed,aims,parts,under,PACIFIST,HUNGRY,DRUNK,POTATO,BAN,CHESS,rollPrice,WORTH as keep,isFake,look} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,PEEK,REBORN,PEACE,passed,aims,parts,under,PACIFIST,HUNGRY,DRUNK,POTATO,BAN,CHESS,rollPrice,WORTH as keep,isFake,look} from './cards.mjs'
 import {context,mayRoll} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
 const any=list=>list[Math.floor(Math.random()*list.length)]
@@ -48,7 +48,7 @@ export async function think(arc,side,level,fish,blind){
  const skill=levels[level],hand=arc.hands[side],board=load(arc.fen,arc.holes?.map(h=>h.square))
  if(arc.drawn?.[side]!=null)return barter(arc,side)
  const deal=arc.offer?.[side]
- if(deal)return {rule:parts(deal).every(r=>r.id===BAN?r.piece!=='q'&&Math.random()<.8:r.id===CHESS?hand.length<=(level>1?1:3):[PACIFIST,HUNGRY,DRUNK].includes(r.id)?Math.random()<.75:true)}
+ if(deal)return {rule:parts(deal).every(r=>r.id===BAN?r.piece!=='q'&&Math.random()<.8:r.id===CHESS?hand.length<=(level>1?1:3):[PACIFIST,HUNGRY,DRUNK,PEACE].includes(r.id)?Math.random()<.75:true)}
  const coins=arc.coins?.[side]||0,trade=barter(arc,side)
  if(trade)return trade
  if(arc.discard){
@@ -86,6 +86,7 @@ export async function think(arc,side,level,fish,blind){
   const foe=side==='w'?'b':'w',hit=aims(board,ARMOR,now).filter(s=>board.isAttacked(s,foe)&&worth[board.get(s).type]>=300).sort((a,b)=>worth[board.get(b).type]-worth[board.get(a).type])
   if(hit.length)return {use:spell(ARMOR),square:hit[0]}
  }
+ if(spell(REBORN)>=0){const [q]=aims(board,REBORN,now);if(q&&(board.get(q)||Math.random()<.4))return {use:spell(REBORN),square:q}}
  if(spell(HOLE)>=0){
   const spots=aims(board,HOLE,now),dig=s=>load(arc.fen,[...board.walls||[],s])
   const save=board.inCheck()&&spots.find(s=>!dig(s).inCheck())

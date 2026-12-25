@@ -33,17 +33,18 @@ export const deck=[
  ['Copycat','&',null,'A piece moves like the last piece your enemy moved.'],
  ['Black Hole','*',null,'Nothing can enter or slide past an empty square for 3 turns.'],
  ['Plot Armor','*',null,'One of your pieces can’t be captured on your enemy’s next turn.'],
- ['Take a Peek','*',null,'Look at a hidden card in your enemy’s hand. You pick which one. He sees which one you looked at.']
+ ['Take a Peek','*',null,'Look at a hidden card in your enemy’s hand. You pick which one. He sees which one you looked at.'],
+ ['Reincarnate','*',null,'Your last captured piece comes back as a pawn, right where it fell. Whoever stands there is captured.']
 ]
 export const REDO=7,PASS=8,TIMER=9,FISH=10,CASTLE=11,GOLDEN=12,COIN=13,EQUALS=14,YOINK=15,SABOTAGE=16,DOUBLE=17
 export const MIRROR=18,FROZEN=19,BOOMERANG=20,SWAP=21,FAKE=22,GHOST=23,NOPE=24
-export const PRESIDENT=25,PORTAL=26,FRIENDLY=27,COPYCAT=28,HOLE=29,ARMOR=30,PEEK=31
+export const PRESIDENT=25,PORTAL=26,FRIENDLY=27,COPYCAT=28,HOLE=29,ARMOR=30,PEEK=31,REBORN=32
 // A fake is stored as 100 plus the card it pretends to be. Players are only ever told the pretence.
 export const look=v=>v%100,isFake=v=>v>=100
 export const disguise=()=>{const l=[0,2,3,4,5,6,14,15,16];return 100+l[Math.floor(Math.random()*l.length)]}
 // Played face down: the enemy sees that something happened, not what.
 export const secret=id=>id===FAKE||id===GHOST
-export const aimed=id=>[FROZEN,GHOST,PORTAL,HOLE,ARMOR].includes(id)
+export const aimed=id=>[FROZEN,GHOST,PORTAL,HOLE,ARMOR,REBORN].includes(id)
 // These two reach into the enemy's hand.
 export const grabs=id=>id===YOINK||id===SABOTAGE
 // Cards played on one of the enemy's cards.
@@ -95,11 +96,24 @@ export function between(a,b){
  return Array.from({length:n-1},(_,i)=>String.fromCharCode(a.charCodeAt(0)+x/n*(i+1))+(+a[1]+y/n*(i+1)))
 }
 const joins=(board,a,b)=>!!between(a,b)?.every(s=>!board.get(s))
+// A pawn climbs out of the grave, on top of whoever stands there.
+export function rebirth(board,s){
+ const next=load(board.fen(),board.walls),color=board.turn()
+ next.remove(s);next.put({type:'p',color},s)
+ const f=next.fen().split(' ');f[3]='-';f[4]=0
+ return load(f.join(' '),board.walls)
+}
 // Squares an aimed spell may be cast on. A portal sees its other end from the first one.
 export function aims(board,id,ctx={},from){
  const color=board.turn()
  if(id===PORTAL){const free=aims(board,HOLE,ctx);return free.filter(s=>from?joins(board,from,s):free.some(o=>joins(board,s,o)))}
  if(id===HOLE)return SQUARES.filter(s=>!solid(board,s)&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
+ if(id===REBORN){
+  const s=ctx.grave,p=s&&board.get(s)
+  if(!s||s[1]===(color==='w'?'8':'1')||board.walls?.includes(s)||p&&(p.color===color||p.type==='k'||s===ctx.shell||ctx.law?.pacifist))return []
+  const after=rebirth(board,s),king=royal(after,color==='w'?'b':'w')
+  return king&&!after.isAttacked(king,color)?[s]:[]
+ }
  if(id===ARMOR)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k').map(p=>p.square)
  return board.board().flat().filter(p=>p&&(id===GHOST?p.type==='p'&&p.color===color:p.type!=='k'&&p.color!==color)).map(p=>p.square)
 }
@@ -109,6 +123,7 @@ function usable(board,id,ctx){
  if(id===FAKE)return ctx.rival>0
  if(id===FROZEN)return !ctx.chilled&&aims(board,id).length>0
  if(id===GHOST)return !ctx.haunts&&aims(board,id).length>0
+ if(id===REBORN)return aims(board,id,ctx).length>0
  if(id===HOLE)return !ctx.dug
  if(id===PORTAL)return !ctx.linked&&aims(board,id,ctx).length>0
  if(id===ARMOR)return !ctx.shell&&aims(board,id).length>0
@@ -261,8 +276,8 @@ function warp(board,list,id,ctx){
  })
 }
 // Game rules, offered to each player after every five of his own turns.
-export const BAN=0,MUDDLE=1,CHESS=2,BULLET=3,PACIFIST=4,ONWARD=5,OPENED=6,TINY=7,HUNGRY=8,TIRED=9,DRUNK=10,POTATO=11
-export const HURRY=15000,PAY=[200,35,25,250,110,120,70,90,120,90,180,200],GIFT=[2,1,0,3,0,1,1,0,2,0,2,0],SPAN=5,CASH=10
+export const BAN=0,MUDDLE=1,CHESS=2,BULLET=3,PACIFIST=4,ONWARD=5,OPENED=6,TINY=7,HUNGRY=8,TIRED=9,DRUNK=10,POTATO=11,BLIND=12,PEACE=13,SOLO=14,GUARDS=15,BUTTER=16,FLIP=17,RENT=18,FEE=20,RATE=10
+export const HURRY=15000,PAY=[200,35,25,250,110,120,70,90,120,90,180,200,180,130,100,100,110,60,160],GIFT=[2,1,0,3,0,1,1,0,2,0,2,0,1,0,1,1,0,1,0],SPAN=5,CASH=10
 // Double trouble hangs a second rule on the first. Both run for the same moves, and the bishoops are doubled.
 export const parts=rule=>rule?[rule,...(rule.also?[rule.also]:[])]:[]
 export const under=(rule,id)=>parts(rule).find(r=>r.id===id)
@@ -282,6 +297,7 @@ function obey(board,id,list,ctx){
  const fine=m=>{
   if(m.crown)return true
   if(m.from===law.tired||law.pacifist&&eats(board,m).some(s=>s!==law.avenge))return false
+  if(law.peace){const after=resolve(board,m),king=royal(after,color==='w'?'b':'w');if(king&&after.isAttacked(king,color))return false}
   if(m.swap||m.bounce)return true
   const rise=m.to[1]-m.from[1],side=m.to.charCodeAt(0)-m.from.charCodeAt(0)
   return !(law.onward&&rise*up<0)&&!(law.tiny&&Math.max(Math.abs(rise),Math.abs(side))>2)
@@ -290,6 +306,11 @@ function obey(board,id,list,ctx){
  let kept=list.filter(fine)
  if(law.hungry&&(id==null?kept:options(board,null,{...ctx,law:{...law,hungry:false}})).some(bites))kept=kept.filter(bites)
  return id==null&&!kept.length?list:kept
+}
+// What a turn costs him: a king that stands in the wrong company, and men on foreign ground.
+export function dues(board,color,rule){
+ const home=royal(board,color),near=home&&around.some(([x,y])=>board.get(step(home,x,y)||'')?.color===color)
+ return (under(rule,near?SOLO:GUARDS)?FEE:0)+(under(rule,RENT)?RATE*board.board().flat().filter(p=>p?.color===color&&(color==='w'?p.square[1]>'4':p.square[1]<'5')).length:0)
 }
 // One square off, onto anything but a king. Never into check.
 export function stumble(board,m,ctx={}){
@@ -305,7 +326,7 @@ export function stumble(board,m,ctx={}){
 }
 export const rollPrice=rolls=>20*((rolls||0)+1)
 // How good each card is, by its number. The computer plans with it and the dealer prices with it.
-export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66,46]
+export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66,46,74]
 export const askPrice=id=>Math.round((WORTH[id]*.95-22)/5)*5
 // The dealer calls every ten moves. Everything stops for half a minute while both players shop. Bets run for two of one's own moves.
 export const LOTS=1/3,GAVEL=3800,RAISE=2000,VISIT=10,HAGGLE=30000,ARRIVE=1800,RUN=2,STAKES=[5,10,25,50,75,100]

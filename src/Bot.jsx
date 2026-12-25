@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import Arcana from './Arcana'
 import Guard from './Guard'
 import {initial,publicArc,playArc,glimpse,expire,actor,context} from '../server/arcana.mjs'
-import {under,askPrice,CHESS,GAVEL,load,options,situation,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
+import {under,BLIND,askPrice,CHESS,GAVEL,load,options,situation,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
 import {worn} from './looks'
 import {openFish} from './fish'
 import {levels,think,barter,shop} from './brain'
@@ -111,7 +111,7 @@ export default function Bot({open,stage}){
     }
     return
    }
-   const hurry=s.clock&&s.clock.b<20000||s.arc.due&&s.arc.due-Date.now()<8000,blind=s.arc.veil?.side==='b'
+   const hurry=s.clock&&s.clock.b<20000||s.arc.due&&s.arc.due-Date.now()<8000,blind=s.arc.veil?.side==='b'||!!under(s.arc.rule?.b,BLIND)
    // He knows only what a player in his chair would know.
    const sight={...structuredClone(s.arc),fen:glimpse(s.arc,'b')}
    sight.hands={w:sight.hands.w.map(real),b:sight.hands.b.map(real)}
