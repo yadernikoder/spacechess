@@ -181,7 +181,7 @@ export default function Game({account,elo,username,signOut,send}){
  tick(Date.now())
  disconnect(false);localStorage[account+':seat:'+r.code]='yes'
  if(action==='create'||action==='join'||!snapshot.code)replace(r)
- else if(r.arc?.ply!==snapshot.arc?.ply||r.arc?.discard!==snapshot.arc?.discard||r.arc?.cast?.n!==snapshot.arc?.cast?.n||r.moves.length>snapshot.moves.length||r.ready!==snapshot.ready||r.end!==snapshot.end){set(r);pick('');seek(null)}
+ else if(r.arc?.ply!==snapshot.arc?.ply||r.arc?.discard!==snapshot.arc?.discard||r.arc?.cast?.n!==snapshot.arc?.cast?.n||r.arc?.rev!==snapshot.arc?.rev||r.moves.length>snapshot.moves.length||r.ready!==snapshot.ready||r.end!==snapshot.end){set(r);pick('');seek(null)}
  else if(r.arc&&(r.gaze!==snapshot.gaze||r.emote!==snapshot.emote||r.arc.rival!==snapshot.arc?.rival))set({...snapshot,gaze:r.gaze,emote:r.emote,arc:snapshot.arc.rival===r.arc.rival?snapshot.arc:r.arc})
  }catch{if(polling&&snapshot.code)disconnect(true);else toastMsg('Connection failed. Try again.')}
  finally{if(!polling){pending.current=false;block(false)}}

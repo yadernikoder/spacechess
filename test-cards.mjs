@@ -225,3 +225,48 @@ console.log('Random starts passed')
  }
  console.log('Seven new cards passed',{nopes,bumps,fizz,ends})
 }
+{// Game rules and bishoops
+ const {BAN,MUDDLE,CHESS,guise,rollPrice}=await import('./src/cards.mjs'),ok=r=>assert.equal(r,undefined)
+ const shuffle=[['g1','f3','g8','f6'],['f3','g1','f6','g8']]
+ const play=(s,n)=>{for(let i=0;i<n;i++){const [a,b,c,d]=shuffle[load(s.arc.fen).get('g1')?0:1];for(const [side,f,t] of [['w',a,b],['b',c,d]]){s.arc.hands={w:[],b:[]};s.arc.discard=false;ok(go(s,side,f,t))}}}
+ let s=table(null,[],[]);play(s,4);assert(!s.arc.offer?.w);play(s,1)
+ assert(s.arc.offer.w,'white is offered a rule after five turns');assert(!s.arc.offer.b);s.arc.discard=false
+ assert.equal(publicArc(s,'b').offer,undefined);assert(publicArc(s,'w').offer)
+ const at=(deal,hand=[])=>{const t=structuredClone(s);t.arc.offer={w:deal};t.arc.hands.w=hand;return t}
+ // Banned piece
+ let t=at({id:BAN,piece:'r'},[2]);ok(playArc(t,'w',{rule:true}));assert.equal(t.arc.coins.w,200);assert.equal(t.arc.hands.w.length,3)
+ t.arc.hands.w=[2];assert(go(t,'w','a1','b3',[0]),'banned even with a card');assert(playArc(t,'w',{rule:true}),'only once');assert.equal(publicArc(t,'w').ban,'r')
+ assert.equal(publicArc(t,'b').ban,undefined);assert.equal(publicArc(t,'b').foeRule,undefined);assert.equal(publicArc(t,'b').foeCoins,undefined);assert(!JSON.stringify(publicArc(t,'b')).includes('200'))
+ t.arc.open=true;assert.equal(publicArc(t,'b').foeRule.piece,'r');assert.equal(publicArc(t,'b').foeCoins,200)
+ play(t,5);assert(!t.arc.rule.w,'runs out after five turns');assert(t.arc.offer.w,'and the next offer arrives')
+ t=at({id:BAN,piece:'q'},[1,2,3,4]);ok(playArc(t,'w',{rule:true}));assert.equal(t.arc.hands.w.length,5);assert.equal(t.arc.coins.w,210)
+ const castle=load('4k3/8/8/8/8/8/8/4K2R w K - 0 1');assert(options(castle,null,{}).some(m=>m.to==='g1'));assert(!options(castle,null,{ban:'r'}).some(m=>m.from==='e1'&&m.to==='g1'))
+ // Muddle
+ t=at({id:MUDDLE});ok(playArc(t,'w',{rule:true}));assert.equal(t.arc.coins.w,35);assert.equal(t.arc.hands.w.length,1);assert.equal(t.arc.rule.w.id,MUDDLE);ok(go(t,'w','b1','c3'))
+ for(const type of 'pnbrqk')for(const sq of ['a1','e4','h8']){assert.notEqual(guise(77,sq,type),type);assert.equal(guise(77,sq,type),guise(77,sq,type))}
+ // Chess: cards become money, now and while it lasts
+ t=at({id:CHESS},[1,2,3,4,5]);t.arc.discard=true;ok(playArc(t,'w',{rule:true}));assert.equal(t.arc.coins.w,75);assert.deepEqual(t.arc.hands.w,[]);assert.equal(t.arc.discard,false)
+ ok(go(t,'w','b1','c3'));t.arc.discard=false;ok(go(t,'b','b8','c6'));assert.deepEqual(t.arc.hands.w,[]);assert.equal(t.arc.coins.w,85)
+ // Declining, or simply moving on
+ t=at({id:CHESS},[1]);ok(playArc(t,'w',{rule:false}));assert.equal(t.arc.coins?.w||0,0);assert.deepEqual(t.arc.hands.w,[1]);assert(!t.arc.rule?.w)
+ t=at({id:CHESS},[1]);ok(go(t,'w','b1','c3'));t.arc.discard=false;assert.equal(publicArc(t,'w').offer,undefined);assert(publicArc(t,'b').offer,'black gets his own')
+ // Rerolls: 20, 40, 60, and back to 20 after a move
+ assert.deepEqual([0,1,2].map(rollPrice),[20,40,60])
+ t=table(null,[1,2,3],[]);assert(playArc(t,'w',{reroll:0}),'broke');t.arc.coins={w:125,b:0}
+ for(const [i,left] of [[0,105],[1,65],[1,5]]){const was=[...t.arc.hands.w];ok(playArc(t,'w',{reroll:i}));assert.equal(t.arc.coins.w,left);assert.notEqual(t.arc.hands.w[i],was[i]);assert.equal(t.arc.hands.w.length,3)}
+ assert(playArc(t,'w',{reroll:0}));assert(playArc(t,'b',{reroll:0}));assert(playArc(t,'w',{reroll:9}));t.arc.coins.w=50;ok(go(t,'w','e2','e4'));t.arc.discard=false;ok(go(t,'b','e7','e5'));t.arc.discard=false;assert.equal(publicArc(t,'w').price,20);ok(playArc(t,'w',{reroll:0}));assert.equal(t.arc.coins.w,30)
+ // A ban alone never ends the game
+ t=table('7k/8/8/8/8/p7/P7/K6R w - - 0 1',[],[]);t.arc.rule={w:{id:BAN,piece:'r',left:3}};t.arc.fen='7k/8/8/8/8/1q6/8/K6R b - - 0 1';ok(go(t,'b','h8','g8'));assert(!t.end)
+ let taken=0
+ for(let g=0;g<10;g++){const t={arc:initial(true,g%2>0),moves:[]};let n=0
+  while(!t.end&&n++<200){const a=t.arc,side=load(a.fen).turn(),me=publicArc(t,side),any=l=>l[Math.random()*l.length|0]
+   assert(a.coins==null||a.coins.w>=0&&a.coins.b>=0);assert(a.hands.w.length<6&&a.hands.b.length<6)
+   if(me.offer&&Math.random()<.8){ok(playArc(t,side,{rule:true}));taken++;continue}
+   if(me.hand.length&&me.coins>=me.price&&Math.random()<.4){ok(playArc(t,side,{reroll:me.hand.length-1}));continue}
+   if(a.discard){ok(playArc(t,side,{discard:0}));continue}
+   const board=load(me.fen),ctx=situation(board,me.hand,me),spells=me.hand.map((_,i)=>i).filter(i=>deck[me.hand[i]][1]==='*'&&canPlay(board,me.hand,[i],ctx)),l=options(board,null,ctx)
+   if(spells.length&&(Math.random()<.4||!l.length)){const i=any(spells);ok(playArc(t,side,{use:i,pick:0,square:(await import('./src/cards.mjs')).aims(board,me.hand[i])[0]}));continue}
+   if(!l.length){const i=me.hand.findIndex(id=>deck[id][1]!=='*'&&options(board,[id],ctx).length);if(i<0)break;ok(playArc(t,side,{slots:[i],move:options(board,[me.hand[i]],ctx)[0]}));continue}
+   ok(playArc(t,side,{slots:[],move:any(l)}))}}
+ assert(taken>50);console.log('Game rules passed',{taken})
+}

@@ -149,11 +149,24 @@ function tricks(board,id){
  }
  return list.filter(m=>{const king=m.swap&&m.from===home?m.to:m.swap&&m.to===home?m.from:home;return !resolve(board,m).isAttacked(king,foe)})
 }
-// A frozen piece takes no part in any move, castling included.
+// Game rules, offered to each player after every five of his own turns.
+export const BAN=0,MUDDLE=1,CHESS=2,PAY=[200,35,25],GIFT=[2,1,0],SPAN=5,CASH=10
+export const rollPrice=rolls=>20*((rolls||0)+1)
+// Which figure a square seems to hold while the board is muddled. The same seed always gives the same picture.
+export const guise=(seed,square,type)=>{
+ let h=seed*2654435761+square.charCodeAt(0)*7919+square.charCodeAt(1)*104729
+ h=Math.imul(h^h>>>15,2246822519);h^=h>>>13
+ const others='pnbrqk'.replace(type,'')
+ return others[(h>>>0)%others.length]
+}
+const castles=m=>m.piece==='k'&&!m.bold&&Math.abs(m.from.charCodeAt(0)-m.to.charCodeAt(0))===2
+// A frozen piece takes no part in any move, castling included. Nor does a kind its owner agreed not to use.
 export function options(board,id,ctx={}){
- const list=choices(board,id,ctx),ice=ctx.ice
+ let list=choices(board,id,ctx)
+ const ice=ctx.ice,ban=ctx.ban
+ if(ban)list=list.filter(m=>board.get(m.from).type!==ban&&!(m.swap&&board.get(m.to).type===ban)&&!(ban==='r'&&(m.rook||castles(m))))
  if(!ice)return list
- return list.filter(m=>m.from!==ice&&m.rook?.from!==ice&&!(m.swap&&m.to===ice)&&!(m.piece==='k'&&ice[0]===(m.to[0]==='g'?'h':'a')&&ice[1]===m.from[1]&&Math.abs(m.from.charCodeAt(0)-m.to.charCodeAt(0))===2))
+ return list.filter(m=>m.from!==ice&&m.rook?.from!==ice&&!(m.swap&&m.to===ice)&&!(castles(m)&&ice===(m.to[0]==='g'?'h':'a')+m.from[1]))
 }
 function choices(board,id,ctx){
  const moves=[],prey=m=>board.get(m.to)?.type==='k'

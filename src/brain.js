@@ -1,4 +1,4 @@
-import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,aims} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,aims,BAN,CHESS,rollPrice} from './cards.mjs'
 import {context} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
 const keep=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88]
@@ -25,6 +25,11 @@ async function judge(board,fish,depth,ms){
 // Returns the same message a player would send: a sacrifice, a spell or a move.
 export async function think(arc,side,level,fish,blind){
  const skill=levels[level],hand=arc.hands[side],board=load(arc.fen)
+ const deal=arc.offer?.[side]
+ if(deal)return {rule:deal.id===BAN?deal.piece!=='q'&&Math.random()<.8:deal.id===CHESS?hand.length<=(level>1?1:3):true}
+ // Trade in the weakest card while it is cheap.
+ const coins=arc.coins?.[side]||0,weak=hand.reduce((low,id,i)=>low<0||keep[id]<keep[hand[low]]?i:low,-1)
+ if(weak>=0&&keep[hand[weak]]<62&&(arc.rolls||0)<2&&coins>=rollPrice(arc.rolls)*1.5)return {reroll:weak}
  if(arc.discard){
   let low=0
   hand.forEach((id,i)=>{if(keep[id]<keep[hand[low]])low=i})

@@ -127,3 +127,14 @@ console.log('Open hands passed')
  const after=await call('b','poll');assert.equal(after.arc.last,null);assert(after.arc.hand.every(v=>v<100))
 }
 console.log('Nope and secrets over the server passed')
+{// Offers and rerolls over the server, hidden and open
+ for(const open of [false,true]){
+  const h=await call('w','create',{arcana:true,seconds:60,open});code=h.code;await call('b','join')
+  const s=JSON.parse(row.state);s.arc.offer={w:{id:0,piece:'r'}};row.state=JSON.stringify(s)
+  assert.equal((await call('b','poll')).arc.offer,undefined);assert((await call('b','move',{ply:0,rule:true})).error)
+  const r=await call('w','move',{ply:0,rule:true});assert.equal(r.arc.coins,200);assert.equal(r.arc.hand.length,5);assert.equal(r.arc.rule.piece,'r')
+  const f=await call('b','poll');assert.equal(f.arc.foeRule?.piece,open?'r':undefined);assert.equal(f.arc.foeCoins,open?200:undefined);assert(f.arc.rev>h.arc.rev)
+  const t=await call('w','move',{ply:0,reroll:1});assert.equal(t.arc.coins,180);assert.equal(t.arc.price,40);assert.equal(t.clock.start,r.clock.start)
+ }
+}
+console.log('Rules over the server passed')

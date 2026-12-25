@@ -3,6 +3,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {SQUARES} from '../chess.js'
 import {calm} from './spells'
+import {guise} from './cards.mjs'
 
 // Two meshes per piece instead of twenty keeps the animated board smooth.
 function fuse(group){
@@ -75,7 +76,7 @@ const coords=s=>[s.charCodeAt(0)-100.5,4.5-Number(s[1])]
 export const TRAVEL=520
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
-export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost}){
+export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner}){
  const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true),iced=useRef(null)
  handler.current=s=>{if(!disabled)tap(s)}
  useEffect(()=>{
@@ -396,6 +397,33 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   }
   state.kick()
  },[board,golden,flipped])
+ // Muddled boards only change what is drawn. The piece in hand shows its true figure.
+ useEffect(()=>{
+  const state=sceneRef.current
+  if(!state||fog==null)return
+  const dress=(f,type)=>{
+   const p=board.get(f.name);if(!p)return
+   const model=state.models[p.color+type]
+   f.children.forEach((m,i)=>{m.geometry=model.children[i].geometry})
+   if(!f.userData.busy){f.scale.copy(model.scale);f.rotation.y=model.rotation.y}
+   f.userData.rot=model.rotation.y
+  }
+  for(const f of state.figures.children){const p=board.get(f.name);if(p)dress(f,f.name===from?p.type:guise(fog,f.name,p.type))}
+  state.kick()
+  return ()=>{for(const f of state.figures.children){const p=board.get(f.name);if(p)dress(f,p.type)}state.kick()}
+ },[board,fog,from,flipped])
+ useEffect(()=>{
+  const state=sceneRef.current
+  if(!state||!banned)return
+  const made=[]
+  for(const f of state.figures.children){
+   const p=board.get(f.name)
+   if(p?.type!==banned||p.color!==owner)continue
+   f.traverse(m=>{if(m.isMesh){m.material=m.material.clone();m.material.color.multiplyScalar(.32);m.material.metalness=0;Object.assign(m.material,{transparent:true,opacity:.62});made.push(m.material)}})
+  }
+  state.kick()
+  return ()=>made.forEach(m=>m.dispose())
+ },[board,banned,flipped])
  useEffect(()=>{
   const state=sceneRef.current
   if(!state)return

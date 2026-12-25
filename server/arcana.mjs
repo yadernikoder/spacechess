@@ -1,5 +1,5 @@
 import {Chess} from '../chess.js'
-import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,look,isFake,disguise,secret,aimed,aims,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP} from '../src/cards.mjs'
+import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,look,isFake,disguise,secret,aimed,aims,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,rollPrice} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
 export function initial(timed=false,open=false){
@@ -25,11 +25,12 @@ export function glimpse(a,side){
 }
 export const context=(a,side=a.fen.split(' ')[1])=>({rival:a.hands[foeOf(side)].length,shield:a.shield,past:rewind(a)?2:0,extra:!!a.extra,bonus:!!a.bonus,timed:!!a.timed,veil:a.veil,
  ice:a.ice?.side===a.fen.split(' ')[1]?a.ice.square:undefined,frost:a.ice?.square,chilled:!!a.ice,haunts:a.ghost?.side===side,ghost:a.ghost?.side===side?a.ghost:undefined,
- nope:!!a.undo&&a.undo.color!==side,copy:a.played?.[foeOf(side)]})
+ ban:a.rule?.[a.fen.split(' ')[1]]?.id===BAN&&a.fen.split(' ')[1]===side?a.rule[side].piece:undefined,nope:!!a.undo&&a.undo.color!==side,copy:a.played?.[foeOf(side)]})
 export function publicArc(s,side){
  const a=s.arc,foe=a.hands[foeOf(side)],{last,discard,cast}=a,hidden=cast&&cast.color!==side&&secret(cast.id)&&!cast.bump&&!cast.fizz
  // The enemy's cards leave the server only when the host chose open hands. Secrets never do.
- return {...context(a,side),fen:glimpse(a,side),last:last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
+ const mine=a.rule?.[side],his=a.rule?.[foeOf(side)]
+ return {...context(a,side),rev:a.rev||0,coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.rolls),fen:glimpse(a,side),last:last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
   rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color}:cast,ply:s.moves.length}
 }
 const full={w:'White',b:'Black'}
@@ -41,6 +42,8 @@ function finish(s,board){
  if(options(board,null,now).length||canPlay(board,hand,[],now,true))return
  // Ice alone may never end a game: it cracks when nothing else can move.
  if(s.arc.ice){delete s.arc.ice;return finish(s,board)}
+ // Nor may a promise not to use a piece. It is forgiven when nothing else can move.
+ if(!board.inCheck()&&s.arc.rule?.[side]?.id===BAN){delete s.arc.rule[side];return finish(s,board)}
  s.end=board.inCheck()?full[side==='w'?'b':'w']+' wins by checkmate':'Stalemate'
 }
 const value={p:1,n:3,b:3,r:5,q:9,k:0}
@@ -50,9 +53,39 @@ function score(board,m){
  const captured=board.get(m.victim||m.to)?.type
  return gain({...m,captured})-Math.max(0,...after.moves({verbose:true}).filter(r=>r.captured||r.promotion).map(gain))
 }
+const earn=(a,side,n)=>{a.coins={w:0,b:0,...a.coins};a.coins[side]+=n}
+// A random promise for this player. Only a kind of piece he still owns can be banned.
+function propose(a,side){
+ const kinds=[...new Set(load(a.fen).board().flat().filter(p=>p?.color===side&&p.type!=='k').map(p=>p.type))]
+ const id=Math.floor(Math.random()*3)
+ return id===BAN&&kinds.length>1?{id,piece:kinds[Math.floor(Math.random()*kinds.length)]}:{id:id===BAN?MUDDLE:id}
+}
+function answer(s,side,yes){
+ const a=s.arc,deal=a.offer?.[side]
+ if(!deal)return 'No rule to answer'
+ a.offer={...a.offer,[side]:undefined}
+ if(!yes)return
+ a.rule={...a.rule,[side]:{...deal,left:SPAN,seed:Math.floor(Math.random()*1e6)}}
+ earn(a,side,PAY[deal.id])
+ if(deal.id===CHESS){earn(a,side,a.hands[side].length*CASH);a.hands[side]=[];a.discard=false}
+ // Cards that do not fit in the hand are paid out instead.
+ for(let i=0;i<GIFT[deal.id];i++)if(a.hands[side].length<5)a.hands[side]=draw(a.hands[side],undefined,a.timed);else earn(a,side,CASH)
+ if(!a.discard)finish(s,load(a.fen))
+}
+function reroll(a,side,i){
+ const hand=a.hands[side],price=rollPrice(a.rolls)
+ if(!Number.isInteger(i)||hand[i]===undefined)return 'Choose a card'
+ if((a.coins?.[side]||0)<price)return 'Not enough bishoops'
+ earn(a,side,-price);a.rolls=(a.rolls||0)+1
+ let next=hand[i]
+ while(next===hand[i])next=draw([],undefined,a.timed)[0]
+ a.hands[side]=hand.map((v,k)=>k===i?next:v)
+}
 // The next card, or the fake someone slipped into the deck.
 function take(a,side,discard){
  const hand=a.hands[side]
+ // Under the Chess rule a new card is money, not a card.
+ if(a.rule?.[side]?.id===CHESS){earn(a,side,CASH);return hand}
  if(a.plant?.[side]){
   const next=hand.filter((_,i)=>i!==discard)
   if(next.length>=5)return next
@@ -61,7 +94,7 @@ function take(a,side,discard){
  }
  return draw(hand,discard,a.timed)
 }
-const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard']
+const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered']
 const snap=a=>structuredClone(Object.fromEntries(kept.map(k=>[k,a[k]])))
 // Nope: back to the moment before the enemy's card. His card is spent, and it is his turn again.
 function nope(s,side,slot){
@@ -87,15 +120,30 @@ function handOver(s,side,next){
  if(a.shield&&a.shield!==side)delete a.shield
  if(a.veil?.side===side&&--a.veil.left<=0)delete a.veil
  if(a.ice?.side===side)delete a.ice
+ // Turns are counted per player: promises run out, prices reset, and every fifth turn brings an offer.
+ a.rolls=0
+ a.moved={w:0,b:0,...a.moved};a.moved[side]++
+ a.offer={...a.offer,[side]:undefined}
+ if(a.rule?.[side]&&--a.rule[side].left<=0)delete a.rule[side]
+ const turns=a.moved[opponent]
+ if(turns&&turns%SPAN===0&&a.offered?.[opponent]!==turns){a.offered={...a.offered,[opponent]:turns};a.offer={...a.offer,[opponent]:propose(a,opponent)}}
  if(a.ghost&&a.ghost.side!==side&&--a.ghost.left<=0)delete a.ghost
  a.discard=a.hands[opponent].length===5
  if(!a.discard)a.hands[opponent]=take(a,opponent)
  finish(s,next)
 }
 export function playArc(s,side,body){
+ const error=act(s,side,body)
+ if(!error)s.arc.rev=(s.arc.rev||0)+1
+ return error
+}
+function act(s,side,body){
  const a=s.arc,held=a.hands[side],hand=held.map(look),board=load(a.fen)
  if(body.use!=null&&held[body.use]===NOPE)return nope(s,side,body.use)
  if(side!==board.turn())return 'Wait for your turn'
+ const seal=()=>{if(a.undo&&a.undo.color!==side)delete a.undo}
+ if(body.rule!=null){const error=answer(s,side,body.rule===true);if(!error)seal();return error}
+ if(body.reroll!=null){const error=reroll(a,side,body.reroll);if(!error)seal();return error}
  if(a.discard){
   const i=body.discard
   if(!Number.isInteger(i)||i<0||i>=hand.length)return 'Sacrifice a card'
@@ -203,7 +251,7 @@ export function playArc(s,side,body){
  if(m.crown){s.end=full[side]+' wins by eating the king';return}
  if(a.extra){
   // Heads: the same side goes again, if it still has a move to make.
-  delete a.extra;a.bonus=true
+  delete a.extra;a.bonus=true;a.rolls=0
   const again=passed(next)
   if(options(again,null,situation(again,a.hands[side],context({...a,fen:again.fen()}))).length){
    a.fen=again.fen()

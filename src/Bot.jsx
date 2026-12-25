@@ -9,7 +9,7 @@ const rest=ms=>new Promise(r=>setTimeout(r,ms))
 // Plays the part of the game server on this device, with the computer in the other chair.
 export default function Bot({open}){
  const params=new URLSearchParams(location.search),level=levels[params.get('bot')]?Number(params.get('bot')):2
- const tossed=useRef(0),table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
+ const tossed=useRef(0),brisk=useRef(false),table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
  if(!table.current){
   const seconds=Number(params.get('seconds')),ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
   table.current={arc:initial(ms>0,open||params.get('open')==='1'),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',clock:ms?{w:ms,b:ms,start:Date.now()}:null}
@@ -54,7 +54,7 @@ export default function Bot({open}){
   },100)
   return ()=>clearInterval(t)
  },[])
- const key=room.arc.fen+room.arc.discard+(room.arc.cast?.n||0)
+ const key=room.arc.fen+room.arc.discard+(room.arc.cast?.n||0)+':'+room.arc.rev
  useEffect(()=>{
   let live=true
   const s=table.current
@@ -79,13 +79,15 @@ export default function Bot({open}){
    }
    const answer=think(sight,'b',level,fish.current,blind)
    if(!hurry){
-    await rest(s.arc.last||s.arc.cast?1700:600)
+    await rest(brisk.current?550:s.arc.last||s.arc.cast?1700:600)
+    brisk.current=false
     for(let i=1+Math.floor(rand(0,3));i>0&&live;i--){const n=s.arc.hands.b.length;glance(n?Math.floor(rand(0,n)):-1);await rest(rand(300,650))}
    }
    const body=await answer
    if(!live||s.end)return
    if(!body)return
    glance(-1)
+   brisk.current=body.rule!=null||body.reroll!=null
    if(act('b',body))return
    const taken=s.arc.last
    if(body.move&&taken?.defender&&'qr'.includes(taken.defender.type)&&Math.random()<.75)setTimeout(()=>feel(1),1700)
