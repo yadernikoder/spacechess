@@ -68,7 +68,7 @@ export function extensions(hand,slots){
 // Squares an aimed spell may be cast on.
 export function aims(board,id,ctx={}){
  const color=board.turn()
- if(id===HOLE||id===PORTAL)return SQUARES.filter(s=>!solid(board,s)&&!ctx.portal?.includes(s))
+ if(id===HOLE||id===PORTAL)return SQUARES.filter(s=>!solid(board,s)&&!ctx.portal?.some(p=>p.includes(s)))
  if(id===ARMOR)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k').map(p=>p.square)
  return board.board().flat().filter(p=>p&&(id===GHOST?p.type==='p'&&p.color===color:p.type!=='k'&&p.color!==color)).map(p=>p.square)
 }
@@ -79,7 +79,7 @@ function usable(board,id,ctx){
  if(id===FROZEN)return !ctx.chilled&&aims(board,id).length>0
  if(id===GHOST)return !ctx.haunts&&aims(board,id).length>0
  if(id===HOLE)return !ctx.dug
- if(id===PORTAL)return !ctx.portal
+ if(id===PORTAL)return !ctx.linked
  if(id===ARMOR)return !ctx.shell&&aims(board,id).length>0
  if(id===REDO)return ctx.past>=2
  if(id===TIMER)return !!ctx.timed&&!ctx.veil
@@ -88,7 +88,7 @@ function usable(board,id,ctx){
  return id===GOLDEN&&board.inCheck()&&ctx.shield!==board.turn()
 }
 // ctx holds the table state: rival (cards in the enemy's hand), shield (whose king is golden), past, timed, veil,
-// portal (two joined squares), armor (a square that may not be captured), echo (what the enemy last moved),
+// portal (pairs of joined squares), linked (his own pair is open), armor (a square that may not be captured), echo (what the enemy last moved),
 // ice (a square whose piece is stuck), nope, copy (the enemy's last card),
 // extra (a second move is coming) and bonus (this is that move, which may not eat a king).
 export function canPlay(board,hand,slots=[],ctx={},rescue=false){
@@ -204,9 +204,9 @@ function mimic(board,mask){
 // Landing on one end of a portal carries the piece to the other, if that end is free.
 function warp(board,list,id,ctx){
  if(!ctx.portal)return list
- const [a,b]=ctx.portal,color=board.turn(),foe=color==='w'?'b':'w',home=royal(board,color)
+ const twin=new Map(ctx.portal.flatMap(([a,b])=>[[a,b],[b,a]])),color=board.turn(),foe=color==='w'?'b':'w',home=royal(board,color)
  const through=m=>{
-  const out=m.to===a?b:m.to===b?a:null
+  const out=twin.get(m.to)
   if(!out||out===m.from||m.swap||m.bounce||m.crown||m.promotion||solid(board,out))return m
   if(board.get(m.from).type==='p'&&edge(out))return m
   return {...m,exit:out}

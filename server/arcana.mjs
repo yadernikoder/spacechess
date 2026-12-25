@@ -31,10 +31,13 @@ export function glimpse(a,side){
  return f.join(' ')
 }
 export const context=(a,side=a.fen.split(' ')[1])=>({rival:a.hands[foeOf(side)].length,shield:a.shield,past:rewind(a)?2:0,extra:!!a.extra,bonus:!!a.bonus,timed:!!a.timed,veil:a.veil,
- portal:a.portal?.squares,gates:a.portal,pits:a.holes?.length?a.holes.map(h=>h.square):undefined,dug:!!a.holes?.some(h=>h.side===side),armor:a.armor&&a.armor.side!==turnOf(a)?a.armor.square:undefined,shell:a.armor?.square,echo:a.trace?.[foeOf(side)],
+ portal:a.portals?.length?a.portals.map(p=>p.squares):undefined,linked:!!a.portals?.some(p=>p.side===side),gates:a.portals?.length?a.portals:undefined,pits:a.holes?.length?a.holes.map(h=>h.square):undefined,dug:!!a.holes?.some(h=>h.side===side),armor:a.armor&&a.armor.side!==turnOf(a)?a.armor.square:undefined,shell:a.armor?.square,echo:a.trace?.[foeOf(side)],
  ice:a.ice?.side===a.fen.split(' ')[1]?a.ice.square:undefined,frost:a.ice?.square,chilled:!!a.ice,haunts:a.ghost?.side===side,ghost:a.ghost?.side===side?a.ghost:undefined,
  ban:a.rule?.[a.fen.split(' ')[1]]?.id===BAN&&a.fen.split(' ')[1]===side?a.rule[side].piece:undefined,nope:!!a.undo&&a.undo.color!==side,copy:a.played?.[foeOf(side)]})
+// Games that were under way when players could not yet have a pair each.
+const tidy=a=>{if(a.portal){a.portals=[a.portal];delete a.portal}}
 export function publicArc(s,side){
+ tidy(s.arc)
  const a=s.arc,foe=a.hands[foeOf(side)],{last,discard,cast}=a,hidden=cast&&cast.color!==side&&secret(cast.id)&&!cast.bump&&!cast.fizz
  // The enemy's cards leave the server only when the host chose open hands. Secrets never do.
  const mine=a.rule?.[side],his=a.rule?.[foeOf(side)]
@@ -106,7 +109,7 @@ function take(a,side,discard){
  }
  return draw(hand,discard,a.timed)
 }
-const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portal','armor','trace','skips','burner']
+const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portals','armor','trace','skips','burner']
 const snap=a=>structuredClone(Object.fromEntries(kept.map(k=>[k,a[k]])))
 // Nope: back to the moment before the enemy's card. His card is spent, and it is his turn again.
 function nope(s,side,slot){
@@ -133,7 +136,7 @@ function handOver(s,side,next){
  if(a.veil?.side===side&&--a.veil.left<=0)delete a.veil
  if(a.ice?.side===side)delete a.ice
  if(a.armor&&a.armor.side!==side)delete a.armor
- if(a.portal&&a.portal.side!==side&&--a.portal.left<=0)delete a.portal
+ if(a.portals)a.portals=a.portals.filter(p=>p.side===side||--p.left>0)
  if(a.holes)a.holes=a.holes.filter(h=>h.side===side||--h.left>0)
  // Turns are counted per player: promises run out, prices reset, and every fifth turn brings an offer.
  a.rolls=0
@@ -151,6 +154,7 @@ function handOver(s,side,next){
  if(s.end&&a.burner){delete a.burner;a.discard=false}
 }
 export function playArc(s,side,body){
+ tidy(s.arc)
  const a=s.arc,was=actor(a)+s.moves.length,rules=a.rule
  const error=act(s,side,body)
  if(error)return error
@@ -254,7 +258,7 @@ function act(s,side,body){
   if(id===GHOST){a.ghost={square:body.square,side,left:3};a.cast.square=body.square}
   if(id===ARMOR){a.armor={square:body.square,side};a.cast.square=body.square}
   if(id===HOLE){a.holes=[...(a.holes||[]),{square:body.square,side,left:3}];a.cast.square=body.square;finish(s,at(a))}
-  if(id===PORTAL){a.portal={squares:[...body.squares],side,left:3};Object.assign(a.cast,{square:body.squares[0],squares:[...body.squares]})}
+  if(id===PORTAL){a.portals=[...(a.portals||[]),{squares:[...body.squares],side,left:3}];Object.assign(a.cast,{square:body.squares[0],squares:[...body.squares]})}
   if(grabs(id)){
    const [card]=foe.splice(pick,1)
    if(id===YOINK)held.push(card)
@@ -266,7 +270,7 @@ function act(s,side,body){
    const {list,undone}=rewind(a)
    a.cast.undone=undone.filter(u=>u.from).map(({from,to})=>({from,to}))
    a.fen=undone.at(-1).fen;a.history=list;a.last=null
-   delete a.shield;delete a.extra;delete a.ice;delete a.ghost;delete a.holes;delete a.portal;delete a.armor
+   delete a.shield;delete a.extra;delete a.ice;delete a.ghost;delete a.holes;delete a.portals;delete a.armor
    finish(s,at(a))
   }
   if(id===COIN){

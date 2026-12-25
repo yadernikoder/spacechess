@@ -4,7 +4,7 @@ import {memo,useState,useMemo,useEffect,useLayoutEffect,useRef} from 'react'
 import {Volume2,VolumeX,Box,Grid3x3,ChartColumn,RotateCw,Flame} from 'lucide-react'
 import {SQUARES} from '../chess.js'
 import {Piece,Ghost,Sky as Scenery} from './art'
-import {Table,TRAVEL} from './Table'
+import {Table,TRAVEL,GATES} from './Table'
 import {Face,Back,Reverse,hues,label} from './Card'
 import Cast,{FLY} from './Cast'
 import Stats from './Stats'
@@ -142,7 +142,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const state=position,veil=state.veil
  // While the enemy thinks, his moves are his business: only the mover's options are worked out.
  const mine=phase==='play'
- const ctx=useMemo(()=>situation(board,mine?hand:[],state),[board,hand,mine,state.shield,state.past,!!veil,state.extra,state.bonus,state.rival,state.ice,state.chilled,state.haunts,state.nope,state.copy,state.ban,state.portal?.join(),state.armor,state.shell,state.echo,state.dug])
+ const ctx=useMemo(()=>situation(board,mine?hand:[],state),[board,hand,mine,state.shield,state.past,!!veil,state.extra,state.bonus,state.rival,state.ice,state.chilled,state.haunts,state.nope,state.copy,state.ban,state.portal?.join(),state.linked,state.armor,state.shell,state.echo,state.dug])
  const spell=slots.length===1&&isSpell(hand[slots[0]])?slots[0]:null
  const reach=spell!=null&&grabs(hand[spell])
  // An aimed spell lights up the pieces it can be cast on.
@@ -161,6 +161,14 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const lead=(played.length||undone)&&!calm()?FLY+Math.max(0,played.length-1)*STAGGER+540:last&&!calm()?REACH:0
  const hue=slots.length?hues[hand[slots.at(-1)]]:null
 
+ // A portal that closes behind a piece stays open until the piece is through.
+ const open=Array.isArray(state.gates)?state.gates:[],[gates,keepGates]=useState(open),gateKey=open.map(g=>g.squares.join()+','+g.side).join('|'),shownGates=gates.map(g=>g.squares.join()+','+g.side).join('|')
+ const gateAt=s=>{const g=gates.find(g=>g.squares.includes(s));return g?'aGate'+(g.squares[1]===s?' far':'')+(g.side==='b'?' dark':''):''}
+ useEffect(()=>{
+  if(gates.every(g=>gateKey.includes(g.squares.join()))){keepGates(open);return}
+  const t=setTimeout(()=>keepGates(open),calm()?0:lead+TRAVEL+500)
+  return ()=>clearTimeout(t)
+ },[gateKey])
  const launch=useRef({}),castSeen=useRef(castN)
  // Hands arrive as bare numbers, so give each card an identity to know which one is new.
  const memory=useRef({w:[],b:[],next:1}),dealt=useRef(new Set()),dropped=useRef(null)
@@ -239,8 +247,9 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   else if(board.inCheck()&&!end)sfx('check',land+120)
   if(played.includes(PRESIDENT)){const at=spot(last.to,.6);setTimeout(()=>{voice(3);yell({key:++counter.current,text:'GET DOWN!',at:{x:innerWidth/2,y:at.y},tone:'duck'})},Math.max(0,land-TRAVEL*.7))}
   if(last.exit){
+   const tone=q=>{const g=gates.find(g=>g.squares.includes(q));return GATES[g?.side||'w'][g?.squares[1]===q?1:0]}
    const a=spot(last.to,.2),b=spot(last.exit,.2),when=land+(calm()||flat?0:180)
-   setTimeout(()=>voice(11),when);ring(a.x,a.y,'#5cc8ff',a.size*1.7,when);burst(b.x,b.y,'#ffa03c',40,300,when+160);ring(b.x,b.y,'#ffa03c',b.size*1.7,when+160)
+   setTimeout(()=>voice(11),when);ring(a.x,a.y,tone(last.to),a.size*1.7,when);burst(b.x,b.y,tone(last.exit),40,300,when+160);ring(b.x,b.y,tone(last.exit),b.size*1.7,when+160)
   }
   if(last.back)sfx('move',land+TRAVEL-20)
   const target=spot(last.to,.1),tint=played.length?hues[played.at(-1)]:'#ffd58a'
@@ -325,7 +334,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
    return ()=>clearTimeout(t)
   }
   const tight=aimed(cast.id)||cast.id<0
-  if(cast.squares){const far=spot(cast.squares[1],.2);ring(far.x,far.y,'#ffa03c',far.size*2,wait+160,.55);burst(far.x,far.y,'#ffa03c',40,300,wait+160)}
+  if(cast.squares){const far=spot(cast.squares[1],.2),c=GATES[cast.color][1];ring(far.x,far.y,c,far.size*2,wait+160,.55);burst(far.x,far.y,c,40,300,wait+160)}
   ring(to.x,to.y,tint,tight?to.size*2:innerWidth*.34,wait,.55);burst(to.x,to.y,tint,tight?40:70,tight?300:560,wait)
   const t=setTimeout(()=>{
    voice({[REDO]:4,[FROZEN]:7,[NOPE]:8,[GHOST]:9,[FAKE]:9,[-1]:9,[PORTAL]:11,[HOLE]:12,[ARMOR]:13}[cast.id]||5)
@@ -578,13 +587,6 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   },200)
   return ()=>clearInterval(t)
  },[game])
- // A portal that closes behind a piece stays open until the piece is through.
- const [gates,keepGates]=useState(state.portal),gateKey=state.portal?.join()
- useEffect(()=>{
-  if(state.portal){keepGates(state.portal);return}
-  const t=setTimeout(()=>keepGates(null),calm()?0:lead+TRAVEL+500)
-  return ()=>clearTimeout(t)
- },[gateKey])
  const veneer=played.length?last?.mask||deck[played.at(-1)][2]:null,mark2=last&&[last.from,last.to,last.exit]
  const locked=busy||!!deal||phase!=='play'||!!end||!!promote
  const flipped=arc?room.side==='b':false
@@ -613,7 +615,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  {(room||game).evaluation&&<div className="arcMeter" aria-label={'Material '+material}><div style={{width:(50+45*Math.tanh(material/6))+'%'}}/>{material!==0&&<b>{material>0?'+':''}{material}</b>}</div>}
  <Player name={who(low)} color={low} ms={clocks?.[low]} active={!end&&acting===low} twice={pair(low)} pic={room?.players?.[low]?.pic} blind={hidden} hush={hush(low)} mood={feelings[low]} feel={canFeel(low)?express(low):null} {...purse(low)}/></div>
  <div className="aStage" ref={stage}>
- {!flat&&<Table {...{board:scene,check:board.inCheck(),pits,gates:gates?.join(),armor:state.shell,flipped,from,moves,last,tap,hue,lead,loser,undone,fog,banned,owner}} golden={state.shield} ice={state.frost} ghost={state.ghost?.square} api={table} glow={played.length?hues[played.at(-1)]:null} mask={veneer} active={!!slots.length} disabled={locked} fallback={()=>view(true)}/>}
+ {!flat&&<Table {...{board:scene,check:board.inCheck(),pits,gates:shownGates||undefined,armor:state.shell,flipped,from,moves,last,tap,hue,lead,loser,undone,fog,banned,owner}} golden={state.shield} ice={state.frost} ghost={state.ghost?.square} api={table} glow={played.length?hues[played.at(-1)]:null} mask={veneer} active={!!slots.length} disabled={locked} fallback={()=>view(true)}/>}
  <div className={'aBoard '+(flat?'flatBoard':'srBoard')+(spell!=null&&!aiming&&!(reach&&enemyHand)?' spellBoard':'')}>
  {(flipped?[...SQUARES].reverse():SQUARES).map((s,i)=>{
  const swapped=last?.swap&&last.from===s,flung=last?.back&&last.from===s,warped=last?.exit===s&&log.length>0,landing=(last?.to===s&&!last.back&&!last.exit||swapped||flung)&&log.length>0,direction=flipped?-100:100,start=landing?s===last.from?last.to:last.from:''
@@ -621,7 +623,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const real=board.get(s),p=real&&{...real,type:figure(s,real.type)},target=moves.some(m=>m.from===from&&m.to===s)
  const ready=!locked&&slots.length>0&&!from&&moves.some(m=>m.from===s)
  return <button key={s} data-sq={s} tabIndex={flat||!locked?0:-1} aria-label={s+(p?' '+names[p.color]+' '+pieces[p.type]:'')} disabled={locked} onClick={()=>tap(s)}
- className={[(i+(i>>3))%2?'aDark':'',mark2?.includes(s)?'aLast':'',position.pits?.includes(s)?'aHole':'',gates?.includes(s)?'aGate'+(gates[1]===s?' far':''):'',s===state.shell?'aArmor':'',ready?'aReady':'',s===from?'aFrom':'',target?'aTarget':'',real?.type==='k'&&real.color===state.shield?'aGold':'',s===state.frost?'aIced':'',s===state.ghost?.square?'aGhost':'',banned&&real?.type===banned&&real.color===owner?'aBanned':'',real?.type==='k'&&real.color===side&&board.inCheck()?'aCheck':''].join(' ')}>
+ className={[(i+(i>>3))%2?'aDark':'',mark2?.includes(s)?'aLast':'',position.pits?.includes(s)?'aHole':'',gateAt(s),s===state.shell?'aArmor':'',ready?'aReady':'',s===from?'aFrom':'',target?'aTarget':'',real?.type==='k'&&real.color===state.shield?'aGold':'',s===state.frost?'aIced':'',s===state.ghost?.square?'aGhost':'',banned&&real?.type===banned&&real.color===owner?'aBanned':'',real?.type==='k'&&real.color===side&&board.inCheck()?'aCheck':''].join(' ')}>
  {flat&&log.length>0&&last?.defender&&(last.victim||last.to)===s&&<span className="aFallen" key={'x'+ply}><Piece p={last.defender}/></span>}
  {flat&&p&&<span className={warped?'aWarp':landing?flung?'aFling':'aLand':''} style={travel} key={s+(landing||warped?ply:'')}><Piece p={p}/>{landing&&veneer&&<i style={{color:hues[played.at(-1)]}}><Ghost type={veneer}/></i>}</span>}
  <small>{i%8===0?s[1]:''}{i>=56?s[0]:''}</small></button>

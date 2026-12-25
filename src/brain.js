@@ -106,6 +106,14 @@ export async function think(arc,side,level,fish,blind){
   if(Math.random()<skill.daring){const pool=plain.filter(x=>-rough(resolve(board,x))>score-260);if(pool.length)m=any(pool)}
   best={slots:[],m,score}
  }
+ // Stockfish cannot see portals, so every trip through one is weighed against its choice.
+ if(!now.free){
+  const trips=plain.filter(m=>m.exit).map(m=>({m,quick:gain(board,m)-rough(resolve(board,m))})).sort((a,b)=>b.quick-a.quick).slice(0,level>1?6:3)
+  for(const {m} of trips){
+   const v=-(await judge(resolve(board,m),fish,Math.max(1,Math.ceil(depth*.6)),Math.min(ms,220)))
+   if(!best||v>best.score-skill.slack*.5)best={slots:[],m,score:v}
+  }
+ }
  if(best&&spell(REDO)>=0&&!now.free){
   const old=await judge(load((arc.history.at(-2)||arc.history.at(-1)).fen),fish,depth,ms)
   if(old-best.score>=(level>1?260:450))return {use:spell(REDO)}

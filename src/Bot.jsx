@@ -97,7 +97,11 @@ export default function Bot({open}){
    }
    const body=await answer
    if(!live||s.end)return
-   if(!body)return
+   if(!body){
+    // Nothing left but to take back what put him here.
+    const last=s.arc.hands.b.map(real).indexOf(NOPE);if(last>=0)act('b',{use:last})
+    return
+   }
    glance(-1)
    brisk.current=!body.move
    if(act('b',body))return

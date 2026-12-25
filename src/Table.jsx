@@ -74,6 +74,8 @@ function sculpt(type,white,body,gold){
 }
 const coords=s=>[s.charCodeAt(0)-100.5,4.5-Number(s[1])]
 export const TRAVEL=520
+// Each player's portals have colours of their own.
+export const GATES={w:['#5cc8ff','#ffa03c'],b:['#7dff9b','#ff6fd8']}
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
 export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor}){
@@ -489,12 +491,12 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
     const ring=hoop(.46,.035,0xffc98a,s,.3);pop(ring);turns.push(now=>{ring.rotation.x=-Math.PI/2+.34;ring.rotation.y=Math.sin(now/900)*.3;ball.position.y=ring.position.y=.3+Math.sin(now/600)*.03})
    }
   }
-  gates?.split(',').forEach((s,i)=>{
-   const color=i?0xffa03c:0x5cc8ff,map=swirl(i?['#ffa03c','#ffe0a8']:['#5cc8ff','#dff6ff'],2)
+  gates?.split('|').forEach(pair=>{const [a,b,side]=pair.split(',');[a,b].forEach((s,i)=>{
+   const color=GATES[side][i],map=swirl([color,'#ffffff'],2)
    pop(disc(.44,.012,{color:0x07061a,opacity:.92},s))
    const d=disc(.44,.02,{map,blending:T.AdditiveBlending},s);pop(d);turns.push(now=>{d.rotation.z=(i?1:-1)*now/420})
    pop(hoop(.44,.04,color,s,.03))
-  })
+  })})
   const spin=now=>{for(const fn of turns)fn(now)}
   spin(calm()?born+1e4:born)
   state.scene.add(group);state.spin.add(spin);state.kick()

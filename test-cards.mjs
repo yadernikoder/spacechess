@@ -291,9 +291,9 @@ console.log('Random starts passed')
  s=table(null,[PORTAL],[]);assert(use(s,'w',PORTAL,{squares:['e4','e4']}));assert(use(s,'w',PORTAL,{squares:['e4','e2']}));assert(use(s,'w',PORTAL,{square:'e4'}));ok(use(s,'w',PORTAL,{squares:['e4','c5']}))
  ok(go(s,'w','e2','e4'));assert(!at(s).get('e4'));assert.equal(at(s).get('c5').type,'p');assert.equal(s.arc.last.exit,'c5');clear(s)
  ok(go(s,'b','b7','b6'));clear(s);ok(go(s,'w','d2','d3'));clear(s);ok(go(s,'b','b6','c5'));assert.equal(at(s).get('e4').type,'p');assert.equal(at(s).get('e4').color,'b');assert(!at(s).get('c5'))
- assert(!lst('3r2k1/8/8/8/8/8/8/4K3 w - - 0 1',null,{portal:['e2','d5']}).some(m=>m.startsWith('e1e2')),'never out into check')
- assert(lst('4r1k1/8/8/8/8/8/8/4K3 w - - 0 1',null,{portal:['e2','a5']}).includes('e1e2>a5'),'but out of check is fine')
- assert(lst('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1',null,{portal:['e3','a8']}).includes('e2e3'),'pawns stay off the last rank')
+ assert(!lst('3r2k1/8/8/8/8/8/8/4K3 w - - 0 1',null,{portal:[['e2','d5']]}).some(m=>m.startsWith('e1e2')),'never out into check')
+ assert(lst('4r1k1/8/8/8/8/8/8/4K3 w - - 0 1',null,{portal:[['e2','a5']]}).includes('e1e2>a5'),'but out of check is fine')
+ assert(lst('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1',null,{portal:[['e3','a8']]}).includes('e2e3'),'pawns stay off the last rank')
  // Friendly Fire
  assert(lst(new Chess().fen(),FRIENDLY).includes('a1a2'));assert(!lst(new Chess().fen(),FRIENDLY).some(m=>m.endsWith('e1')))
  s=table(null,[FRIENDLY],[]);ok(go(s,'w','d1','d2',[0]));assert.equal(s.arc.hands.w.length,2);assert.equal(s.arc.last.defender.color,'w');assert.equal(at(s).get('d2').type,'q');assert.equal(at(s).turn(),'b')
@@ -377,4 +377,17 @@ console.log('Random starts passed')
   if(t.end)ends++}
  assert(burns&&rolls)
  console.log('Preget passed',{burns,rolls,skips,ends})
+}
+
+{// A portal pair each, open to everyone
+ const {PORTAL,HOLE}=await import('./src/cards.mjs'),ok=r=>assert.equal(r,undefined),s=table(null,[PORTAL,PORTAL],[])
+ const step=(side,a,b,hand=[])=>{ok(go(s,side,a,b));s.arc.hands={w:[],b:[]};s.arc.hands[side==='w'?'b':'w']=hand;s.arc.discard=false}
+ const exits=side=>{const v=publicArc(s,side),b=load(v.fen,v.pits);return options(b,null,situation(b,v.hand,v)).filter(m=>m.exit).map(m=>m.to+'>'+m.exit).sort()}
+ ok(playArc(s,'w',{use:0,squares:['d4','d5']}));assert(playArc(s,'w',{use:0,squares:['a4','a5']}),'only one of your own');step('w','h2','h3',[PORTAL])
+ assert(playArc(s,'b',{use:0,squares:['d4','e5']}),'not on top of another');ok(playArc(s,'b',{use:0,squares:['e4','e5']}));assert.deepEqual(exits('b'),['d5>d4','e5>e4']);assert.equal(publicArc(s,'w').gates.length,2)
+ step('b','h7','h6');assert.deepEqual(exits('w'),['d4>d5','e4>e5']);step('w','e2','e4');assert.equal(load(s.arc.fen).get('e5').color,'w')
+ step('b','g7','g6');step('w','h3','h4');step('b','f7','f6');assert.equal(s.arc.portals.length,1,'his closes on its own time');assert.equal(s.arc.portals[0].side,'b');step('w','h4','h5');assert(!s.arc.portals.length)
+ // A game saved before the change
+ s.arc.portal={squares:['a4','a5'],side:'w',left:2};assert.deepEqual(publicArc(s,'b').portal,[['a4','a5']]);assert(!s.arc.portal)
+ console.log('Portals for both passed')
 }
