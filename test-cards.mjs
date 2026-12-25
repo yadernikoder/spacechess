@@ -340,7 +340,7 @@ console.log('Random starts passed')
  assert.equal(go(s,'w','a2','a3'),undefined);s.arc.hands.b=[];s.arc.discard=false;assert.equal(go(s,'b','a7','a6'),undefined);assert(s.arc.discard)
  assert.equal(publicArc(s,'w').skipPrice,40);assert.equal(publicArc(s,'b').skipPrice,20)
  assert.equal(playArc(s,'w',{skip:true}),undefined);assert.equal(s.arc.coins.w,10);assert.equal(s.arc.skips.w,2)
- s.arc.discard=true;assert.equal(playArc(s,'w',{skip:true}),'Not enough bishoops');assert(s.arc.discard);assert.equal(playArc(s,'w',{discard:0}),undefined);assert.equal(s.arc.hands.w.length,5)
+ s.arc.discard=true;assert.equal(playArc(s,'w',{skip:true}),'Not enough bishoops');assert(s.arc.discard);const had=s.arc.coins.w;assert.equal(playArc(s,'w',{discard:0}),undefined);assert.equal(s.arc.hands.w.length,5);assert.equal(s.arc.coins.w,had+10,'a burned card pays')
  console.log('Skip passed')
 }
 
@@ -408,14 +408,21 @@ console.log('Random starts passed')
  const bet=(fen,choice,stake=25)=>{const s=table(fen,[],[]);s.arc.coins={w:100,b:100};s.arc.bets={w:{choices:[choice]}};ok(playArc(s,'w',{bet:0,stake}));assert.equal(s.arc.coins.w,100-stake);return s}
  const free=s=>{s.arc.hands={w:[],b:[]};s.arc.discard=false;s.arc.offer={}},step=(s,side,a,b)=>{free(s);ok(go(s,side,a,b))}
  s=table(null,[],[]);s.arc.coins={w:100,b:0};s.arc.bets={w:{choices:[{kind:'check'}]}};assert(playArc(s,'w',{bet:0,stake:7}));assert(playArc(s,'w',{bet:3,stake:5}));assert(playArc(s,'b',{bet:0,stake:5}));ok(playArc(s,'w',{bet:0,stake:100}));assert(playArc(s,'w',{bet:0,stake:5}),'one at a time')
- s=bet(null,{kind:'check'});step(s,'w','e2','e4');step(s,'b','f7','f6');step(s,'w','d1','h5');assert.equal(s.arc.coins.w,125);assert(V(s,'w').news.won);assert.equal(V(s,'b').news,undefined)
- s=bet(null,{kind:'check'});for(const [a,b,c,d] of [['a2','a3','a7','a6'],['b2','b3','b7','b6'],['c2','c3','c7','c6']]){step(s,'w',a,b);step(s,'b',c,d)}assert.equal(s.arc.coins.w,75);assert.equal(s.arc.news.w.won,false);assert.equal(V(s,'w').bets.choices.length,3)
- s=bet(null,{kind:'take',arg:'p'},50);step(s,'w','e2','e4');step(s,'b','d7','d5');step(s,'w','e4','d5');assert.equal(s.arc.coins.w,150)
- s=bet(null,{kind:'safe'});for(const [a,b,c,d] of [['a2','a3','a7','a6'],['b2','b3','b7','b6'],['c2','c3','c7','c6']]){assert(!s.arc.news);step(s,'w',a,b);step(s,'b',c,d)}assert.equal(s.arc.coins.w,125)
- s=bet(null,{kind:'safe'});step(s,'w','e2','e4');step(s,'b','d7','d5');step(s,'w','a2','a3');step(s,'b','d5','e4');assert.equal(s.arc.coins.w,75);assert.equal(s.arc.news.w.won,false)
- s=bet('4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1',{kind:'castle'});step(s,'w','e1','g1');assert(s.arc.news.w.won)
- s=bet(null,{kind:'march',arg:4});step(s,'w','e2','e4');assert(s.arc.news.w.won)
- s=bet(null,{kind:'king'});step(s,'w','e2','e3');step(s,'b','a7','a6');step(s,'w','e1','e2');step(s,'b','b7','b6');step(s,'w','e2','f3');assert(s.arc.news.w.won)
+ const seq=(s,...m)=>m.forEach(([a,b],i)=>step(s,i%2?'b':'w',a,b)),B=(kind,pays,arg)=>({kind,pays,...(arg?{arg}:{})}),news=s=>s.arc.news?.w?.won
+ s=bet(null,B('check',2));seq(s,['e2','e4'],['f7','f6'],['d1','h5']);assert.equal(s.arc.coins.w,125);assert(news(s));assert.equal(V(s,'b').news,undefined)
+ s=bet(null,B('check',2));seq(s,['a2','a3'],['a7','a6'],['b2','b3']);assert.equal(news(s),false,'two turns only');assert.equal(s.arc.coins.w,75)
+ s=bet(null,B('take',5,'q'),50);seq(s,['e2','e4'],['d8','d8']&&['e7','e5']);assert(!s.arc.news);s=bet('rnb1kbnr/pppp1ppp/8/4p1q1/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 3',B('take',5,'q'),50);seq(s,['c1','g5']);assert.equal(s.arc.coins.w,300)
+ s=bet('4k3/8/8/8/8/8/8/R3K2R w - - 0 1',B('twice',3));seq(s,['a1','a8'],['e8','e7'],['h1','h7']);assert.equal(s.arc.coins.w,150)
+ const F='4k3/8/8/8/8/1p6/p7/1R2K2R w - - 0 1';s=bet(F,B('two',3));seq(s,['b1','b3'],['e8','e7'],['h1','h7']);assert.equal(news(s),false)
+ s=bet('3k4/p6p/8/8/8/8/8/R3K2R w - - 0 1',B('two',3));seq(s,['a1','a7'],['d8','c8'],['h1','h7']);assert(news(s));assert.equal(s.arc.coins.w,150)
+ s=bet('p3k3/8/8/8/8/8/8/R3K3 w - - 0 1',B('snap',3));seq(s,['a1','a8']);assert(news(s))
+ s=bet('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1',B('mate',5));seq(s,['a1','a8']);assert.equal(s.arc.coins.w,200)
+ s=bet('4k3/8/P7/8/8/8/8/4K3 w - - 0 1',B('promo',3));seq(s,['a6','a7'],['e8','e7']);free(s);ok(playArc(s,'w',{slots:[],move:{from:'a7',to:'a8',promotion:'q'}}));assert(news(s))
+ s=bet('3k4/p6p/8/8/8/8/8/R3K2R w - - 0 1',B('clean',2));seq(s,['a1','a7'],['d8','c8'],['e1','e2']);assert(!s.arc.news,'not before the last answer');step(s,'b','c8','d8');assert(news(s));assert.equal(s.arc.coins.w,125)
+ s=bet('1k6/p6p/8/8/8/8/8/R3K2R w - - 0 1',B('clean',2));seq(s,['a1','a7'],['b8','a7']);assert.equal(news(s),false)
+ s=bet(null,B('clean',2));seq(s,['a2','a3'],['a7','a6'],['b2','b3']);assert.equal(news(s),false)
+ // One of each kind, and never something within reach already
+ for(let i=0;i<300;i++){s=table('rnb1kbnr/pppp1ppp/8/4p1q1/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 3',[],[1,2]);ok(go(s,'b','a7','a6'));const c=V(s,'w').bets.choices;assert.deepEqual(c.map(b=>b.pays),[2,3,5]);assert(!c.some(b=>b.arg==='q'),'the queen is already hanging')}
  // Storm: nobody goes into debt, hands stay legal, both sides grab at any time
  let bought=0,bribed=0,won=0,lost=0
  for(let g=0;g<14;g++){const {actor}=await import('./server/arcana.mjs'),t={arc:initial(true,false,g%3===0),moves:[]};if(g%2)t.arc.open=false;let n=0

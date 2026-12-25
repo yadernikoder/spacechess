@@ -39,7 +39,7 @@ export function shop(arc,side){
  const i=m.cards.map((c,i)=>({i,c})).filter(({c})=>!c.sold&&c.price<=coins&&keep[c.id]>=58).sort((a,b)=>keep[b.c.id]-keep[a.c.id])[0]?.i
  return i==null?null:{buy:i,market:m.n}
 }
-const odds={check:.6,safe:.35,take:.4,king:.3,cards:.3,two:.25,march:.45,castle:.3}
+const odds={check:.45,take:.25,cards:.3,clean:.35,two:.2,twice:.15,snap:.2,promo:.4,three:.05,mate:.06}
 // Returns the same message a player would send: a sacrifice, a spell or a move.
 export async function think(arc,side,level,fish,blind){
  const skill=levels[level],hand=arc.hands[side],board=load(arc.fen,arc.holes?.map(h=>h.square))
@@ -54,8 +54,8 @@ export async function think(arc,side,level,fish,blind){
   return {discard:low}
  }
  const deals=arc.bets?.[side]?.choices
- if(deals&&coins>=30&&Math.random()<.3){
-  const i=deals.map((b,i)=>({i,v:(odds[b.kind]||0)+(b.arg==='p'?.2:0)+Math.random()*.2})).sort((a,b)=>b.v-a.v)[0].i
+ if(deals&&coins>=30&&Math.random()<.2){
+  const i=deals.map((b,i)=>({i,v:((b.arg==='q'?.1:b.arg==='r'?.18:odds[b.kind])||0)*b.pays+Math.random()*.4})).sort((a,b)=>b.v-a.v)[0].i
   return {bet:i,stake:coins>=200?50:coins>=90?25:10}
  }
  if(!arc.open&&arc.hands[side==='w'?'b':'w'].length&&coins>=rollPrice(arc.bribes?.[side])*3&&Math.random()<.12)return {bribe:Math.floor(Math.random()*arc.hands[side==='w'?'b':'w'].length)}

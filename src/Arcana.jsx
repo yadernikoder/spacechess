@@ -433,6 +433,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  }
  const held=i=>{const el=document.querySelector(`[data-card="${i}"] .cTilt`);return el?centre(el):{x:innerWidth/2,y:innerHeight}}
  function begin(discard){
+  sfx('coins',420,1.15)
   dropped.current={slot:discard,id:hand[discard],color:owner,at:held(discard)}
   if(arc)return send('move',{discard})
   localMove({discard})
@@ -525,9 +526,9 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   const fresh=newsOwner.current===owner&&newsN>heardNews.current
   heardNews.current=newsN;newsOwner.current=owner
   if(!fresh)return
-  const {won,stake}=position.news,t=setTimeout(()=>{
+  const {won,stake,pays=2}=position.news,t=setTimeout(()=>{
    const at={x:innerWidth/2,y:innerHeight*.3}
-   if(won){sfx('coins');sfx('coin',120,1.3);burst(at.x,at.y,'#ffcf4a',90,520);yell({key:++counter.current,text:'BET WON +'+stake*2,at,tone:'cash small'})}
+   if(won){sfx('coins');sfx('coin',120,1.3);burst(at.x,at.y,'#ffcf4a',90,520);yell({key:++counter.current,text:'BET WON +'+stake*pays,at,tone:'cash small'})}
    else{voice(22);yell({key:++counter.current,text:'BET LOST',at,tone:'nope small'})}
   },calm()?0:lead+TRAVEL+250)
   return ()=>clearTimeout(t)
@@ -749,7 +750,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  <div className="aDeck"><Back/><Back/><Back/>{!end&&<button className={'reroll'+(trading?' on':'')} aria-label={'Reroll a card for '+position.price+' bishoops'} aria-pressed={trading} disabled={!canTrade} onClick={()=>{sfx('flip',0,1.2);arm([]);pick('');trade(!trading)}}><RotateCw/><Bishoop/>{position.price}</button>}</div>
  {due&&!end&&mover===owner&&<Fuse due={due}/>}
  {full&&<div className={'aFull'+(trading?' trading':'')} role="status"><strong>Hand full</strong><div className="fullModes">
- <button className="burnMode" aria-pressed={!trading} onClick={()=>{if(trading){sfx('flip',0,1.2);trade(false)}else if(marked!=null)choose(marked)}}><Flame/>{!trading&&marked!=null?'Burn '+deck[hand[marked]][0]:'Burn 1 card'}</button>
+ <button className="burnMode" aria-pressed={!trading} onClick={()=>{if(trading){sfx('flip',0,1.2);trade(false)}else if(marked!=null)choose(marked)}}><Flame/><em>{!trading&&marked!=null?'Burn '+deck[hand[marked]][0]:'Burn 1 card'}</em><span className="gain">+{CASH}<Bishoop/></span></button>
  <button className="skipBurn" aria-label={'Skip for '+position.skipPrice+' bishoops'} disabled={busy||position.coins<position.skipPrice} onClick={keepAll}>Skip<Bishoop/>{position.skipPrice}</button></div></div>}
  </div>
  {casts.map(({key,...c})=><Cast key={key} {...c} done={()=>conjure(list=>list.filter(v=>v.key!==key))}/>)}

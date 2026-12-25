@@ -165,7 +165,7 @@ console.log('Rules over the server passed')
  ahead+=10000;const m=await call('w','move',{ply:0,move:{from:'e2',to:'e4'}});assert.equal(m.arc.burner,'w');assert(m.clock.w<=290000)
  assert((await call('b','move',{ply:1,move:{from:'e7',to:'e5'}})).error)
  ahead+=20000;const d=await call('w','move',{ply:1,discard:0});assert(!d.error,d.error);assert(!d.arc.burner);assert(d.clock.w<=270000&&d.clock.w>265000);assert.equal(d.clock.b,300000)
- ahead+=5000;const r=await call('w','move',{ply:1,reroll:0});assert(!r.error,r.error);assert.equal(r.clock.b,300000);assert.equal(r.clock.start,d.clock.start);assert.equal(r.arc.coins,80)
+ ahead+=5000;const r=await call('w','move',{ply:1,reroll:0});assert(!r.error,r.error);assert.equal(r.clock.b,300000);assert.equal(r.clock.start,d.clock.start);assert.equal(r.arc.coins,90)
  const k=await call('b','move',{ply:1,move:{from:'e7',to:'e5'}});assert(!k.error,k.error);assert(k.clock.b<=295000);assert((await call('w','move',{ply:2,reroll:0})).error)
  Date.now=real
  console.log('Preget over the server passed')
