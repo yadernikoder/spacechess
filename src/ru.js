@@ -36,7 +36,7 @@ Settings:'Настройки',Profile:'Профиль',Matches:'Матчи',Styl
 Start:'Начало',Previous:'Назад',Pause:'Пауза',Play:'Играть',Next:'Вперёд',End:'Конец','No online games yet':'Онлайн-партий пока нет',WON:'ПОБЕДА',LOST:'ПРОИГРЫШ',DRAW:'НИЧЬЯ',Watch:'Смотреть','Older games':'Более старые',Default:'Обычный',Cases:'Кейсы',resignation:'сдача',checkmate:'мат','on time':'по времени','eating the king':'король съеден',moves:'ход.','moves left':'ход. осталось',
 Everything:'Всё','Cards & effects':'Карты и эффекты',Buttons:'Кнопки','Voices & music':'Голоса и музыка',Language:'Язык',
 // Emotes and the winner's film
-'Table slam':'Удар по столу',Think:'Думает',Juggle:'Жонглёр','Laser eyes':'Лазеры из глаз','Brilliant snap':'Блестящий щелчок',Cancel:'Отмена','Use picture':'Использовать',Smaller:'Меньше',Bigger:'Больше',Size:'Размер',Victory:'Победа',
+'Table slam':'Удар по столу',Think:'Думает',Juggle:'Жонглёр','Laser eyes':'Лазеры из глаз',Laser:'Лазер','Brilliant snap':'Блестящий щелчок',Cancel:'Отмена','Use picture':'Использовать',Smaller:'Меньше',Bigger:'Больше',Size:'Размер',Victory:'Победа',
 
 // Titles
 Rookie:'Новичок','Card Goblin':'Карточный гоблин','Moon Child':'Дитя луны','Half Asleep':'В полусне','Local Menace':'Гроза района',Regular:'Завсегдатай',Winner:'Победитель',Legend:'Легенда',Unstoppable:'Неудержимый','Professional Loser':'Профи по поражениям','Portal Abuser':'Любитель порталов',Yoinker:'Воришка','No.':'Нет.','Coin Addict':'Монетозависимый','Ghost Hunter':'Охотник за призраками','Dragon Slayer':'Убийца драконов',

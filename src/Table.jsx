@@ -75,9 +75,9 @@ export function sculpt(type,white,body,gold){
  return fuse(group)
 }
 const coords=s=>[s.charCodeAt(0)-100.5,4.5-Number(s[1])]
-export const TRAVEL=520,SLASH=620
+export const TRAVEL=520,SLASH=620,ZAP=520,FIRE=140
 // How long a capture takes beyond the slide itself.
-export const extra=(last,style)=>style==='sword'&&last?.defender&&!last.back?SLASH:0
+export const extra=(last,style)=>last?.defender&&!last.back?style==='sword'?SLASH:style==='laser'?ZAP:0:0
 // Each player's portals have colours of their own.
 export const GATES={w:['#5cc8ff','#ffa03c'],b:['#7dff9b','#ff6fd8']}
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
@@ -337,6 +337,12 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
     const at=victim.position.clone(),body=last.defender.color==='w'?state.ivory:state.onyx
     figures.remove(victim)
     const run=(ms,step)=>{const b=performance.now();state.anims.push((now,dt)=>{const t=clamp((now-b)/ms);step(t,dt);if(t===1){effects.remove(...gone);return false}})},gone=[]
+    if(style==='laser'){
+     // Nothing is left of him but a scorch and a few sparks.
+     const burnt=new T.Mesh(state.dot,new T.MeshBasicMaterial({color:0x120304,transparent:true,opacity:.85,depthWrite:false}));trash.push(burnt.material)
+     burnt.rotation.x=-Math.PI/2;burnt.position.set(at.x,.02,at.z);burnt.scale.setScalar(2.1);effects.add(burnt);gone.push(burnt)
+     spark.color.set(0xff2036);spark.position.set(at.x,1,at.z);run(1500,t=>{burnt.material.opacity=.85*(1-t);if(t<.2)spark.intensity=26*(1-t*5)});return
+    }
     if(style==='fling'){
      // One touch and he is gone, tumbling off the board.
      const v=new T.Vector3(dx/long*8+(Math.random()-.5)*3,7.5,dz/long*8);victim.visible=true;effects.add(victim);gone.push(victim)
@@ -372,7 +378,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
     })
    }
    state.anims.push(now=>{
-    const wait=now-start
+    let wait=now-start
     if(wait<0){
      // The piece charges while its cards burn above it.
      const k=smooth(clamp((wait+560)/560))
@@ -380,6 +386,12 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
      spark.color.copy(color);spark.intensity=k*11;spark.position.set(x,1.5,z)
      if(shell){skin.opacity=k*.4;shell.position.set(x,k*.5,z);shell.rotation.y=mover.rotation.y}
      return
+    }
+    if(style==='laser'){
+     // One look, and the square is free. Only then does he set off.
+     if(wait>=FIRE&&!struck)strike()
+     if(wait<ZAP)return
+     wait-=ZAP
     }
     const t=Math.min(1,wait/TRAVEL),u=smooth(t)*stand
     if(style==='teleport'){

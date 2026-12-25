@@ -4,7 +4,7 @@ import {memo,useState,useMemo,useEffect,useLayoutEffect,useRef} from 'react'
 import {SlidersHorizontal,Volume2,VolumeX,Box,Grid3x3,BookOpen,ChartColumn,RotateCw,Flame,Eye} from 'lucide-react'
 import {SQUARES} from '../chess.js'
 import {Piece,Ghost,Sky as Scenery} from './art'
-import {Table,TRAVEL,GATES,SLASH,extra} from './Table'
+import {Table,TRAVEL,GATES,SLASH,ZAP,FIRE,extra} from './Table'
 import Auction,{Sold} from './Auction'
 import {emotesOwned,useWear,GLOVES,Inks,backVars,pieceVars,worn,Brook} from './looks'
 import Stunts,{BURN_TIME,EmoteArt,LASER,LAST,POINT,REST,SLAM,SNAPS,THINK,emoteName} from './Emotes'
@@ -274,12 +274,17 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
    const p=spot(last.from,.6),at=()=>p;gesture(last.color,[{t:lift-90,at,pose:'press'},{t:lift+30,at,pose:'press'},{t:lift+110,at,pose:'open'}])
   }else  gesture(last.color,[{t:lift-40,at:lifted,pose:'pinch'},{t:down,at:lifted,pose:'pinch'},{t:down+130,at:lifted,pose:'open'}])
   played.forEach((_,i)=>sfx('burn',lead?FLY+i*STAGGER:0,1+i*.08))
-  const style=last.defender&&!last.back?skins[last.color].take:null,land=calm()?0:lead+(flat?430:TRAVEL)+(style==='sword'?SLASH*.45:0),hit=!!last.defender
+  const style=last.defender&&!last.back?skins[last.color].take:null,land=calm()?0:lead+(flat?430:TRAVEL)+(style==='sword'?SLASH*.45:style==='laser'?ZAP:0),hit=!!last.defender,shot=style==='laser'&&!calm(),gonner=shot?lead+FIRE:land
+  if(shot)setTimeout(()=>{
+   // A red beam across the board, gone again in a blink.
+   const a=spot(last.from,.75),b=spot(last.victim||last.to,.45),d=document.createElement('div');sfx('zap')
+   d.className='zapBeam';d.style.cssText=`left:${a.x}px;top:${a.y}px;width:${Math.hypot(b.x-a.x,b.y-a.y)}px;rotate:${Math.atan2(b.y-a.y,b.x-a.x)}rad`;document.body.append(d);setTimeout(()=>d.remove(),320)
+  },lead+FIRE)
   if(style==='teleport'){voice(11)}
   if(style==='backflip')sfx('whoosh',lead+60,.9)
   if(style==='fling')setTimeout(()=>voice(25),land)
   if(style==='sword')setTimeout(()=>voice(24),Math.max(0,land-60))
-  sfx(hit?'capture':'move',Math.max(0,land-20))
+  sfx(hit&&!shot?'capture':'move',Math.max(0,land-20))
   if(last.promotion)sfx('promotion',land+160)
   else if(board.inCheck()&&!end)sfx('check',land+120)
   if(played.includes(PRESIDENT)){const at=spot(last.to,.6);setTimeout(()=>{voice(3);yell({key:++counter.current,text:'GET DOWN!',at:{x:innerWidth/2,y:at.y},tone:'duck'})},Math.max(0,land-TRAVEL*.7))}
@@ -290,7 +295,7 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
   }
   if(last.back)sfx('move',land+TRAVEL-20)
   const target=spot(last.to,.1),tint=played.length?hues[played.at(-1)]:'#ffd58a'
-  if(hit){burst(target.x,target.y,tint,46,430,land);burst(target.x,target.y,'#ffdf9e',22,250,land)}
+  if(hit){burst(target.x,target.y,shot?'#ff3048':tint,46,430,gonner);burst(target.x,target.y,'#ffdf9e',22,250,gonner)}
   else dust(target.x,target.y,'#e7cfae',land)
   if(played.length){ring(target.x,target.y,tint,target.size*2.4,land,.55);burst(target.x,target.y,tint,38,340,land)}
   if(flat&&(hit||played.length)&&!calm())stage.current.animate([0,-7,6,-4,3,0].map(x=>({translate:x+'px '+-x/2+'px'})),{duration:300,delay:land})
