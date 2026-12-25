@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import {initial,play,view,eliminate} from './server/trio.mjs'
+import {initial,play,view,eliminate,expire} from './server/trio.mjs'
+import {act,shop} from './server/trio-bot.mjs'
 import {SIDES,ALL,moves,plain,aims,usable,canPlay,depth,chooses,kingOf,inCheck,attacked,table,between} from './src/trio.mjs'
 import {deck,extensions,isSpell,aimed,loaded,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,REDO,EQUALS,PASS,CASTLE} from './src/cards.mjs'
 const ok=(e,why)=>assert.equal(e,undefined,why),KINGS={h1:'rk',a7:'bk',n8:'gk',k2:'rn'}
@@ -78,11 +79,21 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
  const a=T({h11:'br',g11:'gr',i11:'gr',e5:'rn'},{r:[1,2,3,4,5]});assert(inCheck(a,'r'));assert(plain(a,'r').length>5);a.full=true;ok(play(a,'r',{discard:2}));assert.equal(a.hands.r.length,5);assert(play(a,'r',{discard:0}))
 }
 {// Random games: nothing ever breaks, everything offered is accepted, and somebody wins
- const any=l=>l[Math.floor(Math.random()*l.length)],seen={};let ends=0,outs=0,draws=0,longest=0,at=Date.now()
+ const any=l=>l[Math.floor(Math.random()*l.length)],seen={},tally={},count=k=>tally[k]=(tally[k]||0)+1;let ends=0,outs=0,draws=0,longest=0,at=Date.now()
  for(let g=0;g<Number(process.env.GAMES||150);g++){
   const a=initial(g%2);let n=0
-  while(!a.end&&n++<700){
-   const side=a.turn,v=view(a,side),h=v.hand;longest=Math.max(longest,JSON.stringify(a).length)
+  while(!a.end&&n++<1500){
+   for(const c of SIDES)assert(a.coins[c]>=0&&Number.isInteger(a.coins[c]),'money '+JSON.stringify(a.coins))
+   if(Math.random()<.02)for(const c of a.alive)a.coins[c]+=60
+   if(a.market){const c=any(a.alive),m=a.market;count(m.lot!=null?'auction':'dealer');if(Math.random()<.1){assert(expire(a,m.ends+900));assert(!a.market);continue}
+    const high=Math.max(0,...Object.values(m.bids||{}));play(a,c,m.lot!=null&&Math.random()<.6?{market:m.n,bid:high+1}:m.lot==null&&Math.random()<.5?{market:m.n,buy:Math.floor(Math.random()*3),swap:0}:{market:m.n,out:true});continue}
+   {const c=any(a.alive);if(Math.random()<.1&&!play(a,c,{reroll:true})){count('reroll');assert(play(a,c,{reroll:true}));ok(play(a,c,{place:Math.random()<.5?0:-1}));continue}}
+   const side=a.turn;if(a.drawn?.[side]!=null){ok(play(a,side,{place:-1}));continue}
+   if(a.offer?.[side]){count('offer');ok(play(a,side,{rule:Math.random()<.8}));continue}
+   if(a.due&&Math.random()<.2){const ply=a.ply;assert(expire(a,a.due+900));assert(a.end||a.ply!==ply);count('slow');continue}
+   if(a.bets?.[side]?.choices&&a.coins[side]>=5&&Math.random()<.5){ok(play(a,side,{bet:Math.floor(Math.random()*3),stake:5}));count('bet');continue}
+   if(a.toll?.n>(g.toll||0))count('toll');if(a.news?.[side]?.won)count('won')
+   const v=view(a,side),h=v.hand;longest=Math.max(longest,JSON.stringify(a).length)
    assert(a.alive.every(c=>kingOf(a.board,c)));assert(a.alive.includes(side));assert(SIDES.every(c=>a.hands[c].length<=6))
    const other=any(a.alive.filter(c=>c!==side)),ni=a.hands[other].findIndex(x=>x===NOPE);if(ni>=0&&view(a,other).nope&&Math.random()<.4){ok(play(a,other,{use:ni}));seen.nope=(seen.nope||0)+1;continue}
    if(v.full&&Math.random()<.4){ok(play(a,side,{discard:0}));continue}
@@ -100,6 +111,11 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
   }
   if(a.end)a.end.winner?ends++:draws++
  }
- for(const [i,c] of deck.entries())if(![10,NOPE].includes(i))assert(seen[i],'never played '+c[0]);console.log('Random games passed',{ends,draws,outs,longest,ms:Date.now()-at})
+ for(const [i,c] of deck.entries())if(![10,NOPE].includes(i))assert(seen[i],'never played '+c[0]);console.log('Random games passed',{ends,draws,outs,longest,...tally,ms:Date.now()-at})
+}
+{// Three computers play each other to the end
+ let ends=0,shops=0
+ for(let g=0;g<12;g++){const a=initial(true);let n=0;while(!a.end&&n++<1500){if(a.market){shops++;for(const c of SIDES)if(a.market&&a.alive.includes(c)&&!a.market.out[c])shop(a,c);if(a.market&&expire(a,a.market.ends+900));continue}const was=JSON.stringify([a.ply,a.n,a.hands]);act(a,a.turn);assert(a.end||a.market||JSON.stringify([a.ply,a.n,a.hands])!==was,'bot stuck')}if(a.end?.winner)ends++}
+ console.log('Bots passed',{ends,shops});assert(ends)
 }
 console.log('Three player rules passed')

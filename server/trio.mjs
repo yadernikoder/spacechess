@@ -269,7 +269,11 @@ function cast(a,side,body,held,hand,acted){
  const i=body.use,id=hand[i],{boost,square,squares}=body
  if(!Number.isInteger(i)||id===undefined||!isSpell(id)||a.encore)return 'Invalid card'
  if(isFake(held[i]))return fizz(a,side,[i])
- if(!usable(a,side,id))return 'Invalid card'
+ if(!usable(a,side,id)){
+  // Fine as far as he can see: somebody hidden is in the way, and now he shows.
+  const seen=glimpse(a,side);if(seen!==a&&usable(seen,side,id)){spooked(a,a.ghosts.find(g=>g.side!==side));return}
+  return 'Invalid card'
+ }
  if(boost!=null&&(id!==COIN||boost===i||hand[boost]!==DOUBLE))return 'Invalid cards'
  if(boost!=null&&isFake(held[boost]))return fizz(a,side,[boost])
  if(aimed(id)){

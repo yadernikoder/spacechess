@@ -8,7 +8,7 @@ const PAINT={r:0xc9303f,b:0x2f7fdc,g:0x2c9d58},SPIN={r:0,b:-Math.PI/2,g:Math.PI/
 const place=s=>{const [x,y]=xy(s);return [x-6.5,5-y]}
 const ease=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 // The T in three dimensions, seen from the chair of whoever is looking.
-export default function TrioTable({v,side,from,moves,ready,lead,tap,api,fallback,hue,landed}){
+export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fallback,hue,landed}){
  const ref=useRef(),st=useRef(),live=useRef({});Object.assign(live.current,{tap,landed})
  useEffect(()=>{
   const canvas=ref.current;let renderer
@@ -30,14 +30,16 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,fallback
   const models={};for(const c of SIDES){const skin=mat(PAINT[c]);for(const t of 'rnbqkp'){const g=new T.Group();g.add(sculpt(t,true,skin,gold));g.rotation.y=SPIN[c];models[c+t]=g}}
   const state=st.current={men,marks,tiles,scene,models,at:new Map(),anims:[],frame:0,seen:null,board:null}
   const home=new T.Vector3(),look=new T.Vector3(0,0,0)
+  // Looking closer is cutting a smaller window out of the same picture, so it stays sharp.
+  function focus(p){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;if(!p||p.z===1)camera.clearViewOffset();else camera.setViewOffset(w,h,-p.x/p.z,-p.y/p.z,w/p.z,h/p.z);state.kick()}
   function fit(){
    const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
-   camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)
+   camera.clearViewOffset();camera.aspect=w/h;camera.updateProjectionMatrix();const wide=innerWidth>1000?Math.min(.95,.74*innerWidth/w):.95;renderer.setSize(w,h,false)
    for(let d=11;d<60;d+=.4){
     home.set(0,d*.8,d*.66).applyAxisAngle(turn,angle);camera.position.copy(home);camera.lookAt(look);camera.updateMatrixWorld()
-    if(tiles.every(m=>{const p=new T.Vector3(m.position.x,.6,m.position.z).project(camera);return Math.abs(p.x)<.95&&p.y<.95&&p.y>-.92}))break
+    if(tiles.every(m=>{const p=new T.Vector3(m.position.x,.6,m.position.z).project(camera);return Math.abs(p.x)<wide&&p.y<.95&&p.y>-.84}))break
    }
-   state.kick()
+   focus(lens?.current)
   }
   function tick(now){
    state.frame=0
@@ -57,7 +59,7 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,fallback
    const t0=performance.now(),all=men.children.filter(m=>!m.userData.busy).map(m=>{m.userData.busy=true;return [m,Math.hypot(m.position.x-x,m.position.z-z)]})
    state.anims.push(now=>{let more=false;for(const [m,d] of all){const k=(now-t0-d*70)/440;if(k<1)more=true;m.position.y=k>0&&k<1?Math.sin(k*Math.PI)*Math.max(.25,1.3-d*.07):0}if(!more)all.forEach(([m])=>m.userData.busy=false);return more});state.kick()
   }
-  api.current={at,wave,locate:(s,h=.2)=>{const r=canvas.getBoundingClientRect(),[x,z]=place(s),p=d=>new T.Vector3(x+Math.cos(angle)*d,h,z-Math.sin(angle)*d).project(camera),c=p(0);return {x:r.left+(c.x+1)*r.width/2,y:r.top+(1-c.y)*r.height/2,size:Math.abs(p(.5).x-p(-.5).x)*r.width/2}}}
+  api.current={at,wave,lens:focus,locate:(s,h=.2)=>{const r=canvas.getBoundingClientRect(),[x,z]=place(s),p=d=>new T.Vector3(x+Math.cos(angle)*d,h,z-Math.sin(angle)*d).project(camera),c=p(0);return {x:r.left+(c.x+1)*r.width/2,y:r.top+(1-c.y)*r.height/2,size:Math.abs(p(.5).x-p(-.5).x)*r.width/2}}}
   const click=e=>{const s=at(e.clientX,e.clientY);if(s)live.current.tap(s)}
   canvas.addEventListener('click',click)
   return ()=>{canvas.removeEventListener('webglcontextlost',fallback);canvas.removeEventListener('click',click);cancelAnimationFrame(state.frame);state.kick=()=>{};resize.disconnect();api.current=null;men.clear();for(const o of [scene,...Object.values(models)])o.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});renderer.dispose()}

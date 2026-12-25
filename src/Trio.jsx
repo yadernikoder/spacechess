@@ -12,6 +12,7 @@ import TrioTable,{TINT} from './TrioTable'
 import {backVars,emotesOwned,Brook} from './looks'
 import {attach,burst,calm,dust,ring} from './spells'
 import {preload,setSound,sfx,hush,voice,shoutOut} from './sfx'
+import Zoom from './Zoom'
 import Drawn,{pullFrom} from './Drawn'
 import Decree from './Decree'
 import Bets from './Bets'
@@ -104,9 +105,9 @@ export default function Trio({code,start,send,profile,audio,toggleAudio,leave}){
   hold(s!==from&&list.some(m=>m.from===s)?s:'')
  }
  // What just happened, shown once.
- const [casts,conjure]=useState([]),[coin,toss]=useState(null),[shout,yell]=useState(null),[log,note]=useState([]),counter=useRef(0),table=useRef(),stage=useRef(),layer=useRef(),hands=useRef()
+ const [casts,conjure]=useState([]),[coin,toss]=useState(null),[shout,yell]=useState(null),[log,note]=useState([]),counter=useRef(0),table=useRef(),lens=useRef(),stage=useRef(),layer=useRef(),hands=useRef()
  useEffect(()=>{const off=attach(layer.current);return ()=>{off();hush()}},[]);useEffect(()=>{if(!shout)return;const t=setTimeout(()=>yell(null),1500);return ()=>clearTimeout(t)},[shout])
- const spot=(s,h)=>{const el=document.querySelector(`.triFlat [data-sq="${s}"]`);return el?{...centre(el),size:el.offsetWidth}:table.current?.locate(s,h)||{x:innerWidth/2,y:innerHeight/2,size:60}}
+ const spot=(s,h)=>{const el=document.querySelector(`.triFlat [data-sq="${s}"]`);return el?{...centre(el),size:el.getBoundingClientRect().width}:table.current?.locate(s,h)||{x:innerWidth/2,y:innerHeight/2,size:60}}
  const chair=(c,slot)=>{const f=document.querySelector(`[data-foe="${c}"] ${slot==null?'.tBacks':`[data-slot="${slot}"]`}`)||document.querySelector(`[data-foe="${c}"]`);return f?{...centre(f),tilt:180,scale:.5}:{x:innerWidth/2,y:-100,tilt:180}}
  const throwCard=(id,color,more)=>{if(!calm())conjure(l=>[...l,{key:++counter.current,id,color:'w',skin:backVars(room?.players?.[color]?.wear?.back),...more}])}
  const gone=(id,i)=>{const p=held(i);if(p)throwCard(id,side,{from:p})}
@@ -205,7 +206,7 @@ export default function Trio({code,start,send,profile,audio,toggleAudio,leave}){
    <button aria-label="Books" onClick={()=>read(true)}><BookOpen/></button>
    {ready&&alive&&!v.end&&<button disabled={busy} onClick={()=>confirm('Resign this game?')&&ask('resign')}><Flag/>Resign</button>}</span></div>
   {ready&&SIDES.filter(c=>c!==side).map(c=><Foe key={c} c={c} at={SEATS[side][c]} player={room.players[c]} count={v.hands[c]} turn={!v.end&&v.turn===c} out={!v.alive.includes(c)} time={left(c)} gaze={room.gaze?.[c]??-1} pick={pickFoe(c)}/>)}
-  <div className="tStage" ref={stage}>{ready&&(flat?<Flat {...{v,side,from,moves:list,ready:spots,tap}}/>:<TrioTable {...{v,side,from,moves:list,ready:spots,lead,tap,hue,landed}} api={table} fallback={()=>view(true)}/>)}
+  <div className="tStage" ref={stage}>{ready&&<Zoom key={flat?'flat':'deep'} apply={(p,el)=>{if(flat)el.firstElementChild.style.transform=`translate(${p.x}px,${p.y}px) scale(${p.z})`;else{lens.current=p;table.current?.lens(p)}}}>{flat?<div className="tFlat"><Flat {...{v,side,from,moves:list,ready:spots,tap}}/></div>:<TrioTable {...{v,side,from,moves:list,ready:spots,lead,tap,hue,landed}} api={table} lens={lens} fallback={()=>view(true)}/>}</Zoom>}
    {!ready&&<div className="tWait">{SIDES.map(c=>{const p=room?.players?.[c];return <div key={c} style={{'--team':TINT[c]}} className={p?'in':''}><span>{p?<Portrait pic={p.pic}/>:<Man p={c+'k'}/>}</span><strong translate={p?'no':undefined}>{p?p.name:'Waiting…'}</strong>{p?.bot?<button disabled={busy} onClick={()=>ask('bot',{on:false})}><X/>Remove</button>:!p&&room&&!SIDES.some(k=>room.players[k]?.bot)&&<button disabled={busy} onClick={()=>ask('bot',{on:true})}><Bot/>Add bot</button>}</div>})}</div>}
    {promote&&<div className="aPromote" onClick={()=>ask2(null)}>{promote.map(m=><button key={m.promotion} onClick={()=>{ask2(null);commit(m)}} aria-label={m.promotion}><Man p={side+m.promotion}/></button>)}</div>}
    {v.end&&<div className="aEnd" role="status"><strong style={v.end.winner?{color:TINT[v.end.winner]}:undefined}>{title}</strong>{room.paid>0&&<em className="earned">+<Brook n={room.paid}/></em>}<button className="primary" onClick={leave}>Leave</button></div>}</div>
