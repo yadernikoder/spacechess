@@ -22,7 +22,7 @@ function fuse(group){
  }
  return group
 }
-function sculpt(type,white,body,gold){
+export function sculpt(type,white,body,gold){
  const group=new T.Group()
  function part(geo,x,y,z,mat=body){
   const m=new T.Mesh(geo,mat)

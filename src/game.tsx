@@ -1,5 +1,6 @@
 // @ts-nocheck
 "use client"
+import Trio from './Trio'
 import Lobby from './Lobby'
 import Locker from './Locker'
 import Hub,{Visit} from './Hub'
@@ -64,7 +65,8 @@ function Scene({scene,close}){
  return <button className={"scene "+(text.includes("SAC THE")?"sac "+p.type:color===colors.Blunder?"fail":text==="CHECKMATE!"?"mate":"")} style={{'--accent':color}} onClick={close}><div className="rays"/><div className="ring"/>{Array.from({length:36},(_,i)=><i key={i} style={{transform:'rotate('+i*10+'deg)',animationDelay:i%6*.03+'s'}}/>)}
  <span>{tag}</span><div className="hero"><Piece p={p}/></div><strong>{text}</strong>{text.includes("SAC THE")&&<div className="echo"><Mark grade="Brilliant" marks={marks}/></div>}<small>Tap to skip</small></button>
 }
-export default function Game({account,elo,username,signOut,send}){
+export default function Game({account,elo,username,signOut,send,trio}){
+ const [three,enter]=state(null)
  const [room,set]=state(empty),[select,pick]=state(''),[rev,flip]=state(false),[modal,show]=state(''),[code,input]=state(''),[msg,say]=state(''),[promotion,promote]=state(null),[grades,rate]=state([]),[scene,play]=state(null),[audio,mute]=state(true),[movies,toggle]=state(true),[cursor,seek]=state(null),[offline,disconnect]=state(false),[busy,block]=state(false)
  const log=useRef(),toast=useRef(),pending=useRef(false),start=useRef(null),last=useRef(0),worker=useRef(),current=useRef(room),options=useRef()
  const [bar,showBar]=state(true),[labels,showLabels]=state(true)
@@ -169,6 +171,7 @@ export default function Game({account,elo,username,signOut,send}){
  if(localStorage.duel)introSet(localStorage.duel==='on')
  toggle(localStorage.movies!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches);mute(localStorage.sound!=='off')
  const id=(location.hash.slice(1)||new URLSearchParams(location.search).get('lobby')||'').toUpperCase()
+ if(/^T[A-F0-9]{7}$/.test(id)){enter({code:id});return}
  if(/^[A-F0-9]{8}$/.test(id)){input(id);if(localStorage[account+':seat:'+id])request('poll',{},id);else show('join')}
  },[])
  function replace(r){
@@ -314,6 +317,10 @@ export default function Game({account,elo,username,signOut,send}){
  ),[room,chess,black,select,allowed,busy,burst,withRatings,rating,scene,analyze,cursor,!!startIn])
  const bank={load:()=>send({action:'locker'}),open:kind=>send({action:'open',kind}),wear:(kind,id)=>send({action:'wear',kind,id})}
  const flipSound=()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}
+ // Three players have a table and a server of their own.
+ function open3(t){show('');history.replaceState(null,'',location.pathname+'#'+t.code);enter(t)}
+ async function host3(settings){block(true);try{const start=await trio({action:'create',seconds:settings.seconds,profile});if(start.error)toastMsg(start.error);else open3({code:start.code,start})}catch{toastMsg('Connection failed. Try again.')}finally{block(false)}}
+ if(three)return <Guard key={three.code}><Trio {...three} send={trio} profile={profile} audio={audio} toggleAudio={flipSound} leave={()=>{history.replaceState(null,'',location.pathname);location.reload()}}/></Guard>
  if(room.arc)return <Guard key={room.code}><Arcana room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={what=>{send({action:'emote',code:room.code,...what}).catch(()=>{})}} invite={()=>copy(true)} profileOf={side=>send({action:'card',code:room.code,side})} clocks={time?{w:left('w'),b:left('b')}:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/></Guard>
  return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>
  <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button title="Sound" aria-pressed={audio} onClick={flipSound}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Card stats" onClick={()=>show('stats')}><ChartColumn/></button><button title="Settings" onClick={()=>openHub('style')}><Settings/></button></header>
@@ -343,10 +350,10 @@ export default function Game({account,elo,username,signOut,send}){
  {modal==='locker'&&<Locker start={shelf} close={()=>show('')} bank={bank}/>}
  {modal&&modal!=='stats'&&modal!=='locker'&&<div className="overlay" onClick={()=>show('')}><article onClick={e=>e.stopPropagation()}><button title="Close" className="close" onClick={()=>show('')}><X/></button>
  <h2>{{time:'Time control',cinema:'Cutscene theater',ratings:'Move ratings',join:'Join lobby',promotion:'Promote pawn',reset:'New local game?',resign:'Resign game?',leave:'Leave lobby?',create:'Create lobby'}[modal]}</h2>
- {modal==='create'?<Lobby local={startLocal} seconds={seconds} busy={busy} replacing={!!(n||time)} error={msg} create={settings=>request('create',settings)}/>:modal==='time'?<><p>Choose a clock for your next local game or online lobby.</p><div className="times">{[0,10,30,60,180,300,600].map(t=><button key={t} aria-pressed={seconds===t} onClick={()=>limit(t)}>{t?format(t*1000):'Untimed'}</button>)}</div>
+ {modal==='create'?<Lobby local={startLocal} seconds={seconds} busy={busy} replacing={!!(n||time)} error={msg} create={settings=>settings.trio?host3(settings):request('create',settings)}/>:modal==='time'?<><p>Choose a clock for your next local game or online lobby.</p><div className="times">{[0,10,30,60,180,300,600].map(t=><button key={t} aria-pressed={seconds===t} onClick={()=>limit(t)}>{t?format(t*1000):'Untimed'}</button>)}</div>
  <button className="primary" onClick={()=>n||time?show('reset'):fresh(seconds)}>Start local game</button>
  <button onClick={()=>{show('create')}}>Create lobby</button><button onClick={()=>show('')}>Done</button></>:
- modal==='join'?<form onSubmit={e=>{e.preventDefault();request('join',{},code.trim().split(/#|[?&]lobby=/).at(-1).toUpperCase())}}><p>{n?'Joining replaces the local game. ':''}Enter a lobby code or invite link.</p><input autoFocus placeholder="Lobby code" value={code} onChange={e=>input(e.target.value)}/><button className="primary" disabled={busy||!code.trim()}>Join lobby</button></form>:
+ modal==='join'?<form onSubmit={e=>{e.preventDefault();const id=code.trim().split(/#|[?&]lobby=/).at(-1).toUpperCase();if(/^T[A-F0-9]{7}$/.test(id))open3({code:id});else request('join',{},id)}}><p>{n?'Joining replaces the local game. ':''}Enter a lobby code or invite link.</p><input autoFocus placeholder="Lobby code" value={code} onChange={e=>input(e.target.value)}/><button className="primary" disabled={busy||!code.trim()}>Join lobby</button></form>:
  modal==='ratings'?<><p>Enable move ratings in Create lobby to see feedback after each move. Stockfish 19 Lite compares all legal moves in a short search. The deeper evaluation bar can disagree. Positive bar scores favor White. A missed mate or a dropped piece takes priority over Worst. Hover over a move for its engine rank.</p><a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener" style={{color:'#cbb2ff'}}>Stockfish source · GPL v3</a>{Object.keys(colors).map((g,i)=><p key={g}><b style={{color:colors[g]}}><Mark grade={g} marks={marks}/> {g}</b> · {guide[g][2]}</p>)}</>:
  modal==='cinema'?<><button onClick={()=>finale('b')}>RESIGNATION</button><button onClick={()=>finale(null)}>STALEMATE</button>{[['MISSED CHANCE!','k','Missed Chance'],['THAT HURT.','p','Terrible'],['WHAT A MOVE!','p','Great'],['SAC THE BISHOP!','b','Brilliant'],['SAC THE ROOK!','r','Brilliant'],['SAC THE QUEEN!','q','Brilliant'],['SAC THE KNIGHT!','n','Brilliant'],['OH NO. MY PIECE!','b','Blunder'],['WONDERFUL!','q','Wonderful'],['DOUBLE TROUBLE!','n','Fork'],['WORST MOVE!','p','Worst'],['CHECKMATE!','k','Checkmate']].map(([text,type,tag])=><button key={text} onClick={()=>cine(text,{type,color:'w'},colors[tag]||'#ffdb89',tag+' '+(marks[tag]||''))}>{text}</button>)}</>:modal==='promotion'?<nav>{['q','r','b','n'].map(t=><button key={t} title={names[t]} onClick={()=>move(promotion.from,promotion.to,t)}><Piece p={{type:t,color:turn}}/></button>)}</nav>:
  <><p>{modal==='resign'?(online?'Your friend wins this game.':(turn==='w'?'White':'Black')+' resigns and the other side wins.'):online?'Return to local play.':'This will replace your current game.'}</p><button className="primary" disabled={busy} onClick={()=>{show('');if(modal==='resign'&&!online){pick('');set({...room,clock:time?{...time,[turn]:remaining,start:0}:null,end:(turn==='w'?'Black':'White')+' wins by resignation'})}else if(modal==='resign')request(modal);else reset()}}>Confirm</button></>}

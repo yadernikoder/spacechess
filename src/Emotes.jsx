@@ -17,12 +17,14 @@ function Juggling({skin,back}){
  useLayoutEffect(()=>{
   // One loop: thrown from the left hand, over the head, caught by the right and handed back underneath.
   const cards=[...box.current.querySelectorAll('.jugCard')],gloves=[...box.current.querySelectorAll('.glove')],start=performance.now(),TAU=Math.PI*2,T=1750,N=cards.length,R=128,HX=96,CY=-Math.sqrt(R*R-HX*HX),THROW=Math.PI-Math.asin(-CY/R);let frame,tossed=-1
+  // The cards leave his own deck one by one, and go back into it when he is done.
+  const near=!!box.current.closest('.near'),at=box.current.getBoundingClientRect(),pile=document.querySelector(near?'.aDeck':'.foeDeck'),p=pile?.getBoundingClientRect(),size=near?1:.72,dx=p?(p.left+p.width/2-at.left)/size:0,dy=p?(p.top+p.height/2-at.top)/size:30,ds=p?pile.offsetWidth/54/size:1,soft=v=>{const k=Math.max(0,Math.min(1,v));return k*k*(3-2*k)}
   const tick=now=>{
-   const t=Math.max(0,now-start),end=t>3900?Math.min(1,(t-3900)/500):0,grow=Math.min(1,t/450),open=grow*(2-grow)*(1-end*end)
+   const t=Math.max(0,now-start),end=t>3900?Math.min(1,(t-3900)/500):0,open=Math.min(1,t/450)*(1-end)
    cards.forEach((el,i)=>{
     // Slower at the top of the throw, quicker through the hands.
-    const w=THROW+(t/T-i/N)*TAU,a=w-.3*Math.cos(w),x=Math.cos(a)*R,y=CY+Math.sin(a)*R
-    el.style.transform=`translate(${x*open+(i-(N-1)/2)*11*(1-open)}px,${y*open+14*(1-open)}px) rotate(${(a*180/Math.PI+90)*open+(i-(N-1)/2)*10*(1-open)}deg)`
+    const w=THROW+(t/T-i/N)*TAU,a=w-.3*Math.cos(w),x=Math.cos(a)*R,y=CY+Math.sin(a)*R,k=soft((t-i*110)/420)*(1-soft((t-3780-i*80)/400))
+    el.style.transform=`translate(${dx+(x-dx)*k}px,${dy+(y-dy)*k-Math.sin(k*Math.PI)*34}px) rotate(${(a*180/Math.PI+90)*k}deg) scale(${ds+(1-ds)*k})`
    })
    const s=(t/T*N)%1,flick=Math.sin(s*TAU)*open
    gloves.forEach((el,i)=>{el.style.translate=i?`${-flick*7}px ${flick*13}px`:`${-flick*7}px ${-flick*15}px`})

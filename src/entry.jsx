@@ -12,15 +12,15 @@ speak()
 const api='https://fpilfiqgqaslqrevuaxw.supabase.co/functions/v1/play'
 const sessionKey='spacechess.session'
 const candidate=(location.hash.slice(1)||new URLSearchParams(location.search).get('lobby')||'').toUpperCase()
-const lobby=/^[A-F0-9]{8}$/.test(candidate)?candidate:''
+const lobby=/^(?:[A-F0-9]{8}|T[A-F0-9]{7})$/.test(candidate)?candidate:''
 function App(){
  const [user,account]=useState(null),[create,signup]=useState(false),[message,alert]=useState(''),[pending,busy]=useState(!!sessionStorage.getItem(sessionKey)),[reveal,show]=useState(false)
  function clear(){sessionStorage.removeItem(sessionKey);account(null);show(false)}
- async function send(body){
+ async function send(body,url=api){
  const token=sessionStorage.getItem(sessionKey)
  let r
  try{
- r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json','x-game-session':token||''},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)})
+ r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-game-session':token||''},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)})
  }catch{throw Error('Server unavailable. Check your connection and try again.')}
  const data=await r.json()
  if(r.status===401&&token&&sessionStorage.getItem(sessionKey)===token){clear();alert('Your session has ended. Log in again.')}
@@ -48,7 +48,7 @@ function App(){
  }catch(err){alert(err.message)}
  finally{busy(false)}
  }
- if(user)return <Game {...user} send={send} signOut={signOut}/>
+ if(user)return <Game {...user} send={send} trio={body=>send(body,api.replace(/play$/,'trio'))} signOut={signOut}/>
  return <><Sky/><Aurora/><main className="welcome"><article>
  <div className="crest"><span/><MoonStar/><div><Piece p={{type:'n',color:'w'}}/></div><div><Piece p={{type:'n',color:'b'}}/></div></div>
  <div className="loginCopy"><h1>SpaceChess</h1>

@@ -3,10 +3,11 @@ const gen={pawns:'пешек',rooks:'ладей',knights:'коней',bishops:'�
 const ins={pawns:'пешками',rooks:'ладьями',knights:'конями',bishops:'слонами',queen:'ферзём'}
 const nom={pawn:'пешка',rook:'ладья',knight:'конь',bishop:'слон',queen:'ферзь',king:'король'}
 const like={'jumps like a knight':'прыгает как конь','slides like a bishop':'ходит как слон','slides like a rook':'ходит как ладья'}
-const of=c=>c==='White'?'белых':c==='Black'?'чёрных':c
-const who=c=>c==='White'?'Белые':c==='Black'?'Чёрные':c
+const of=c=>({White:'белых',Black:'чёрных',Red:'красных',Blue:'синих',Green:'зелёных'}[c]||c)
+const who=c=>({White:'Белые',Black:'Чёрные',Red:'Красные',Blue:'Синие',Green:'Зелёные',RED:'КРАСНЫЕ',BLUE:'СИНИЕ',GREEN:'ЗЕЛЁНЫЕ'}[c]||c)
 const why={checkmate:'матом',resignation:'сдача соперника','on time':'по времени','eating the king':'король съеден'}
 export const words={
+Red:'Красные',Blue:'Синие',Green:'Зелёные','Arcana · 3 players':'Аркана · 3 игрока','Create 1v1v1 lobby':'Создать лобби 1v1v1','Waiting…':'Ждём…','Out of time':'Время вышло',Resigned:'Сдался','King eaten':'Король съеден','Traded a card':'Обменял карту',Trade:'Обмен',
 White:'Белые',Black:'Чёрные',WHITE:'БЕЛЫЕ',BLACK:'ЧЁРНЫЕ',VS:'ПРОТИВ',vs:'против',
 // Table
 Laugh:'Смех',Sweat:'Пот','Slam the table':'Удар по столу',Wave:'Помахать',Point:'Указать пальцем','Thumbs down':'Палец вниз','Drum fingers':'Барабанить пальцами',HA:'ХА',
@@ -59,7 +60,7 @@ Resignation:'Сдача',Stalemate:'Пат','No legal moves · No check':'Ход
 }
 export const shapes=[
  [/^← SpaceChess$/,()=>'← SpaceChess'],
- [/^(.+) to move$/,(_,c)=>'Ход '+of(c)],[/^(.+) in check$/,(_,c)=>'Шах! Ход '+of(c)],[/^(.+) is trapped$/,(_,c)=>who(c)+' в ловушке'],[/^(.+) flips a coin$/,(_,c)=>who(c)+': бросок монеты'],[/^(.+) has a full hand$/,(_,c)=>who(c)+': рука полная'],
+ [/^(Red|Blue|Green) wins$/,(_,c)=>'Победа '+of(c)],[/^(RED|BLUE|GREEN) IS OUT!$/,(_,c)=>who(c)+' ВЫБЫЛИ!'],[/^(.+) to move$/,(_,c)=>'Ход '+of(c)],[/^(.+) in check$/,(_,c)=>'Шах! Ход '+of(c)],[/^(.+) is trapped$/,(_,c)=>who(c)+' в ловушке'],[/^(.+) flips a coin$/,(_,c)=>who(c)+': бросок монеты'],[/^(.+) has a full hand$/,(_,c)=>who(c)+': рука полная'],
  [/^(White|Black) wins$/,(_,c)=>who(c)+' победили'],[/^(White|Black) wins (?:by )?(on time|checkmate|resignation|eating the king)$/,(_,c,h)=>who(c)+' победили: '+({checkmate:'мат',resignation:'сдача'}[h]||why[h])],[/^by resignation$/,()=>'сдача'],[/^(White|Black) resigns$/,(_,c)=>who(c)+' сдаются'],[/^(White|Black) resigns and the other side wins\.$/,(_,c)=>who(c)+' сдаются, победит другая сторона.'],
  [/^BET WON \+(\d+)$/,(_,n)=>'ВЫИГРЫШ +'+n],[/^Lobby (.*)$/,(_,c)=>'Лобби '+c],[/^Log in to join lobby (.+)$/,(_,c)=>'Войди, чтобы попасть в лобби '+c],[/^Log out · (.*)$/,(_,c)=>'Выйти · '+c],[/^Log out ·$/,()=>'Выйти ·'],[/^Starts in (.*)$/,(_,n)=>'Старт через '+n],[/^Starts in$/,()=>'Старт через'],
  [/^No (pawns|rooks|knights|bishops|queen)$/,(_,p)=>'Без '+gen[p]],[/^You can’t use your (\w+) for 5 moves\.$/,(_,p)=>'5 ходов нельзя ходить '+ins[p]+'.'],
