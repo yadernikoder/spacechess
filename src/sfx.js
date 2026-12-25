@@ -1,5 +1,7 @@
+import {loudness} from './volume'
 // Start offsets skip the silence at the front of the older clips.
 const clips={stamp:[1,0],tear:[.8,0],blast:[.8,0],press:[.5,0],gavel:[.9,0],slash:[.75,0],blink:[.75,0],hole:[.95,0],ice:[.85,0],clang:[.75,0],slam:[.95,0],yoink:[.8,0],poof:[.8,0],rewind:[.7,0],slide:[.65,0],bell:[.35,0],tick:[.55,0],snap:[.85,0],coins:[.95,0],page:[1,0],leaf:[.8,0],whoosh:[.7,0],open:[.9,0],shut:[1,0],coin:[.95,0],click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
+const GROUP={move:'pieces',capture:'pieces',check:'pieces',promotion:'pieces',end:'pieces',slash:'pieces',slide:'pieces',press:'buttons',click:'buttons'}
 const bank={},timers=new Set()
 let on=true
 export function setSound(value){on=value;if(!on){hush();hushVoice()}}
@@ -16,8 +18,9 @@ export function sfx(id,delay=0,rate=1){
  if(!on)return
  const start=()=>{
   const a=bank[id]?bank[id].cloneNode():new Audio('./sounds/'+id+'.mp3')
-  a.volume=clips[id][0];a.playbackRate=rate
-  if(clips[id][1])a.currentTime=clips[id][1]
+  const loud=loudness(GROUP[id]||(clips[id]?'cards':'voices'));if(!loud)return
+  a.volume=(clips[id]?.[0]??.84)*loud;a.playbackRate=rate
+  if(clips[id]?.[1])a.currentTime=clips[id][1]
   a.play().catch(()=>{})
  }
  if(!delay)return start()
@@ -31,7 +34,7 @@ export function shoutOut(id){
  hushVoice()
  if(!on||!id)return
  if(id==='up'||id==='down')return voice(id==='up'?21:22)
- line=new Audio('./sounds/'+id+'.mp3');line.volume=.84;line.play().catch(()=>{})
+ line=new Audio('./sounds/'+id+'.mp3');line.volume=.84*loudness('voices');line.play().catch(()=>{})
 }
 let ac
 // Short made-up noises for the emotes, so no extra files are needed.
@@ -45,7 +48,7 @@ export function voice(kind){
   const note=(type,a,b,at,len,vol)=>{
    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at
    o.type=type;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+len)
-   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+len)
+   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0001,vol*loudness('cards')),t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+len)
    o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+len+.02)
   }
   if(kind===1)for(let i=0;i<5;i++)note('triangle',520-i*34,390-i*30,i*.125,.1,.2)

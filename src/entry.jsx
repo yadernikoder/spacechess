@@ -7,6 +7,8 @@ import {MoonStar,LockKeyhole,UserRound,Eye,EyeOff} from 'lucide-react'
 import {Sky,Piece} from './art'
 import {Aurora} from './particles'
 import Game from './game'
+import {lang,setLang,speak} from './lang'
+speak()
 const api='https://fpilfiqgqaslqrevuaxw.supabase.co/functions/v1/play'
 const sessionKey='spacechess.session'
 const candidate=(location.hash.slice(1)||new URLSearchParams(location.search).get('lobby')||'').toUpperCase()
@@ -59,6 +61,7 @@ function App(){
  <button className="primary" disabled={pending}>{pending?'Please wait…':create?'Create account':'Log in'}</button>
  </form><button onClick={()=>location.assign("?arcana")}>✦ Arcana · Local card duel</button>
  <button onClick={()=>location.assign("?arcana&bot=2")}>✦ Arcana · Play vs computer</button>
+ <button className="switchLogin langPick" type="button" translate="no" onClick={()=>setLang(lang()==='ru'?'en':'ru')}>{lang()==='ru'?'English':'Русский'}</button>
  <button className="switchLogin" type="button" disabled={pending} onClick={()=>{signup(!create);show(false);alert('')}}>{create?'Already registered? Log in':'Create an account'}</button>
  {create&&<small>Use a nickname and a unique password. There is no email recovery.</small>}</div>
  </article></main></>

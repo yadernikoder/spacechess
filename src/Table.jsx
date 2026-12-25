@@ -1,3 +1,4 @@
+import {BOARDS} from './looks'
 import {useEffect,useRef} from 'react'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -81,7 +82,7 @@ export const extra=(last,style)=>style==='sword'&&last?.defender&&!last.back?SLA
 export const GATES={w:['#5cc8ff','#ffa03c'],b:['#7dff9b','#ff6fd8']}
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
-export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins}){
+export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,plank}){
  const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true),iced=useRef(null)
  handler.current=s=>{if(!disabled)tap(s)}
  useEffect(()=>{
@@ -109,8 +110,8 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    const m=new T.Mesh(new T.BoxGeometry(size,h,size),mat)
    m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m
   }
-  box(8.5,.32,-.29,material(0x2a1833))
-  box(8.53,.055,-.165,gold);box(8.38,.11,-.09,material(0x6c3544))
+  const rimMat=material(0x2a1833),edgeMat=material(0x6c3544);box(8.5,.32,-.29,rimMat)
+  box(8.53,.055,-.165,gold);box(8.38,.11,-.09,edgeMat)
   for(const s of SQUARES){
    const [x,z]=coords(s),tile=box(.997,.1,-.05,material(0xffffff),x,z)
    tile.name=s;tiles.push(tile)
@@ -131,7 +132,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    models[color+type]=sculpt(type,color==='w',color==='w'?ivory:onyx,color==='w'?goldW:goldB)
   const chip=new T.TetrahedronGeometry(.13),halo=new T.RingGeometry(.36,.43,40),dot=new T.CircleGeometry(.17,32),wave=new T.RingGeometry(.9,1,64)
   const ray=new T.Raycaster(),home=new T.Vector3(),look=new T.Vector3()
-  const state=sceneRef.current={scene,tiles,figures,effects,markers,models,camera,spark,dialMat,home,look,chip,halo,dot,wave,gold,goldW,goldB,ivory,onyx,crown,anims:[],spin:new Set(),frame:0,shake:0,zoom:1,past:0}
+  const state=sceneRef.current={rimMat,edgeMat,scene,tiles,figures,effects,markers,models,camera,spark,dialMat,home,look,chip,halo,dot,wave,gold,goldW,goldB,ivory,onyx,crown,anims:[],spin:new Set(),frame:0,shake:0,zoom:1,past:0}
   function tick(now){
    state.frame=0
    const dt=Math.min(.05,(now-state.past)/1000||.016);state.past=now
@@ -432,13 +433,15 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    const [x,z]=coords(s),m=new T.Mesh(geo,new T.MeshBasicMaterial({color,transparent:true,opacity,side:T.DoubleSide,depthWrite:false}))
    m.rotation.x=-Math.PI/2;m.position.set(x,.014,z);trash.push(m.material);state.markers.add(m)
   }
+  if(state.rimMat){const wood=BOARDS[plank];state.rimMat.color.set(wood?wood[4]:0x2a1833);state.edgeMat.color.set(wood?wood[5]:0x6c3544)}
   state.tiles.forEach((tile,i)=>{
    const s=tile.name,p=board.get(s)
    const target=moves.some(m=>m.from===from&&m.to===s)
    const ready=active&&!from&&moves.some(m=>m.from===s)
    const royal=p?.type==='k'&&p.color===board.turn()&&check
-   tile.material.color.set((i+(i>>3))%2?0x68415d:0xe8bc9b)
-   if(last&&[last.from,last.to,last.exit].includes(s))tile.material.color.lerp(new T.Color(0xd98a3d),.5)
+   const wood=BOARDS[plank],hot=last&&[last.from,last.to,last.exit].includes(s)
+   tile.material.color.set(wood?wood[((i+(i>>3))%2?1:0)+(hot?2:0)]:(i+(i>>3))%2?0x68415d:0xe8bc9b)
+   if(hot&&!wood)tile.material.color.lerp(new T.Color(0xd98a3d),.5)
    if(target||ready||from===s)tile.material.color.lerp(color,target?.42:.55)
    if(royal)tile.material.color.set(0xf03d62)
    tile.material.emissive.copy(royal?new T.Color(0xf03d62):color);tile.material.emissiveIntensity=royal?.45:target||ready||from===s?.18:0
@@ -457,7 +460,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   }
   goals()
   return ()=>trash.forEach(m=>m.dispose())
- },[board,active,from,moves,last,hue,disabled,check])
+ },[plank,board,active,from,moves,last,hue,disabled,check])
  useEffect(()=>{
   const state=sceneRef.current
   if(!state)return

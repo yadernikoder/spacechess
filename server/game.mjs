@@ -2,6 +2,7 @@ import {Chess} from '../chess.js'
 import {initial,publicArc,playArc,expire,actor} from './arcana.mjs'
 import {COIN,TOSS,GAVEL} from '../src/cards.mjs'
 import {parse} from '../src/skins.mjs'
+import {film,record} from './history.mjs'
 export async function handleGame(db,id,body){
  const {action,code,ply,move,cheats,casual,profile,seconds}=body
  const error=(error)=>Response.json({error})
@@ -28,7 +29,7 @@ export async function handleGame(db,id,body){
  if(!row)return error('Lobby not found')
  const s=JSON.parse(row.state)
  if(!s.signed)return error('This guest lobby has ended. Create a new lobby.')
- let changed=false,delta
+ let changed=false,delta,actual
  const sold=s.arc?.sold?.n||0,open=!s.end
  if(action==='join'&&!s.b&&s.w!==key){s.b=key;s.players??={};s.ids??={};s.ids.b=id;s.players.b=await player();s.begin=Date.now()+(s.arc?0:7000);if(s.clock)s.clock.start=s.begin;changed=true}
  const side=s.w===key?'w':s.b===key?'b':null
@@ -78,7 +79,7 @@ export async function handleGame(db,id,body){
  if(t&&(s.end||!s.arc||!same()))t.start=s.end||c.isGameOver()?0:now
  if(t?.start&&s.arc&&action==='move'&&body.use!=null&&s.arc.cast?.id===COIN)t.start+=TOSS
  if(!s.arc&&(s.end||c.isGameOver())&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){
- const actual=s.end?(s.end.startsWith('White')?1:0):c.isCheckmate()?(c.turn()==='w'?0:1):0.5
+ actual=s.end?(s.end.startsWith('White')?1:0):c.isCheckmate()?(c.turn()==='w'?0:1):0.5
  delta=Math.round(24*(actual-1/(1+10**((s.players.b.elo-s.players.w.elo)/400))))
  s.players.w.elo+=delta
  s.players.b.elo-=delta
@@ -91,10 +92,12 @@ export async function handleGame(db,id,body){
  let prize
  if(changed&&open&&s.arc&&/^(White|Black) wins/.test(s.end)&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){const c=s.end[0]==='W'?'w':'b';prize=s.paid={side:c,n:s.arc.coins?.[c]||0}}
  if(changed){
+ if(s.arc&&s.b)film(s)
  const update=db.prepare('update games set state=?,rev=rev+1 where code=? and rev=?').bind(JSON.stringify(s),code,row.rev)
  const adjust=(playerId,d)=>db.prepare('insert into ratings(id,elo) select ?,1200+? where exists(select 1 from games where code=? and rev=?) on conflict(id) do update set elo=ratings.elo+?').bind(playerId,d,code,row.rev,d)
  const bank=()=>db.prepare('insert into lockers(player,brooks) select ?,? where exists(select 1 from games where code=? and rev=?) on conflict(player) do update set brooks=lockers.brooks+excluded.brooks').bind(s.ids[prize.side],prize.n,code,row.rev)
- const r=prize?.n?(await db.batch([bank(),update]))[1]:delta===undefined?await update.run():(await db.batch([adjust(s.ids.w,delta),adjust(s.ids.b,-delta),update]))[2]
+ const over=open&&(s.arc?s.end:delta!==undefined)&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b
+ const r=(await db.batch([...(prize?.n?[bank()]:[]),...(delta===undefined?[]:[adjust(s.ids.w,delta),adjust(s.ids.b,-delta)]),...(over?[record(db,s,code,row.rev,delta,actual)]:[]),update])).at(-1)
  if(!r.meta.changes)return error('Game changed. Try again.')
  }
  const gaze=s.arc&&!s.end?await db.prepare('select attempts from limits where bucket=? and expires>?').bind(gazeKey(side==='w'?'b':'w'),now).first('attempts')??-1:undefined

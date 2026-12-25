@@ -1,12 +1,13 @@
 import {initial,playArc,publicArc,expire,actor,mayRoll} from '../server/arcana.mjs'
 import {format,Face as Portrait} from './round'
 import {memo,useState,useMemo,useEffect,useLayoutEffect,useRef} from 'react'
-import {Volume2,VolumeX,Box,Grid3x3,BookOpen,ChartColumn,RotateCw,Flame,Eye} from 'lucide-react'
+import {SlidersHorizontal,Volume2,VolumeX,Box,Grid3x3,BookOpen,ChartColumn,RotateCw,Flame,Eye} from 'lucide-react'
 import {SQUARES} from '../chess.js'
 import {Piece,Ghost,Sky as Scenery} from './art'
 import {Table,TRAVEL,GATES,SLASH,extra} from './Table'
 import Auction,{Sold} from './Auction'
-import {GLOVES,Inks,backVars,pieceVars,worn,Brook} from './looks'
+import {useWear,GLOVES,Inks,backVars,pieceVars,worn,Brook} from './looks'
+import {Visit,Volumes} from './Hub'
 import {Sword} from './Locker'
 import {Face,Back,Reverse,hues,label} from './Card'
 import Cast,{FLY,GLIDE} from './Cast'
@@ -106,16 +107,16 @@ function Rival({glove,reading,count,gaze,pic,color,thinking,mood,hand,grab,tint,
    onContextMenu={e=>{e.preventDefault();sfx('flip',0,.85);approach(slot);flip(v=>v===slot?null:slot)}}><div className="cFlip"><Face id={id} color={color}/><Reverse id={id} color={color}/></div></button>
  }):Array.from({length:count||0},(_,i)=>{const slot=count-1-i,known=shown?.slot===slot,bare=known&&shown.stay;return <div key={i} data-slot={slot} onClick={()=>grab?.(slot)} className={(i===at?'up':'')+(bare?' bare':known?' known':'')} style={{'--t':(middle-i)*4+'deg','--d':-((i-middle)**2)*2+'px'}}>{known?<div className="cFlip"><Face id={shown.id} color={color}/><Reverse id={shown.id} color={color}/></div>:<Back/>}</div>})}</div></div>
 }
-function Player({name,color,ms,active,pic,mood,feel,blind,hush,twice,coins,rule,children}){
+function Player({visit,name,color,ms,active,pic,mood,feel,blind,hush,twice,coins,rule,children}){
  const [open,toggle]=useState(false),face=pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>
  const look='aSeal'+(mood?' feel'+mood.kind:'')
  return <div className={'aPlayer'+(active?' on':'')}>{feel?<button key={mood?.n} className={look} aria-label="Emotes" aria-expanded={open} onClick={()=>toggle(!open)}>{face}<Feeling mood={mood}/></button>:<div className={look}>{face}</div>}
  {open&&<div className="aMoods">{moods.map(([kind,icon,text])=><button key={kind} aria-label={text} onClick={()=>{toggle(false);feel(kind)}}>{icon}</button>)}{gestures.map(([kind,name,text])=><button key={kind} aria-label={text} onClick={()=>{toggle(false);feel(kind)}}><Glove name={name} turn={kind===6?-90:0}/></button>)}</div>}
- <div className="aName"><strong>{name}</strong>{coins!=null&&<Money n={coins}/>}{rule&&<RuleTag rule={rule}/>}{twice>0&&<span className="aTwice" aria-label={twice+' moves left'}>{Array.from({length:twice},(_,i)=><i key={i}/>)}</span>}{hush>0&&<span className="aHush" aria-label={'Clock hidden for '+hush+' moves'}>⏳ {hush}</span>}</div>
+ <div className="aName">{visit?<button className="aWho" translate="no" onClick={visit}>{name}</button>:<strong>{name}</strong>}{coins!=null&&<Money n={coins}/>}{rule&&<RuleTag rule={rule}/>}{twice>0&&<span className="aTwice" aria-label={twice+' moves left'}>{Array.from({length:twice},(_,i)=><i key={i}/>)}</span>}{hush>0&&<span className="aHush" aria-label={'Clock hidden for '+hush+' moves'}>⏳ {hush}</span>}</div>
  {blind?<span className="veil" aria-label="Clock hidden">?:??</span>:<span className={ms!=null&&ms<=10000?'low':''}>{format(ms)}</span>}{children}</div>
 }
-export default function Arcana({room,busy,message,send,invite,clocks,audio,toggleAudio,peek,emote}){
- const arc=room?.arc
+export default function Arcana({profileOf,room,busy,message,send,invite,clocks,audio,toggleAudio,peek,emote}){
+ const arc=room?.arc,plank=useWear().board,[guest,meet]=useState(null),[mixer,mix]=useState(false),visiting=c=>profileOf&&room?.players?.[c]?()=>meet(c):undefined
  const [game,set]=useState(()=>{
   if(arc)return null
   const params=new URLSearchParams(location.search)
@@ -837,17 +838,18 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  return <div className={'arc'+(flat?' flat':'')+(deal?' deciding':full?' full':'')} style={{...backVars(skins[owner].back),...pieceVars(['w',skins.w.piece],['b',skins.b.piece]),'--glow':hue||'#d9a764','--lead':lead+'ms'}}><Sky/><Inks/>
  <div className="arcTop"><a href={location.pathname}>← SpaceChess</a><span className="aTools">
  <button aria-label="Sound" aria-pressed={loud} onClick={()=>{if(toggleAudio)return toggleAudio();localStorage.sound=loud?'off':'on';mute(!loud)}}>{loud?<Volume2/>:<VolumeX/>}</button>
+ <button aria-label="Volume" aria-expanded={mixer} onClick={()=>mix(!mixer)}><SlidersHorizontal/></button>
  <button aria-label={flat?'3D view':'2D view'} onClick={()=>{localStorage.arcView=flat?'3d':'flat';view(!flat)}}>{flat?<Box/>:<Grid3x3/>}{flat?'3D':'2D'}</button>
  <button aria-label="Books" onClick={()=>read(true)}><BookOpen/></button>
  <button aria-label="Card stats" onClick={()=>openStats(true)}><ChartColumn/></button>
- {arc?room.ready&&!end&&<button disabled={busy} onClick={()=>confirm('Resign this game?')&&send('resign')}>Resign</button>:<button onClick={()=>{if(confirm('Restart this match?'))location.reload()}}>Restart</button>}</span></div>
+ {arc?room.ready&&!end&&<button disabled={busy} onClick={()=>confirm('Resign this game?')&&send('resign')}>Resign</button>:<button onClick={()=>{if(confirm('Restart this match?'))location.reload()}}>Restart</button>}</span>{mixer&&<div className="mixer"><Volumes/></div>}</div>{guest&&<Visit load={()=>profileOf(guest)} close={()=>meet(null)}/>}
  {(!arc||room.ready)&&<Rival glove={skins[arc?top:owner==='w'?'b':'w'].glove} skin={backVars(skins[arc?top:owner==='w'?'b':'w'].back)} due={due&&!end&&mover!==owner?due:null} held={gaze>=10&&gaze<20} reading={gaze>=20&&!end?gaze:0} shown={known||position.leak&&{...position.leak,stay:true}} grab={reach&&!locked?release:null} tint={hue} hand={enemyHand} count={rivalCount} gaze={gaze} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
  <div className="arcLayout">
- <div className="aSide"><Player name={who(top)} color={top} ms={clocks?.[top]} active={!end&&acting===top} twice={pair(top)} pic={room?.players?.[top]?.pic} blind={hidden} hush={hush(top)} mood={feelings[top]} feel={canFeel(top)?express(top):null} {...purse(top)}>{top===owner?<Bets bets={position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player>
+ <div className="aSide"><Player visit={visiting(top)} name={who(top)} color={top} ms={clocks?.[top]} active={!end&&acting===top} twice={pair(top)} pic={room?.players?.[top]?.pic} blind={hidden} hush={hush(top)} mood={feelings[top]} feel={canFeel(top)?express(top):null} {...purse(top)}>{top===owner?<Bets bets={position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player>
  {(room||game).evaluation&&<div className="arcMeter" aria-label={'Material '+material}><div style={{width:(50+45*Math.tanh(material/6))+'%'}}/>{material!==0&&<b>{material>0?'+':''}{material}</b>}</div>}
- <Player name={who(low)} color={low} ms={clocks?.[low]} active={!end&&acting===low} twice={pair(low)} pic={room?.players?.[low]?.pic} blind={hidden} hush={hush(low)} mood={feelings[low]} feel={canFeel(low)?express(low):null} {...purse(low)}>{low===owner?<Bets bets={end?null:position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player></div>
+ <Player visit={visiting(low)} name={who(low)} color={low} ms={clocks?.[low]} active={!end&&acting===low} twice={pair(low)} pic={room?.players?.[low]?.pic} blind={hidden} hush={hush(low)} mood={feelings[low]} feel={canFeel(low)?express(low):null} {...purse(low)}>{low===owner?<Bets bets={end?null:position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player></div>
  <div className="aStage" ref={stage}>
- {!flat&&<Table {...{board:scene,check:board.inCheck(),pits,gates:shownGates||undefined,armor:state.shell,bombs:end?undefined:state.bombs,flipped:turned,from,moves,last,tap,hue,lead,loser,undone,fog,banned,owner,skins}} golden={state.shield} ice={state.frost} ghost={state.ghost?.square} api={table} glow={played.length?hues[played.at(-1)]:null} mask={veneer} active={!!slots.length} disabled={locked} fallback={()=>view(true)}/>}
+ {!flat&&<Table plank={plank} {...{board:scene,check:board.inCheck(),pits,gates:shownGates||undefined,armor:state.shell,bombs:end?undefined:state.bombs,flipped:turned,from,moves,last,tap,hue,lead,loser,undone,fog,banned,owner,skins}} golden={state.shield} ice={state.frost} ghost={state.ghost?.square} api={table} glow={played.length?hues[played.at(-1)]:null} mask={veneer} active={!!slots.length} disabled={locked} fallback={()=>view(true)}/>}
  <div className={'aBoard '+(flat?'flatBoard':'srBoard')+(spell!=null&&!aiming&&!reach?' spellBoard':'')}>
  {(turned?[...SQUARES].reverse():SQUARES).map((s,i)=>{
  const swapped=last?.swap&&last.from===s,flung=last?.back&&last.from===s,warped=last?.exit===s&&log.length>0,landing=(last?.to===s&&!last.back&&!last.exit||swapped||flung)&&log.length>0,direction=turned?-100:100,start=landing?s===last.from?last.to:last.from:''

@@ -1,26 +1,8 @@
-import {useEffect,useRef,useState} from 'react'
+import {loudness} from './volume'
+import {useEffect,useRef} from 'react'
 export const icons=['🦊','🐺','🐯','🐉','🦉','🐼','🦅','🐸','🐱','🤠']
 export function Face({pic}){
  return String(pic).startsWith('data:image/jpeg;')?<img className="photo" src={pic} alt=""/>:<span>{icons[Number(pic)]||icons[0]}</span>
-}
-export function Profile({profile,save}){
- const [edit,set]=useState(profile)
- async function photo(file){
- if(!file)return
- try{
- const image=await createImageBitmap(file)
- const c=document.createElement('canvas');c.width=c.height=96
- let size=Math.min(image.width,image.height)
- c.getContext('2d').drawImage(image,(image.width-size)/2,(image.height-size)/2,size,size,0,0,96,96)
- image.close()
- set(p=>({...p,pic:c.toDataURL('image/jpeg',.78)}))
- }catch{alert('Please choose a JPG or PNG image.')}
- }
- return <><p>Choose a nickname and picture to share with your opponent.</p><input aria-label="Username" placeholder="Username" maxLength={16} value={edit.name} onChange={e=>set({...edit,name:e.target.value.replace(/[^a-zA-Z0-9 _-]/g,'')})}/>
- <div className="faces">{icons.map((x,i)=><button key={x} aria-pressed={String(i)===edit.pic} onClick={()=>set({...edit,pic:String(i)})}>{x}</button>)}</div>
- <label className="upload"><div className="avatar"><Face pic={edit.pic}/></div>Choose picture<input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>photo(e.target.files?.[0])}/></label>
- <p className="hint">Your rating starts at 1200 and changes after online games. Your rating follows your account. Your picture and nickname stay on this device until you share them in a game.</p>
- <button disabled={!edit.name.trim()} className="primary" onClick={()=>save({...edit,name:edit.name.trim()})}>Save profile</button></>
 }
 export function Duel({pair,close}){
  return <button className="duel" onClick={close}>
@@ -60,10 +42,10 @@ export function syncSongs(tracks,active,ms,enabled){
  if(!enabled||side!==active||ms==null||ms<=0||ms>10000){song?.pause();continue}
  if(!song){
  song=tracks[side]=new Audio('./sounds/ten.mp3')
- song.volume=.8
  song.playbackRate=.9757792
  song.onloadedmetadata=()=>{song.playbackRate=song.duration/10}
  }
+ song.volume=.8*loudness('voices')
  const offset=(10000-ms)/10000*(Number.isFinite(song.duration)?song.duration:9.757792)
  if(Math.abs(song.currentTime-offset)>.18)song.currentTime=offset
  if(song.paused&&!song.ended)song.play().catch(()=>{})

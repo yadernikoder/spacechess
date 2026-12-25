@@ -1,5 +1,6 @@
 import {handleGame} from './game.mjs'
 import {handleLocker} from './locker.mjs'
+import {handleHistory} from './history.mjs'
 const enc=new TextEncoder()
 const hex=a=>Array.from(new Uint8Array(a),n=>n.toString(16).padStart(2,'0')).join('')
 const random=()=>hex(crypto.getRandomValues(new Uint8Array(32)))
@@ -59,6 +60,7 @@ export async function serve(db,req,ip){
  }
  if(action==='me')return Response.json(await info(person.id,person.display_name))
  if(['locker','open','wear'].includes(action))return handleLocker(db,person.id,body)
+ if(['history','replay','card','edit'].includes(action))return handleHistory(db,person.id,body)
  if(!['move','poll','join','resign','create','peek','emote'].includes(action))return fail('Invalid action')
  return handleGame(db,person.id,body)
 }
