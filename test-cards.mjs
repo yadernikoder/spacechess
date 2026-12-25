@@ -92,20 +92,6 @@ const go=(s,side,from,to,slots=[])=>playArc(s,side,{slots,move:{from,to}})
 {const s=table('7k/5Q2/8/8/8/8/8/K7 b - - 0 1',[],[]);assert(!canPlay(load(s.arc.fen),[]));}
 assert(playArc(table(null,[FISH],[]),'w',{use:0}),'retired')
 assert(playArc(table(null,[FISH],[]),'w',{slots:[0],move:{from:'e2',to:'e4'}}))
-for(let g=0;g<25;g++){// Random full games stay legal and always finish or keep going.
- const s={arc:initial(true),moves:[]};let n=0
- while(!s.end&&n++<260){
-  const a=s.arc,board=load(a.fen),side=board.turn(),hand=a.hands[side],any=l=>l[Math.random()*l.length|0]
-  if(a.discard){assert.equal(playArc(s,side,{discard:Math.random()*5|0}),undefined);continue}
-  const ctx=situation(board,hand,context(a))
-  const spell=hand.findIndex((id,i)=>deck[id][1]==='*'&&canPlay(board,hand,[i],ctx))
-  if(spell>=0&&Math.random()<.6){assert.equal(playArc(s,side,{use:spell}),undefined);continue}
-  let slots=[],list=options(board,null,ctx)
-  hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&id!==17&&(Math.random()<.4||!list.length)){const l=options(board,[id],ctx);if(l.length){slots=[i];list=l}}})
-  if(!list.length){if(spell>=0){playArc(s,side,{use:spell});continue}break}
-  const m=any(list);assert.equal(playArc(s,side,{slots,move:m}),undefined,JSON.stringify([a.fen,slots.map(i=>hand[i]),m]))
- }
-}
 console.log('Special cards passed')
 {// Flip a Coin
  const {COIN}=await import('./src/cards.mjs'),luck=Math.random,toss=(s,side,v)=>{Math.random=()=>v;const r=playArc(s,side,{use:s.arc.hands[side].indexOf(COIN)});Math.random=luck;return r}
@@ -165,3 +151,77 @@ console.log('Equals, Yoink, Sabotage and Double passed')
  assert.equal(seen.size,deck.length-1);assert(pairs.size>500)
 }
 console.log('Random starts passed')
+{// Mirror, Frozen, Boomerang, Swap, Fake, Ghost, Nope
+ const C=await import('./src/cards.mjs'),{MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,YOINK,DOUBLE,COIN,look,isFake}=C,{glimpse}=await import('./server/arcana.mjs')
+ const ok=r=>assert.equal(r,undefined),use=(s,side,id,more)=>playArc(s,side,{use:s.arc.hands[side].findIndex(v=>v===id),...more})
+ const list=(fen,id)=>options(load(fen),[id]).map(m=>m.from+m.to)
+ // Mirror
+ let s=table(null,[2],[MIRROR]);assert(use(s,'w',MIRROR));ok(go(s,'w','a1','b3',[0]));s.arc.hands.b=[MIRROR];ok(use(s,'b',MIRROR));assert.deepEqual(s.arc.hands.b,[2]);ok(go(s,'b','a8','b6',[0]))
+ s=table(null,[MIRROR],[]);assert(use(s,'w',MIRROR),'nothing to copy')
+ // Frozen
+ s=table(null,[FROZEN],[]);assert(use(s,'w',FROZEN));assert(use(s,'w',FROZEN,{square:'e8'}),'no king');assert(use(s,'w',FROZEN,{square:'e2'}));ok(use(s,'w',FROZEN,{square:'g8'}))
+ ok(go(s,'w','e2','e4'));assert(go(s,'b','g8','f6'));ok(go(s,'b','e7','e5'));assert(!s.arc.ice);ok(go(s,'w','d2','d4'));ok(go(s,'b','g8','f6'))
+ s=table('4k2r/8/8/8/8/8/8/4K3 w k - 0 1',[FROZEN],[]);ok(use(s,'w',FROZEN,{square:'h8'}));ok(go(s,'w','e1','d1'));assert(go(s,'b','e8','g8'),'no castling with a frozen rook')
+ s=table('7k/8/6K1/8/8/8/p7/5Q2 w - - 0 1',[FROZEN],[]);ok(use(s,'w',FROZEN,{square:'a2'}));ok(go(s,'w','f1','e1'));s.arc.hands.b=[];if(!s.end)assert(!s.arc.ice||options(load(s.arc.fen),null,context(s.arc)).length)
+ // Boomerang
+ assert.deepEqual(list('4k3/8/8/3p4/8/8/8/3QK3 w - - 0 1',BOOMERANG),['d1d5'])
+ s=table('4k3/7p/8/3p4/8/8/8/3QK3 w - - 0 1',[BOOMERANG],[]);ok(go(s,'w','d1','d5',[0]));assert(!load(s.arc.fen).get('d5'));assert.equal(load(s.arc.fen).get('d1').type,'q');assert.equal(s.arc.last.back,true);assert.equal(load(s.arc.fen).turn(),'b')
+ assert(!list('4k3/8/8/8/8/8/3r4/3K4 w - - 0 1',BOOMERANG).length===false)
+ assert(!list('4k3/8/4q3/8/4R2p/8/8/4K3 w - - 0 1',BOOMERANG).includes('e4e8'))
+ assert.deepEqual(list('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1',BOOMERANG),['e5d6'])
+ s=table('4k3/7p/8/3pP3/8/8/8/4K3 w - d6 0 1',[BOOMERANG],[]);ok(go(s,'w','e5','d6',[0]));assert(!load(s.arc.fen).get('d5'));assert.equal(load(s.arc.fen).get('e5').type,'p')
+ // Swap
+ const sw=list('4k3/8/8/8/8/8/P7/R3K3 w Q - 0 1',SWAP);assert(!sw.includes('a1a2'));assert(sw.includes('a1e1'))
+ s=table('4k3/7p/8/8/3N4/8/8/R3K3 w Q - 0 1',[SWAP],[]);ok(go(s,'w','a1','d4',[0]));assert.equal(load(s.arc.fen).get('d4').type,'r');assert.equal(load(s.arc.fen).get('a1').type,'n');assert.equal(s.arc.last.defender,undefined);assert.equal(load(s.arc.fen).getCastlingRights('w').q,false)
+ assert(!list('r3k3/8/8/8/3N4/8/8/N3K3 w - - 0 1',SWAP).includes('zz'));assert(!list('3rk3/8/8/8/3N4/8/8/4K3 w - - 0 1',SWAP).includes('e1d4'))
+ // Fake: drawn next, looks real, fizzles, and the owner is never told
+ s=table(null,[FAKE],[]);ok(use(s,'w',FAKE));assert.equal(publicArc(s,'b').cast.id,-1);assert.equal(publicArc(s,'w').cast.id,FAKE);assert(!JSON.stringify(publicArc(s,'b')).includes('plant'))
+ ok(go(s,'w','e2','e4'));assert(isFake(s.arc.hands.b[0]));const told=publicArc(s,'b').hand;assert(told[0]<100);const shown=told[0]
+ ok(deck[shown][1]==='*'?playArc(s,'b',{use:0,pick:0}):go(s,'b','a8','a1',[0]));assert.deepEqual(s.arc.hands.b,[]);assert.equal(s.arc.cast.fizz,true);assert.equal(s.arc.cast.card,shown);assert.equal(load(s.arc.fen).turn(),'b');ok(go(s,'b','e7','e5'))
+ s=table(null,[YOINK],[103]);ok(use(s,'w',YOINK));assert.deepEqual(s.arc.hands.w,[103]);assert.equal(s.arc.cast.card,3)
+ // Ghost
+ s=table(null,[GHOST],[]);assert(use(s,'w',GHOST,{square:'a1'}));ok(use(s,'w',GHOST,{square:'e2'}))
+ let b=publicArc(s,'b');assert(!load(b.fen).get('e2'));assert.equal(b.ghost,undefined);assert.equal(b.haunts,false);assert(!JSON.stringify(b).includes('e2'));assert.equal(publicArc(s,'w').ghost.square,'e2')
+ ok(go(s,'w','e2','e4'));b=publicArc(s,'b');assert.equal(b.last,null);assert(!load(b.fen).get('e4'));assert(!/e4|e2|e3/.test(JSON.stringify(b)));s.arc.hands.b=[]
+ for(const [f,t,g,h] of [['a7','a6','a2','a3'],['a6','a5','a3','a4']]){ok(go(s,'b',f,t));s.arc.hands.w=[];s.arc.discard=false;assert(s.arc.ghost);ok(go(s,'w',g,h));s.arc.hands.b=[];s.arc.discard=false}
+ ok(go(s,'b','h7','h6'));assert(!s.arc.ghost);assert.equal(load(publicArc(s,'b').fen).get('e4').type,'p')
+ s=table('4k3/8/8/4r3/8/8/4P3/3K4 w - - 0 1',[GHOST],[]);ok(use(s,'w',GHOST,{square:'e2'}));ok(go(s,'w','d1','c2'));s.arc.hands.b=[]
+ const held=structuredClone(s);ok(go(s,'b','e5','e1'));assert.equal(s.arc.cast.bump,'e2');assert(!s.arc.ghost);assert.equal(load(s.arc.fen).turn(),'b')
+ s=held;ok(go(s,'b','e5','e2'));assert.equal(s.arc.last.defender.type,'p');assert(!s.arc.ghost)
+ s=table('4k3/8/8/8/3p4/4P3/8/4K3 w - - 0 1',[GHOST],[]);ok(use(s,'w',GHOST,{square:'e3'}));ok(go(s,'w','e3','d4'));assert(!s.arc.ghost);assert.equal(publicArc(s,'b').last.to,'d4')
+ // Nope: a movement card, seen from the next turn
+ const first=new Chess().fen()
+ s=table(null,[2],[NOPE,3]);assert(use(s,'b',NOPE));ok(go(s,'w','a1','b3',[0]));assert.equal(s.moves.length,1);ok(use(s,'b',NOPE))
+ assert.equal(s.arc.fen,first);assert.deepEqual(s.arc.hands,{w:[],b:[3]});assert.equal(s.moves.length%2,0);assert.deepEqual(s.arc.cast.undone,[{from:'a1',to:'b3'}]);ok(go(s,'w','e2','e4'))
+ // on his own turn, right after a spell
+ s=table(null,[YOINK],[NOPE,3]);Math.random=(r=>()=>.9)(Math.random);const luck=(await import('node:crypto')).randomInt;ok(use(s,'w',YOINK));Math.random=()=>luck(1e9)/1e9
+ assert.deepEqual(s.arc.hands,{w:[3],b:[NOPE]});ok(use(s,'b',NOPE));assert.deepEqual(s.arc.hands,{w:[],b:[3]});assert.equal(load(s.arc.fen).turn(),'w');assert.equal(s.moves.length,0)
+ // too late once I have moved; and a Nope can be noped
+ s=table(null,[2],[NOPE]);ok(go(s,'w','a1','b3',[0]));s.arc.discard=false;ok(go(s,'b','e7','e5'));assert(use(s,'b',NOPE))
+ s=table(null,[2,NOPE],[NOPE]);ok(go(s,'w','a1','b3',[0]));s.arc.hands.b=[NOPE];ok(use(s,'b',NOPE));assert.deepEqual(s.arc.hands.w,[NOPE]);ok(use(s,'w',NOPE));assert.equal(load(s.arc.fen).get('b3').type,'r');assert.deepEqual(s.arc.hands,{w:[],b:[]});assert.equal(load(s.arc.fen).turn(),'b');assert.equal(s.moves.length%2,1)
+ // after spell plus move the whole turn comes back
+ s=table(null,[FROZEN],[NOPE]);ok(use(s,'w',FROZEN,{square:'d8'}));ok(go(s,'w','e2','e4'));assert(s.arc.ice);ok(use(s,'b',NOPE));assert.equal(s.arc.fen,first);assert(!s.arc.ice);assert.deepEqual(s.arc.hands,{w:[],b:[]})
+ for(const f of ['undo','plant','history','played'])assert(!(f in publicArc(s,'w')),f)
+ // Random storms with every card, both players' views kept honest
+ let nopes=0,bumps=0,fizz=0,ends=0
+ for(let g=0;g<14;g++){
+  const t={arc:initial(true,g%2>0),moves:[]};let n=0
+  while(!t.end&&n++<220){
+   const a=t.arc,side=load(a.fen).turn(),foe=side==='w'?'b':'w',any=l=>l[Math.random()*l.length|0],me=publicArc(t,side)
+   assert.equal(t.moves.length%2?'b':'w',side,'parity')
+   assert(a.hands.w.length<6&&a.hands.b.length<6)
+   const other=publicArc(t,foe),react=other.hand.indexOf(NOPE)
+   if(react>=0&&other.nope&&Math.random()<.5){ok(playArc(t,foe,{use:react}));nopes++;continue}
+   if(a.discard){ok(playArc(t,side,{discard:Math.random()*a.hands[side].length|0}));continue}
+   const board=load(me.fen),hand=me.hand,ctx=situation(board,hand,me)
+   const spells=hand.map((id,i)=>i).filter(i=>deck[hand[i]][1]==='*'&&canPlay(board,hand,[i],ctx))
+   if(spells.length&&Math.random()<.6){const i=any(spells),r=playArc(t,side,{use:i,pick:0,square:C.aimed(hand[i])?any(C.aims(board,hand[i])):undefined});assert.equal(r,undefined,deck[hand[i]][0]+' '+r);if(t.arc.cast.fizz)fizz++;continue}
+   const plays=[];if(options(board,null,ctx).length)plays.push([]);hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&options(board,[id],ctx).length)plays.push([i])})
+   if(!plays.length){if(spells.length){const i=any(spells);playArc(t,side,{use:i,pick:0,square:any(C.aims(board,hand[i]))});continue}break}
+   const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>hand[i]):null,ctx)),r=playArc(t,side,{slots,move:m})
+   assert.equal(r,undefined,JSON.stringify([a.fen,me.fen,slots.map(i=>hand[i]),m,r]));if(t.arc.cast?.bump)bumps++
+  }
+  if(t.end)ends++
+ }
+ console.log('Seven new cards passed',{nopes,bumps,fizz,ends})
+}

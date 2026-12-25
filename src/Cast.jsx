@@ -27,7 +27,7 @@ export const FLY=380,BURN=760
 export default function Cast({id,color,from,to,down,done,delay=0,shift=0,small}){
  const box=useRef(),flip=useRef(),face=useRef(),edge=useRef()
  useLayoutEffect(()=>{
-  const map=noise(),hue=hues[id],el=box.current,w=el.offsetWidth,h=el.offsetHeight
+  const map=noise(),hue=hues[id]||'#cdb7ff',el=box.current,w=el.offsetWidth,h=el.offsetHeight
   const target=to||{x:from.x,y:from.y-h*.42,scale:1.12}
   const cx=Math.min(innerWidth-w*.6,Math.max(w*.6,target.x+shift*w)),cy=Math.max(h*.62,to?target.y-h*.36:target.y)
   const place=(x,y,s,r)=>`translate(${x-w/2}px,${y-h/2}px) rotate(${r}deg) scale(${s})`
@@ -70,5 +70,5 @@ export default function Cast({id,color,from,to,down,done,delay=0,shift=0,small})
   return ()=>{cancelAnimationFrame(frame);clearTimeout(end);fly.cancel()}
  },[])
  return <div className="cast card" ref={box} aria-hidden="true"><div className="cFlip" ref={flip}>
-  <div className="cBurn"><div ref={face} className="cMask"><Face id={id} color={color}/></div><canvas ref={edge} width={W} height={H}/></div><Back/></div></div>
+  <div className="cBurn"><div ref={face} className="cMask">{id<0?<div className="cMystery"><Back/></div>:<Face id={id} color={color}/>}</div><canvas ref={edge} width={W} height={H}/></div><Back/></div></div>
 }

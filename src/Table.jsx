@@ -75,8 +75,8 @@ const coords=s=>[s.charCodeAt(0)-100.5,4.5-Number(s[1])]
 export const TRAVEL=520
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
-export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden}){
- const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true)
+export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost}){
+ const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true),iced=useRef(null)
  handler.current=s=>{if(!disabled)tap(s)}
  useEffect(()=>{
   const canvas=ref.current
@@ -220,7 +220,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    const p=board.get(s)
    if(!p)continue
    const obj=put(p,s)
-   if(last?.to===s)mover=obj
+   if((last?.back?last.from:last?.to)===s)mover=obj
   }
   const opening=first.current
   first.current=false
@@ -259,13 +259,14 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    })
    state.anims.push(now=>{const t=clamp((now-start)/840);spark.color.set(0x8ff0ff);spark.position.set(0,3,0);spark.intensity=Math.sin(t*Math.PI)*40;if(t===1)return false})
   }else if(!calm()&&!opening&&mover){
-   const [x,z]=coords(last.from),to=mover.position.clone(),start=performance.now()+lead
+   const [x,z]=coords(last.from),[tx,tz]=coords(last.to),to=new T.Vector3(tx,0,tz),start=performance.now()+lead
    const color=new T.Color(glow||'#ffd58a'),cast=lead>0
    const tower=last.rook&&figures.children.find(f=>f.name===last.rook.to)
-   if(tower){
-    const [rx,rz]=coords(last.rook.from),end=tower.position.clone()
+   const partner=tower?last.rook:last.swap?{from:last.to,to:last.from}:null,follower=tower||last.swap&&figures.children.find(f=>f.name===last.from)
+   if(follower){
+    const tower=follower,[rx,rz]=coords(partner.from),end=tower.position.clone()
     tower.userData.busy=true;tower.position.set(rx,0,rz)
-    state.anims.push(now=>{const t=clamp((now-start-140)/TRAVEL),k=smooth(t);tower.position.set(rx+(end.x-rx)*k,Math.sin(t*Math.PI)*.35,rz+(end.z-rz)*k);if(t===1){tower.userData.busy=false;return false}})
+    state.anims.push(now=>{const t=clamp((now-start-140)/TRAVEL),k=smooth(t);tower.position.set(rx+(end.x-rx)*k,Math.sin(t*Math.PI)*(last.swap?1.5:.35),rz+(end.z-rz)*k);if(t===1){tower.userData.busy=false;return false}})
    }
    const dx=to.x-x,dz=to.z-z,high=cast?1.9:mask==='n'||board.get(last.to)?.type==='n'?1.5:.75
    mover.userData.busy=true;mover.position.set(x,0,z)
@@ -327,8 +328,16 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
     if(shell){shell.position.copy(mover.position);shell.rotation.copy(mover.rotation)}
     if(t<1)return
     if(!struck)strike()
+    if(last.back){
+     const r=clamp((wait-TRAVEL)/TRAVEL),e=smooth(r)
+     mover.position.set(to.x+(x-to.x)*e,Math.sin(r*Math.PI)*1.5,to.z+(z-to.z)*e);mover.rotation.set(0,angle+r*Math.PI*6,0)
+     shine(1.1*(1-r));spark.intensity=cast?12*(1-r):0
+     if(r===1){mover.rotation.y=angle;mover.position.y=0;mover.userData.busy=false;return false}
+     return
+    }
     const s=clamp((wait-TRAVEL)/360),q=Math.sin(s*Math.PI*2)*(1-s)*.13
-    const base=models[board.get(last.to).color+board.get(last.to).type].scale
+    const kind=board.get(last.to);if(!kind){mover.userData.busy=false;return false}
+    const base=models[kind.color+kind.type].scale
     mover.scale.set(base.x*(1+q),base.y*(1-q*1.3),base.z*(1+q))
     shine(1.1*(1-s));spark.intensity=cast?17*(1-s)**2:0
     if(shell){skin.opacity=.4*(1-s);shell.scale.copy(models[last.color+mask].scale).multiplyScalar(1.32+s*.9)}
@@ -387,6 +396,31 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   }
   state.kick()
  },[board,golden,flipped])
+ useEffect(()=>{
+  const state=sceneRef.current
+  if(!state)return
+  const trash=[]
+  let block
+  if(ice&&board.get(ice)){
+   const [x,z]=coords(ice),tall={p:.95,n:1.35,b:1.4,r:1.2,q:1.4,k:1.65}[board.get(ice).type]
+   const geo=new T.BoxGeometry(.84,tall,.84),mat=new T.MeshStandardMaterial({color:0xa6e6ff,transparent:true,opacity:.46,roughness:.08,metalness:.1,emissive:0x2f8fd0,emissiveIntensity:.35,depthWrite:false})
+   const lines=new T.EdgesGeometry(geo),ink=new T.LineBasicMaterial({color:0xf2fdff,transparent:true,opacity:.9})
+   block=new T.Group();block.add(new T.Mesh(geo,mat),new T.LineSegments(lines,ink));block.position.set(x,tall/2,z);block.rotation.y=.06
+   trash.push(geo,mat,lines,ink);state.scene.add(block)
+   if(!calm()){const t0=performance.now();block.scale.setScalar(.01);state.anims.push(now=>{const t=clamp((now-t0-(board===iced.current?700:0))/320);block.scale.setScalar(Math.max(.01,t<.7?t/.7*1.12:1.12-.12*(t-.7)/.3));return t<1})}
+  }
+  iced.current=board
+  state.kick()
+  return ()=>{if(block)state.scene.remove(block);trash.forEach(t=>t.dispose());state.kick()}
+ },[board,ice])
+ useEffect(()=>{
+  const state=sceneRef.current,pawn=state?.figures.children.find(f=>f.name===ghost)
+  if(!pawn)return
+  const made=[]
+  pawn.traverse(m=>{if(m.isMesh){m.material=m.material.clone();Object.assign(m.material,{transparent:true,opacity:.34,depthWrite:false});m.material.emissive.set(0x8fa4ff);m.material.emissiveIntensity=.5;m.castShadow=false;made.push(m.material)}})
+  state.kick()
+  return ()=>made.forEach(m=>m.dispose())
+ },[board,ghost,flipped])
  useEffect(()=>{
   const state=sceneRef.current
   if(!state||!loser)return

@@ -113,3 +113,17 @@ for(const open of [false,true,undefined,'yes']){
  const w=await call('w','poll');assert.deepEqual(w.arc.seen?.slice(0,2),open===true?[0,1]:undefined);assert.equal(w.arc.rival,3)
 }
 console.log('Open hands passed')
+{// Nope on the enemy's turn, and secrets, through the real request handler
+ const h=await call('w','create',{arcana:true,seconds:60});code=h.code;await call('b','join')
+ const deal=(w,b)=>{const s=JSON.parse(row.state);s.arc.hands={w,b};row.state=JSON.stringify(s)}
+ deal([15],[24,2]);const y=await call('w','move',{ply:0,use:0});assert.equal(y.arc.hand.length,1)
+ const seen=await call('b','poll');assert.equal(seen.arc.nope,true);const slot=seen.arc.hand.indexOf(24)
+ if(slot>=0){const r=await call('b','move',{ply:seen.arc.ply,use:slot});assert(!r.error);assert.equal(r.arc.cast.id,24);assert.deepEqual(r.arc.hand,[2]);assert(r.clock.w>59000)}
+ deal([23,22],[]);let p=(await call('w','poll')).arc.ply
+ assert((await call('w','move',{ply:p,use:0})).error);assert(!(await call('w','move',{ply:p,use:0,square:'e2'})).error)
+ let b=JSON.stringify(await call('b','poll'));assert(!b.includes('"square"')&&b.includes('"id":-1'));assert(!JSON.parse(b).arc.fen.split(' ')[0].endsWith('PPPPPPPP/RNBQKBNR'))
+ assert(!(await call('w','move',{ply:p,use:0})).error);b=JSON.stringify(await call('b','poll'));assert(!b.includes('plant'))
+ const m=await call('w','move',{ply:p,move:{from:'e2',to:'e4'}});assert.equal(m.arc.last.to,'e4')
+ const after=await call('b','poll');assert.equal(after.arc.last,null);assert(after.arc.hand.every(v=>v<100))
+}
+console.log('Nope and secrets over the server passed')

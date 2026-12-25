@@ -19,9 +19,23 @@ export const deck=[
  ['Equals','k','q','Your king moves like a queen.'],
  ['Yoink!','*',null,'Steal a random card from your enemy. With open hands, you pick it.'],
  ['Sabotage','*',null,'Burn a random card in your enemy’s hand. With open hands, you pick it.'],
- ['Double','p','p','A pawn moves 2 squares ahead.']
+ ['Double','p','p','A pawn moves 2 squares ahead.'],
+ ['Mirror Mirror','*',null,'Turns into the last card your enemy played.'],
+ ['Frozen','*',null,'Freeze an enemy piece. It can’t move on his next turn.'],
+ ['Boomerang','&',null,'Capture with a piece. It flies back to where it started.'],
+ ['Swap!','&',null,'Two of your pieces trade places.'],
+ ['Fake Card','*',null,'The next card your enemy draws is a fake. It does nothing.'],
+ ['Ghost Pawn','*',null,'Your enemy can’t see one of your pawns for 3 of his turns.'],
+ ['Nope!','*',null,'Cancels the last card your enemy played. Works on his turn too.']
 ]
 export const REDO=7,PASS=8,TIMER=9,FISH=10,CASTLE=11,GOLDEN=12,COIN=13,EQUALS=14,YOINK=15,SABOTAGE=16,DOUBLE=17
+export const MIRROR=18,FROZEN=19,BOOMERANG=20,SWAP=21,FAKE=22,GHOST=23,NOPE=24
+// A fake is stored as 100 plus the card it pretends to be. Players are only ever told the pretence.
+export const look=v=>v%100,isFake=v=>v>=100
+export const disguise=()=>{const l=[0,2,3,4,5,6,14,15,16];return 100+l[Math.floor(Math.random()*l.length)]}
+// Played face down: the enemy sees that something happened, not what.
+export const secret=id=>id===FAKE||id===GHOST
+export const aimed=id=>id===FROZEN||id===GHOST
 // These two reach into the enemy's hand.
 export const grabs=id=>id===YOINK||id===SABOTAGE
 // How long the coin is in the air. Clocks wait for it.
@@ -42,7 +56,17 @@ export function extensions(hand,slots){
  const tail=slots.length?deck[hand[slots.at(-1)]][2]:null
  return hand.flatMap((id,i)=>!slots.includes(i)&&(!slots.length||tail&&deck[id][1]===tail&&(tail!=='p'||id===DOUBLE))?[i]:[])
 }
+// Squares an aimed spell may be cast on.
+export function aims(board,id){
+ const color=board.turn()
+ return board.board().flat().filter(p=>p&&(id===GHOST?p.type==='p'&&p.color===color:p.type!=='k'&&p.color!==color)).map(p=>p.square)
+}
 function usable(board,id,ctx){
+ if(id===NOPE)return !!ctx.nope
+ if(id===MIRROR)return ctx.copy!=null
+ if(id===FAKE)return true
+ if(id===FROZEN)return !ctx.chilled&&aims(board,id).length>0
+ if(id===GHOST)return !ctx.haunts&&aims(board,id).length>0
  if(id===REDO)return ctx.past>=2
  if(id===TIMER)return !!ctx.timed&&!ctx.veil
  if(id===COIN)return !ctx.extra&&!ctx.bonus
@@ -50,10 +74,11 @@ function usable(board,id,ctx){
  return id===GOLDEN&&board.inCheck()&&ctx.shield!==board.turn()
 }
 // ctx holds the table state: rival (cards in the enemy's hand), shield (whose king is golden), past, timed, veil,
+// ice (a square whose piece is stuck), nope, copy (the enemy's last card),
 // extra (a second move is coming) and bonus (this is that move, which may not eat a king).
 export function canPlay(board,hand,slots=[],ctx={},rescue=false){
  const ids=slots.map(i=>hand[i])
- if(ids.length&&isSpell(ids[0]))return ids.length===1&&usable(board,ids[0],ctx)&&!(rescue&&(ids[0]===TIMER||ids[0]===COIN||grabs(ids[0])))
+ if(ids.length&&isSpell(ids[0]))return ids.length===1&&usable(board,ids[0],ctx)&&!(rescue&&![REDO,GOLDEN,NOPE].includes(ids[0]))
  if(ids.length&&options(board,ids,ctx).length)return true
  return extensions(hand,slots).some(i=>canPlay(board,hand,[...slots,i],ctx,rescue))
 }
@@ -67,8 +92,10 @@ export function situation(board,hand,ctx={}){
 function reckless(board){
  const color=board.turn(),home=royal(board,color)
  if(!home)return []
- const trial=load(board.fen())
- trial.remove(home);trial.put({type:'n',color},home)
+ // A knight stands in for the king, so the engine forgets about check but the square stays taken.
+ const f=board.fen().split(' ')
+ f[0]=color==='w'?f[0].replace('K','N'):f[0].replace('k','n');f[2]='-'
+ const trial=load(f.join(' '))
  const list=trial.moves({verbose:true}).filter(m=>m.from!==home).map(m=>({from:m.from,to:m.to,promotion:m.promotion,captured:m.captured,bold:true}))
  for(const [x,y] of around){
   const to=step(home,x,y),p=to&&board.get(to)
@@ -106,7 +133,29 @@ function rush(board,far){
  }
  return list.filter(m=>!home||!resolve(board,m).isAttacked(home,foe))
 }
+// Boomerang and Swap work on any piece, so they are listed by result rather than by movement.
+function tricks(board,id){
+ const color=board.turn(),foe=color==='w'?'b':'w',list=[],home=royal(board,color)
+ if(id===BOOMERANG){
+  const seen=new Set()
+  for(const m of reckless(board)){
+   const victim=m.captured&&!board.get(m.to)?m.to[0]+m.from[1]:undefined
+   if(!m.captured||m.captured==='k'||seen.has(m.from+m.to))continue
+   seen.add(m.from+m.to);list.push({from:m.from,to:m.to,victim,captured:m.captured,bounce:true,bold:true})
+  }
+ }else{
+  const own=board.board().flat().filter(p=>p?.color===color),edge=s=>s[1]==='1'||s[1]==='8'
+  for(const a of own)for(const b of own)if(a.type!==b.type&&!(a.type==='p'&&edge(b.square))&&!(b.type==='p'&&edge(a.square)))list.push({from:a.square,to:b.square,swap:true,bold:true})
+ }
+ return list.filter(m=>{const king=m.swap&&m.from===home?m.to:m.swap&&m.to===home?m.from:home;return !resolve(board,m).isAttacked(king,foe)})
+}
+// A frozen piece takes no part in any move, castling included.
 export function options(board,id,ctx={}){
+ const list=choices(board,id,ctx),ice=ctx.ice
+ if(!ice)return list
+ return list.filter(m=>m.from!==ice&&m.rook?.from!==ice&&!(m.swap&&m.to===ice)&&!(m.piece==='k'&&ice[0]===(m.to[0]==='g'?'h':'a')&&ice[1]===m.from[1]&&Math.abs(m.from.charCodeAt(0)-m.to.charCodeAt(0))===2))
+}
+function choices(board,id,ctx){
  const moves=[],prey=m=>board.get(m.to)?.type==='k'
  if(id==null){
   const wild=reckless(board),list=board.moves({verbose:true}).filter(m=>!prey(m))
@@ -116,6 +165,7 @@ export function options(board,id,ctx={}){
  }
  const ids=Array.isArray(id)?id:[id]
  if(ids.some((v,i)=>!deck[v]||(i&&deck[ids[i-1]][2]!==deck[v][1]))||isSpell(ids[0]))return []
+ if(ids[0]===BOOMERANG||ids[0]===SWAP)return ids.length===1?tricks(board,ids[0]):[]
  if(ids.includes(DOUBLE))return ids.every(v=>v===DOUBLE)?rush(board,ids.length*2):[]
  if(ids[0]===PASS||ids[0]===CASTLE)return kingWalk(board,ids[0])
  const type=deck[ids[0]][1],mask=deck[ids.at(-1)][2],color=board.turn()
@@ -151,6 +201,12 @@ export function options(board,id,ctx={}){
 }
 // Moves chess itself has no name for are set down by hand.
 function place(board,m){
+ if(m.swap||m.bounce){
+  const next=load(board.fen()),a=next.get(m.from),b=next.get(m.to)
+  if(m.bounce)next.remove(m.victim||m.to)
+  else{next.remove(m.from);next.remove(m.to);next.put(a,m.to);next.put(b,m.from)}
+  return passed(next,true)
+ }
  const next=load(board.fen()),piece=next.get(m.from),color=piece.color
  const taken=next.get(m.to)||(piece.type==='p'&&m.from[0]!==m.to[0]&&next.get(m.to[0]+m.from[1]))
  if(piece.type==='p'&&m.from[0]!==m.to[0]&&!next.get(m.to))next.remove(m.to[0]+m.from[1])
@@ -161,8 +217,9 @@ function place(board,m){
  return load([f[0],color==='w'?'b':'w',f[2],'-',taken||piece.type==='p'?0:Number(f[4])+1,Number(f[5])+(color==='b')].join(' '))
 }
 // The same position with the other side to play.
-export function passed(board){
+export function passed(board,reset){
  const f=board.fen().split(' ')
+ if(reset)f[4]=-1
  return load([f[0],f[1]==='w'?'b':'w',f[2],'-',Number(f[4])+1,Number(f[5])+(f[1]==='b')].join(' '))
 }
 export function resolve(board,m){

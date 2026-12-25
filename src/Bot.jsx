@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import Arcana from './Arcana'
-import {initial,publicArc,playArc} from '../server/arcana.mjs'
-import {load,COIN,TOSS} from './cards.mjs'
+import {initial,publicArc,playArc,glimpse} from '../server/arcana.mjs'
+import {load,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
 import {openFish} from './fish'
 import {levels,think} from './brain'
 const rand=(a,b)=>a+Math.random()*(b-a)
@@ -68,7 +68,16 @@ export default function Bot({open}){
     return
    }
    const hurry=s.clock&&s.clock.b<20000,blind=s.arc.veil?.side==='b'
-   const answer=think(structuredClone(s.arc),'b',level,fish.current,blind)
+   // He knows only what a player in his chair would know.
+   const sight={...structuredClone(s.arc),fen:glimpse(s.arc,'b')}
+   sight.hands={w:sight.hands.w.map(real),b:sight.hands.b.map(real)}
+   const mine=sight.hands.b.indexOf(NOPE),his=s.arc.undo
+   if(mine>=0&&his?.color==='w'&&Math.random()<([YOINK,GOLDEN,REDO].includes(his.id)?.85:.45)){
+    await rest(s.arc.last?2100:1500)
+    if(live&&!s.end&&!act('b',{use:mine}))setTimeout(()=>feel(1),1500)
+    return
+   }
+   const answer=think(sight,'b',level,fish.current,blind)
    if(!hurry){
     await rest(s.arc.last||s.arc.cast?1700:600)
     for(let i=1+Math.floor(rand(0,3));i>0&&live;i--){const n=s.arc.hands.b.length;glance(n?Math.floor(rand(0,n)):-1);await rest(rand(300,650))}

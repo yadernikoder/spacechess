@@ -1,7 +1,7 @@
-import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,aims} from './cards.mjs'
 import {context} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
-const keep=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45]
+const keep=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88]
 const any=list=>list[Math.floor(Math.random()*list.length)]
 export const levels={
  1:{name:'Tadpole',pic:'7',depth:2,ms:80,looks:3,slack:170,daring:.5},
@@ -9,7 +9,7 @@ export const levels={
  3:{name:'Dragon',pic:'3',depth:15,ms:900,looks:18,slack:0,daring:0}
 }
 const count=board=>board.board().flat().reduce((n,p)=>p&&p.type!=='k'?n+worth[p.type]*(p.color===board.turn()?1:-1):n,0)
-const gain=(board,m)=>{const p=board.get(m.victim||m.to);return (p?worth[p.type]:0)+(m.promotion?worth[m.promotion]-100:0)}
+const gain=(board,m)=>{if(m.swap)return 0;const p=board.get(m.victim||m.to);return (p?worth[p.type]:0)+(m.promotion?worth[m.promotion]-100:0)}
 // Used when Stockfish cannot load or the position is not legal chess: material after the best reply.
 function rough(board){
  const replies=board.moves({verbose:true}),base=count(board)
@@ -30,12 +30,20 @@ export async function think(arc,side,level,fish,blind){
   hand.forEach((id,i)=>{if(keep[id]<keep[hand[low]])low=i})
   return {discard:low}
  }
- const now=situation(board,hand,context(arc)),spell=id=>{const i=hand.indexOf(id);return i>=0&&canPlay(board,hand,[i],now)?i:-1}
+ const now=situation(board,hand,context(arc,side)),spell=id=>{const i=hand.indexOf(id);return i>=0&&canPlay(board,hand,[i],now)?i:-1}
  const depth=Math.max(1,blind?Math.ceil(skill.depth/3):skill.depth),ms=blind?skill.ms/3:skill.ms
  const plain=options(board,null,now),crown=plain.find(m=>m.crown)
  const send=(slots,m)=>({slots,move:{from:m.from,to:m.to,promotion:m.promotion}})
  if(crown)return send([],crown)
  if(spell(TIMER)>=0)return {use:spell(TIMER)}
+ if(spell(FAKE)>=0)return {use:spell(FAKE)}
+ if(spell(MIRROR)>=0)return {use:spell(MIRROR)}
+ for(const id of [FROZEN,GHOST])if(spell(id)>=0&&Math.random()<.7){
+  const list=aims(board,id)
+  // Freeze the most valuable piece, or hide the pawn that has come furthest.
+  const score=s=>id===FROZEN?worth[board.get(s).type]+(board.attackers(s,side).length?250:0):(side==='w'?Number(s[1]):9-Number(s[1]))+Math.random()
+  return {use:spell(id),square:list.sort((a,b)=>score(b)-score(a))[0]}
+ }
  for(const id of [YOINK,SABOTAGE])if(spell(id)>=0){
   // He may only choose when hands are open. Otherwise the table picks for him.
   const foe=arc.hands[side==='w'?'b':'w'];let pick=0
@@ -67,7 +75,7 @@ export async function think(arc,side,level,fish,blind){
   best={slots:[],m,score}
  }
  if(best&&spell(REDO)>=0&&!now.free){
-  const old=await judge(load(arc.history.at(-2).fen),fish,depth,ms)
+  const old=await judge(load((arc.history.at(-2)||arc.history.at(-1)).fen),fish,depth,ms)
   if(old-best.score>=(level>1?260:450))return {use:spell(REDO)}
  }
  const golden=spell(GOLDEN)
