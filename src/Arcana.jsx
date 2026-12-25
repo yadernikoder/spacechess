@@ -402,6 +402,10 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   const p=held(i);sfx('coins');burst(p.x,p.y,'#ffcf4a',40,320)
   if(arc)send('move',{reroll:i});else localMove({reroll:i})
  }
+ function keepAll(){
+  mark(null);trade(false);sfx('coins')
+  if(arc)send('move',{skip:true});else localMove({skip:true})
+ }
  // The decree waits for the enemy's move to land, then takes the middle of the screen until it is answered.
  const [decree,present]=useState(null),dealKey=deal?ply+':'+deal.id+(deal.piece||''):null,answered=useRef(null)
  useEffect(()=>{
@@ -542,7 +546,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const purse=c=>c===owner?{coins:position.coins,rule:position.rule}:{coins:position.foeCoins,rule:position.foeRule}
  const canFeel=c=>arc?c===room.side&&room.ready:true
  const wait=ply&&!arc?Math.min(lead,650):250
- return <div className={'arc'+(deal?' deciding':full?' full':'')} style={{'--glow':hue||'#d9a764','--lead':lead+'ms'}}><Sky/>
+ return <div className={'arc'+(flat?' flat':'')+(deal?' deciding':full?' full':'')} style={{'--glow':hue||'#d9a764','--lead':lead+'ms'}}><Sky/>
  <div className="arcTop"><a href={location.pathname}>← SpaceChess</a><span className="aTools">
  <button aria-label="Sound" aria-pressed={loud} onClick={()=>{if(toggleAudio)return toggleAudio();localStorage.sound=loud?'off':'on';mute(!loud)}}>{loud?<Volume2/>:<VolumeX/>}</button>
  <button aria-label={flat?'3D view':'2D view'} onClick={()=>{localStorage.arcView=flat?'3d':'flat';view(!flat)}}>{flat?<Box/>:<Grid3x3/>}{flat?'3D':'2D'}</button>
@@ -584,7 +588,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  {due&&!end&&side===owner&&<Fuse due={due}/>}
  {full&&<div className={'aFull'+(trading?' trading':'')} role="status"><strong>Hand full</strong><div className="fullModes">
  <button className="burnMode" aria-pressed={!trading} onClick={()=>{if(trading){sfx('flip',0,1.2);trade(false)}else if(marked!=null)choose(marked)}}><Flame/>{!trading&&marked!=null?'Burn '+deck[hand[marked]][0]:'Burn 1 card'}</button>
- <button className="rollMode" aria-pressed={trading} disabled={!canTrade} onClick={()=>{sfx('flip',0,1.2);mark(null);trade(true)}}><RotateCw/>Reroll<Bishoop/>{position.price}</button></div></div>}
+ <button className="skipBurn" aria-label={'Skip for '+position.skipPrice+' bishoops'} disabled={busy||position.coins<position.skipPrice} onClick={keepAll}>Skip<Bishoop/>{position.skipPrice}</button></div></div>}
  </div>
  {casts.map(({key,...c})=><Cast key={key} {...c} done={()=>conjure(list=>list.filter(v=>v.key!==key))}/>)}
  {snatched&&<Snatch {...snatched} key={snatched.key} done={()=>grabbed(null)}/>}

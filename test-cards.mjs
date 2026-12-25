@@ -332,3 +332,14 @@ console.log('Random starts passed')
    const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>me.hand[i]):null,ctx)),r=playArc(t,side,{slots,move:m});assert.equal(r,undefined,JSON.stringify([a.fen,me.pits,me.portal,slots.map(i=>me.hand[i]),m,r]));if(m.exit)warps++}}
  console.log('Six cards and Bullet passed',{warps,skips})
 }
+
+{// Paying to skip the burn
+ const s=table(null,[1,2,3,4,5],[]);s.arc.discard=true;s.arc.coins={w:70,b:0}
+ assert.equal(publicArc(s,'w').skipPrice,20);assert(playArc(s,'b',{skip:true}))
+ assert.equal(playArc(s,'w',{skip:true}),undefined);assert.deepEqual(s.arc.hands.w,[1,2,3,4,5]);assert.equal(s.arc.coins.w,50);assert(!s.arc.discard);assert(playArc(s,'w',{skip:true}),'only when the hand is full')
+ assert.equal(go(s,'w','a2','a3'),undefined);s.arc.hands.b=[];s.arc.discard=false;assert.equal(go(s,'b','a7','a6'),undefined);assert(s.arc.discard)
+ assert.equal(publicArc(s,'w').skipPrice,40);assert.equal(publicArc(s,'b').skipPrice,20)
+ assert.equal(playArc(s,'w',{skip:true}),undefined);assert.equal(s.arc.coins.w,10);assert.equal(s.arc.skips.w,2)
+ s.arc.discard=true;assert.equal(playArc(s,'w',{skip:true}),'Not enough bishoops');assert(s.arc.discard);assert.equal(playArc(s,'w',{discard:0}),undefined);assert.equal(s.arc.hands.w.length,5)
+ console.log('Skip passed')
+}

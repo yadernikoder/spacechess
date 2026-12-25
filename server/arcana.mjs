@@ -33,7 +33,7 @@ export function publicArc(s,side){
  const a=s.arc,foe=a.hands[foeOf(side)],{last,discard,cast}=a,hidden=cast&&cast.color!==side&&secret(cast.id)&&!cast.bump&&!cast.fizz
  // The enemy's cards leave the server only when the host chose open hands. Secrets never do.
  const mine=a.rule?.[side],his=a.rule?.[foeOf(side)]
- return {...context(a,side),rev:a.rev||0,coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.rolls),dueIn:a.due&&(turnOf(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),last:last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
+ return {...context(a,side),rev:a.rev||0,coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.rolls),skipPrice:rollPrice(a.skips?.[side]),dueIn:a.due&&(turnOf(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),last:last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
   rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color}:cast,ply:s.moves.length}
 }
 const full={w:'White',b:'Black'}
@@ -101,7 +101,7 @@ function take(a,side,discard){
  }
  return draw(hand,discard,a.timed)
 }
-const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portal','armor','trace']
+const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portal','armor','trace','skips']
 const snap=a=>structuredClone(Object.fromEntries(kept.map(k=>[k,a[k]])))
 // Nope: back to the moment before the enemy's card. His card is spent, and it is his turn again.
 function nope(s,side,slot){
@@ -177,6 +177,16 @@ function act(s,side,body){
  const seal=()=>{if(a.undo&&a.undo.color!==side)delete a.undo}
  if(body.rule!=null){const error=answer(s,side,body.rule===true);if(!error)seal();return error}
  if(body.reroll!=null){const error=reroll(a,side,body.reroll);if(!error)seal();return error}
+ if(a.discard&&body.skip===true){
+  // Paying keeps all five cards. Nothing is drawn, and the next time costs more.
+  const price=rollPrice(a.skips?.[side])
+  if((a.coins?.[side]||0)<price)return 'Not enough bishoops'
+  earn(a,side,-price)
+  a.skips={...a.skips,[side]:(a.skips?.[side]||0)+1}
+  a.discard=false
+  finish(s,board)
+  return
+ }
  if(a.discard){
   const i=body.discard
   if(!Number.isInteger(i)||i<0||i>=hand.length)return 'Sacrifice a card'

@@ -39,6 +39,7 @@ export async function think(arc,side,level,fish,blind){
  if(arc.discard){
   let low=0
   hand.forEach((id,i)=>{if(keep[id]<keep[hand[low]])low=i})
+  if(keep[hand[low]]>=60&&coins>=rollPrice(arc.skips?.[side]))return {skip:true}
   return {discard:low}
  }
  const now=situation(board,hand,context(arc,side)),spell=id=>{const i=hand.indexOf(id);return i>=0&&canPlay(board,hand,[i],now)?i:-1}
