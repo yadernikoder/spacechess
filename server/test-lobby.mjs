@@ -138,3 +138,22 @@ console.log('Nope and secrets over the server passed')
  }
 }
 console.log('Rules over the server passed')
+
+{// Bullet over the server: either player's poll ends a turn that ran out
+ const real=Date.now;let ahead=0;Date.now=()=>real()+ahead
+ for(const seconds of [undefined,300]){
+  const g=await call('w','create',{arcana:true,seconds});code=g.code;await call('b','join')
+  const s=JSON.parse(row.state);s.arc.offer={w:{id:3}};row.state=JSON.stringify(s)
+  const yes=await call('w','move',{ply:0,rule:true});assert.equal(yes.arc.hand.length,5);assert(yes.arc.dueIn>14000)
+  assert.equal((await call('b','poll')).arc.dueIn,undefined)
+  ahead+=10000;assert.equal((await call('b','poll')).arc.ply,0)
+  ahead+=6500;const late=await call('b','poll');assert.equal(late.arc.ply,1);assert.equal(late.arc.cast.id,-2);assert.equal(late.arc.fen.split(' ')[1],'b')
+  if(seconds){assert(late.clock.w<=285000&&late.clock.w>280000);assert.equal(late.clock.b,300000)}
+  assert((await call('w','move',{ply:0,move:{from:'e2',to:'e4'}})).error)
+  const go=await call('b','move',{ply:1,move:{from:'e7',to:'e5'}});assert(!go.error,go.error);assert.equal(go.arc.ply,2)
+  // Late by a hair: the move itself finds out it is too late
+  ahead+=20000;const slow=await call('w','move',{ply:2,move:{from:'e2',to:'e4'}});assert(slow.error);assert.equal((await call('w','poll')).arc.ply,3);assert.equal(JSON.parse(row.state).moves[2],'--')
+ }
+ Date.now=real
+ console.log('Bullet over the server passed')
+}

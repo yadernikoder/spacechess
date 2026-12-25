@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import Arcana from './Arcana'
-import {initial,publicArc,playArc,glimpse} from '../server/arcana.mjs'
+import {initial,publicArc,playArc,glimpse,expire} from '../server/arcana.mjs'
 import {load,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
 import {openFish} from './fish'
 import {levels,think} from './brain'
@@ -54,6 +54,15 @@ export default function Bot({open}){
   },100)
   return ()=>clearInterval(t)
  },[])
+ useEffect(()=>{
+  const t=setInterval(()=>{
+   const s=table.current,late=turn(),spent=left(late)
+   if(!expire(s))return
+   if(s.clock){s.clock[late]=spent;s.clock.start=s.end?0:Date.now()}
+   refresh()
+  },200)
+  return ()=>clearInterval(t)
+ },[])
  const key=room.arc.fen+room.arc.discard+(room.arc.cast?.n||0)+':'+room.arc.rev
  useEffect(()=>{
   let live=true
@@ -67,7 +76,7 @@ export default function Bot({open}){
     while(live){await rest(rand(900,2600));const n=s.arc.hands.b.length;glance(n&&Math.random()<.45?Math.floor(rand(0,n)):-1)}
     return
    }
-   const hurry=s.clock&&s.clock.b<20000,blind=s.arc.veil?.side==='b'
+   const hurry=s.clock&&s.clock.b<20000||s.arc.due&&s.arc.due-Date.now()<8000,blind=s.arc.veil?.side==='b'
    // He knows only what a player in his chair would know.
    const sight={...structuredClone(s.arc),fen:glimpse(s.arc,'b')}
    sight.hands={w:sight.hands.w.map(real),b:sight.hands.b.map(real)}
@@ -79,15 +88,16 @@ export default function Bot({open}){
    }
    const answer=think(sight,'b',level,fish.current,blind)
    if(!hurry){
-    await rest(brisk.current?550:s.arc.last||s.arc.cast?1700:600)
+    const again=brisk.current
+    await rest(again?800:s.arc.last||s.arc.cast?1700:600)
     brisk.current=false
-    for(let i=1+Math.floor(rand(0,3));i>0&&live;i--){const n=s.arc.hands.b.length;glance(n?Math.floor(rand(0,n)):-1);await rest(rand(300,650))}
+    for(let i=again?1:1+Math.floor(rand(0,3));i>0&&live;i--){const n=s.arc.hands.b.length;glance(n?Math.floor(rand(0,n)):-1);await rest(rand(300,650))}
    }
    const body=await answer
    if(!live||s.end)return
    if(!body)return
    glance(-1)
-   brisk.current=body.rule!=null||body.reroll!=null
+   brisk.current=!body.move
    if(act('b',body))return
    const taken=s.arc.last
    if(body.move&&taken?.defender&&'qr'.includes(taken.defender.type)&&Math.random()<.75)setTimeout(()=>feel(1),1700)

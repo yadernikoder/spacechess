@@ -1,7 +1,7 @@
-import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,aims,BAN,CHESS,rollPrice} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,passed,aims,BAN,CHESS,rollPrice} from './cards.mjs'
 import {context} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
-const keep=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88]
+const keep=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66]
 const any=list=>list[Math.floor(Math.random()*list.length)]
 export const levels={
  1:{name:'Tadpole',pic:'7',depth:2,ms:80,looks:3,slack:170,daring:.5},
@@ -9,22 +9,28 @@ export const levels={
  3:{name:'Dragon',pic:'3',depth:15,ms:900,looks:18,slack:0,daring:0}
 }
 const count=board=>board.board().flat().reduce((n,p)=>p&&p.type!=='k'?n+worth[p.type]*(p.color===board.turn()?1:-1):n,0)
-const gain=(board,m)=>{if(m.swap)return 0;const p=board.get(m.victim||m.to);return (p?worth[p.type]:0)+(m.promotion?worth[m.promotion]-100:0)}
+const gain=(board,m)=>{if(m.swap)return 0;if(m.friendly)return 60-worth[m.captured];const p=board.get(m.victim||m.to);return (p?worth[p.type]:0)+(m.promotion?worth[m.promotion]-100:0)}
 // Used when Stockfish cannot load or the position is not legal chess: material after the best reply.
 function rough(board){
  const replies=board.moves({verbose:true}),base=count(board)
  if(!replies.length)return board.inCheck()?-9999:0
  return base+Math.max(0,...replies.map(m=>gain(board,m)-(board.attackers(m.to,board.turn()==='w'?'b':'w').length?worth[m.piece]*.8:0)))
 }
+const bare=board=>board.walls?load(board.fen()):board
+// Stockfish has never heard of holes, and must not be shown a king that could simply be taken.
+function readable(board){
+ const b=bare(board),foe=b.turn()==='w'?'b':'w',king=b.board().flat().find(p=>p?.type==='k'&&p.color===foe)
+ return !!king&&!b.isAttacked(king.square,b.turn())
+}
 async function judge(board,fish,depth,ms){
  const foe=board.turn()==='w'?'b':'w',king=board.board().flat().find(p=>p?.type==='k'&&p.color===foe)
  if(!king||board.isAttacked(king.square,board.turn()))return 9999
  if(!board.moves().length)return board.inCheck()?-9500:0
- return (await fish.ask(board.fen(),depth,ms))?.score??rough(board)
+ return (readable(board)?await fish.ask(board.fen(),depth,ms):null)?.score??rough(board)
 }
 // Returns the same message a player would send: a sacrifice, a spell or a move.
 export async function think(arc,side,level,fish,blind){
- const skill=levels[level],hand=arc.hands[side],board=load(arc.fen)
+ const skill=levels[level],hand=arc.hands[side],board=load(arc.fen,arc.holes?.map(h=>h.square))
  const deal=arc.offer?.[side]
  if(deal)return {rule:deal.id===BAN?deal.piece!=='q'&&Math.random()<.8:deal.id===CHESS?hand.length<=(level>1?1:3):true}
  // Trade in the weakest card while it is cheap.
@@ -49,6 +55,22 @@ export async function think(arc,side,level,fish,blind){
   const score=s=>id===FROZEN?worth[board.get(s).type]+(board.attackers(s,side).length?250:0):(side==='w'?Number(s[1]):9-Number(s[1]))+Math.random()
   return {use:spell(id),square:list.sort((a,b)=>score(b)-score(a))[0]}
  }
+ if(spell(ARMOR)>=0){
+  const foe=side==='w'?'b':'w',hit=aims(board,ARMOR,now).filter(s=>board.isAttacked(s,foe)&&worth[board.get(s).type]>=300).sort((a,b)=>worth[board.get(b).type]-worth[board.get(a).type])
+  if(hit.length)return {use:spell(ARMOR),square:hit[0]}
+ }
+ if(spell(HOLE)>=0){
+  const spots=aims(board,HOLE,now),dig=s=>load(arc.fen,[...board.walls||[],s])
+  const save=board.inCheck()&&spots.find(s=>!dig(s).inCheck())
+  if(save)return {use:spell(HOLE),square:save}
+  // Otherwise the square the enemy would miss the most.
+  if(!board.inCheck()&&Math.random()<.35){const list=spots.map(s=>({s,n:passed(dig(s)).moves().length-dig(s).moves().length})).sort((a,b)=>a.n-b.n);return {use:spell(HOLE),square:list[Math.floor(Math.random()*3)]?.s||spots[0]}}
+ }
+ if(spell(PORTAL)>=0&&Math.random()<.35){
+  // One end within reach of his own pieces, the other deep in the enemy's half.
+  const spots=aims(board,PORTAL,now),reach=new Set(plain.map(m=>m.to)),near=spots.filter(s=>reach.has(s)),far=spots.filter(s=>side==='w'?s[1]>'4':s[1]<'5'),a=any(near.length?near:spots),b=any(far.filter(s=>s!==a))
+  if(a&&b)return {use:spell(PORTAL),squares:[a,b]}
+ }
  for(const id of [YOINK,SABOTAGE])if(spell(id)>=0){
   // He may only choose when hands are open. Otherwise the table picks for him.
   const foe=arc.hands[side==='w'?'b':'w'];let pick=0
@@ -72,8 +94,8 @@ export async function think(arc,side,level,fish,blind){
  }else{
   const foe=side==='w'?'b':'w',target=board.board().flat().find(p=>p?.type==='k'&&p.color===foe)
   // On the second move of a double turn the enemy may still be in check, which Stockfish cannot read.
-  const answer=board.isAttacked(target.square,side)?null:await fish.ask(board.fen(),depth,ms)
-  let m=answer?.move&&plain.find(x=>x.from+x.to+(x.promotion||'')===answer.move)
+  const answer=board.isAttacked(target.square,side)||!readable(board)?null:await fish.ask(board.fen(),depth,ms)
+  let m=answer?.move&&plain.find(x=>!x.exit&&x.from+x.to+(x.promotion||'')===answer.move)
   let score=answer?.score
   if(!m){const ranked=plain.map(x=>({x,v:-rough(resolve(board,x))+Math.random()*20})).sort((a,b)=>b.v-a.v);m=ranked[0].x;score=ranked[0].v}
   if(Math.random()<skill.daring){const pool=plain.filter(x=>-rough(resolve(board,x))>score-260);if(pool.length)m=any(pool)}
