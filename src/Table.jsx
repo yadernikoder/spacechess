@@ -4,6 +4,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {SQUARES} from '../chess.js'
 import {calm} from './spells'
 import {guise} from './cards.mjs'
+import {PIECES} from './looks'
 
 // Two meshes per piece instead of twenty keeps the animated board smooth.
 function fuse(group){
@@ -73,12 +74,14 @@ function sculpt(type,white,body,gold){
  return fuse(group)
 }
 const coords=s=>[s.charCodeAt(0)-100.5,4.5-Number(s[1])]
-export const TRAVEL=520
+export const TRAVEL=520,SLASH=620
+// How long a capture takes beyond the slide itself.
+export const extra=(last,style)=>style==='sword'&&last?.defender&&!last.back?SLASH:0
 // Each player's portals have colours of their own.
 export const GATES={w:['#5cc8ff','#ffa03c'],b:['#7dff9b','#ff6fd8']}
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
-export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor}){
+export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,skins}){
  const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true),iced=useRef(null)
  handler.current=s=>{if(!disabled)tap(s)}
  useEffect(()=>{
@@ -87,11 +90,11 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   try{renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})}catch{fallback();return}
   canvas.addEventListener('webglcontextlost',fallback)
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
-  renderer.shadowMap.enabled=true
+  renderer.localClippingEnabled=true;renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.1,60)
   const material=(color,metalness=.12)=>new T.MeshStandardMaterial({color,metalness,roughness:.35})
-  const gold=material(0xffbf55,.48),ivory=material(0xffedd5),onyx=material(0x40204e)
+  const gold=material(0xffbf55,.48),goldW=material(0xffbf55,.48),goldB=material(0xffbf55,.48),ivory=material(0xffedd5),onyx=material(0x40204e)
   const tiles=[],models={},figures=new T.Group(),effects=new T.Group(),markers=new T.Group()
   scene.add(figures,effects,markers,new T.HemisphereLight(0xfff4fc,0x9673b0,1.6))
   const sun=new T.DirectionalLight(0xffedcf,2.4)
@@ -125,10 +128,10 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   }
   dial.rotation.x=-Math.PI/2;dial.position.y=-.46;dial.scale.setScalar(.95);scene.add(dial)
   for(const color of ['w','b'])for(const type of 'rnbqkp')
-   models[color+type]=sculpt(type,color==='w',color==='w'?ivory:onyx,gold)
+   models[color+type]=sculpt(type,color==='w',color==='w'?ivory:onyx,color==='w'?goldW:goldB)
   const chip=new T.TetrahedronGeometry(.13),halo=new T.RingGeometry(.36,.43,40),dot=new T.CircleGeometry(.17,32),wave=new T.RingGeometry(.9,1,64)
   const ray=new T.Raycaster(),home=new T.Vector3(),look=new T.Vector3()
-  const state=sceneRef.current={scene,tiles,figures,effects,markers,models,camera,spark,dialMat,home,look,chip,halo,dot,wave,gold,ivory,onyx,crown,anims:[],spin:new Set(),frame:0,shake:0,zoom:1,past:0}
+  const state=sceneRef.current={scene,tiles,figures,effects,markers,models,camera,spark,dialMat,home,look,chip,halo,dot,wave,gold,goldW,goldB,ivory,onyx,crown,anims:[],spin:new Set(),frame:0,shake:0,zoom:1,past:0}
   function tick(now){
    state.frame=0
    const dt=Math.min(.05,(now-state.past)/1000||.016);state.past=now
@@ -215,6 +218,16 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    renderer.dispose()
   }
  },[])
+ // Each side wears its own pieces.
+ useEffect(()=>{
+  const state=sceneRef.current;if(!state)return
+  for(const [c,body,trim,plain] of [['w',state.ivory,state.goldW,0xffedd5],['b',state.onyx,state.goldB,0x40204e]]){
+   const p=PIECES[skins?.[c]?.piece]
+   body.color.set(p?p[c][c==='w'?1:0]:plain);if(p&&c==='b')body.color.lerp(new T.Color(p.b[1]),.55);body.metalness=p?.metal??.12;body.roughness=p?.metal?.25:.35
+   body.emissive.set(p?.glow?.[c]||0);body.emissiveIntensity=p?.glow?.55:0;trim.color.set(p?.trim||0xffbf55)
+  }
+  state.kick()
+ },[skins?.w?.piece,skins?.b?.piece])
  useEffect(()=>{
   const state=sceneRef.current
   if(!state)return
@@ -280,7 +293,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
     tower.userData.busy=true;tower.position.set(rx,0,rz)
     state.anims.push(now=>{const t=clamp((now-start-140)/TRAVEL),k=smooth(t);tower.position.set(rx+(end.x-rx)*k,Math.sin(t*Math.PI)*(last.swap?1.5:.35),rz+(end.z-rz)*k);if(t===1){tower.userData.busy=false;return false}})
    }
-   const dx=to.x-x,dz=to.z-z,high=cast?1.9:mask==='n'||board.get(last.exit||last.to)?.type==='n'?1.5:.75
+   const dx=to.x-x,dz=to.z-z,style=last.defender&&!last.back?skins?.[last.color]?.take:null,flip=style==='backflip',high=flip?2.3:cast?1.9:mask==='n'||board.get(last.exit||last.to)?.type==='n'?1.5:.06,long=Math.hypot(dx,dz)||1,stand=style==='sword'?Math.max(0,1-.95/long):1
    mover.userData.busy=true;mover.position.set(x,0,z)
    let victim=last.defender&&put(last.defender,last.victim||last.to),shell,skin
    if(victim)victim.userData.busy=true
@@ -294,7 +307,8 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    }
    const shine=v=>{if(cast)mover.traverse(m=>{if(m.isMesh)m.material.emissiveIntensity=v})}
    const angle=mover.userData.rot
-   let struck=false
+   let struck=false,blade=null
+   const forge=()=>{const g=new T.Group(),s=new T.Group(),add=(geo,color,y,metal=.7)=>{const mat=new T.MeshStandardMaterial({color,metalness:metal,roughness:.2,emissive:color,emissiveIntensity:.25}),m=new T.Mesh(geo,mat);m.position.y=y;m.castShadow=true;s.add(m);trash.push(mat,geo)};add(new T.BoxGeometry(.13,1.35,.035),0xe4f2ff,.98);add(new T.ConeGeometry(.092,.2,4),0xe4f2ff,1.74);add(new T.BoxGeometry(.46,.08,.1),0xffbf3a,.28);add(new T.CylinderGeometry(.04,.04,.3,10),0x8a2c44,.1,.1);add(new T.SphereGeometry(.07,12,8),0xffbf3a,-.06);g.add(s);return g}
    const strike=()=>{
     struck=true
     state.shake=victim?.42:cast?.26:.07
@@ -305,6 +319,23 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
     if(!victim)return
     const at=victim.position.clone(),body=last.defender.color==='w'?state.ivory:state.onyx
     figures.remove(victim)
+    const run=(ms,step)=>{const b=performance.now();state.anims.push((now,dt)=>{const t=clamp((now-b)/ms);step(t,dt);if(t===1){effects.remove(...gone);return false}})},gone=[]
+    if(style==='fling'){
+     // One touch and he is gone, tumbling off the board.
+     const v=new T.Vector3(dx/long*8+(Math.random()-.5)*3,7.5,dz/long*8);victim.visible=true;effects.add(victim);gone.push(victim)
+     run(1300,(t,dt)=>{v.y-=12*dt;victim.position.addScaledVector(v,dt);victim.rotation.x+=9*dt;victim.rotation.z+=13*dt;victim.scale.multiplyScalar(1-dt*.5)});return
+    }
+    if(style==='sword'){
+     // Two halves of the same piece, cut along the blade. The upper one slides off.
+     const side=new T.Vector3(-dz/long,0,dx/long),normal=side.clone().multiplyScalar(.75).add(new T.Vector3(0,1,0)).normalize(),mid=at.clone().add(new T.Vector3(0,.5,0))
+     for(const up of [1,-1]){
+      const half=victim.clone(),plane=new T.Plane().setFromNormalAndCoplanarPoint(normal.clone().multiplyScalar(up),mid),rest=plane.clone(),move=new T.Vector3()
+      half.traverse(m=>{if(m.isMesh){m.material=m.material.clone();m.material.clippingPlanes=[plane];m.material.side=T.DoubleSide;m.material.transparent=true;trash.push(m.material)}})
+      effects.add(half);gone.push(half)
+      run(980,t=>{move.copy(side).multiplyScalar(up*-(t*(up>0?1.5:.25))).setY(up>0?-t*t*1.6:0);half.position.copy(at).add(move);plane.copy(rest).translate(move);half.traverse(m=>{if(m.isMesh)m.material.opacity=clamp((1-t)*2.4)})})
+     }
+     return
+    }
     const bits=Array.from({length:26},(_,i)=>{
      const m=new T.Mesh(state.chip,i%5?body:state.gold),a=Math.random()*7,v=1+Math.random()*3
      m.castShadow=true;m.position.set(at.x,.15+Math.random()*.8,at.z);m.scale.setScalar(.6+Math.random())
@@ -333,12 +364,33 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
      if(shell){skin.opacity=k*.4;shell.position.set(x,k*.5,z);shell.rotation.y=mover.rotation.y}
      return
     }
-    const t=Math.min(1,wait/TRAVEL),u=smooth(t)
-    mover.position.set(x+dx*u,(cast?.5*(1-u):0)+Math.sin(t*Math.PI)*high,z+dz*u)
-    mover.rotation.set(dz*.1*Math.sin(t*Math.PI),angle,-dx*.1*Math.sin(t*Math.PI))
+    const t=Math.min(1,wait/TRAVEL),u=smooth(t)*stand
+    if(style==='teleport'){
+     // Folds away here, unfolds there.
+     const k=t<.45?1-t/.45:clamp((t-.55)/.45),there=t>=.5,base=models[board.get(last.exit||last.to).color+board.get(last.exit||last.to).type].scale
+     mover.position.set(there?to.x:x,(1-k)*.9,there?to.z:z);mover.scale.copy(base).multiplyScalar(Math.max(.01,k));mover.rotation.set(0,angle+(1-k)*Math.PI*3,0)
+     spark.color.set(0x8fdcff);spark.position.set(mover.position.x,1.2,mover.position.z);spark.intensity=(1-k)*22
+     if(t<1)return
+     spark.intensity=0
+    }else mover.position.set(x+dx*u,(cast?.5*(1-u):0)+Math.sin(t*Math.PI)*high,z+dz*u)
+    if(flip){
+     const e=smooth(clamp((t-.08)/.84))*Math.PI*2;mover.quaternion.setFromAxisAngle(new T.Vector3(-dz/long,0,dx/long),e).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),angle))
+     const lift=.55;mover.position.y+=lift*(1-Math.cos(e));mover.position.x+=-dx/long*0
+     if(t===1)mover.rotation.set(0,angle,0)
+    }else if(style!=='teleport')mover.rotation.set(dz*.1*Math.sin(t*Math.PI)*(high>.5),angle,-dx*.1*Math.sin(t*Math.PI)*(high>.5))
     if(cast){spark.position.set(mover.position.x,mover.position.y+1,mover.position.z)}
     if(shell){shell.position.copy(mover.position);shell.rotation.copy(mover.rotation)}
     if(t<1)return
+    if(style==='sword'&&wait<TRAVEL+SLASH){
+     // Draws, swings, then steps onto the square.
+     const q=clamp((wait-TRAVEL)/SLASH),pull=smooth(clamp(q/.3)),cut=clamp((q-.34)/.18),step=smooth(clamp((q-.62)/.38)),yaw=Math.atan2(dx,dz)
+     if(!blade){blade=forge();effects.add(blade)}
+     blade.visible=q<.75;blade.position.set(mover.position.x,.62,mover.position.z);blade.scale.setScalar(pull*(1-clamp((q-.6)/.15)));blade.rotation.set(0,yaw+1.5-cut*3,0);blade.children[0].rotation.x=1.15+cut*.5
+     if(cut>=.55&&!struck)strike()
+     mover.position.set(x+dx*(stand+(1-stand)*step),0,z+dz*(stand+(1-stand)*step));mover.rotation.y=angle+Math.sin(cut*Math.PI)*-.5
+     return
+    }
+    if(blade){effects.remove(blade);blade=null;mover.position.set(to.x,0,to.z);mover.rotation.y=angle}
     if(!struck)strike()
     if(last.back){
      const r=clamp((wait-TRAVEL)/TRAVEL),e=smooth(r)
@@ -347,7 +399,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
      if(r===1){mover.rotation.y=angle;mover.position.y=0;mover.userData.busy=false;return false}
      return
     }
-    let calmed=wait-TRAVEL
+    let calmed=wait-TRAVEL-(style==='sword'?SLASH:0)
     if(last.exit){
      // Swallowed by one gate, spat out by the other.
      const r=clamp(calmed/420),[ex,ez]=coords(last.exit),k=Math.abs(1-r*2),size=models[board.get(last.exit).color+board.get(last.exit).type].scale
@@ -413,7 +465,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    const p=board.get(f.name)
    if(p?.type!=='k')continue
    const body=p.color==='w'?state.ivory:state.onyx
-   f.children.forEach((m,i)=>{if(p.color===golden)m.material=state.crown;else if(m.material===state.crown)m.material=i?state.gold:body})
+   f.children.forEach((m,i)=>{if(p.color===golden)m.material=state.crown;else if(m.material===state.crown)m.material=i?(p.color==='w'?state.goldW:state.goldB):body})
   }
   state.kick()
  },[board,golden,flipped])

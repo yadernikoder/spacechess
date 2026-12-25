@@ -5,11 +5,11 @@ import {deck,HAGGLE,CASH} from './cards.mjs'
 import {Money} from './Rules'
 import {calm} from './spells'
 import {sfx,voice} from './sfx'
-const Dealer=()=><svg className="dealer" viewBox="0 0 200 130" aria-hidden="true">
+export const Dealer=()=><svg className="dealer" viewBox="0 0 200 130" aria-hidden="true">
  <path d="M20 134Q30 66 64 50Q70 8 100 6Q130 8 136 50Q170 66 180 134Z" fill="#241a3d" stroke="#0a0418" strokeWidth="7" strokeLinejoin="round"/>
  <path d="M68 60Q70 26 100 24Q130 26 132 60Q128 92 100 96Q72 92 68 60Z" fill="#07040f"/><path d="M64 50Q56 84 82 106M136 50Q144 84 118 106" fill="none" stroke="#40306a" strokeWidth="5" strokeLinecap="round"/>
  <g className="dealerEyes" fill="#ffd84a"><path d="M78 56L96 62Q90 72 80 67Z"/><path d="M122 56L104 62Q110 72 120 67Z"/></g><path d="M84 80Q100 90 117 78" fill="none" stroke="#ffd84a" strokeWidth="4" strokeLinecap="round"/><path d="M108 82l3 5l4 -8z" fill="#fff"/></svg>
-function Patience({ends}){
+export function Patience({ends}){
  const [now,tick]=useState(Date.now),left=Math.max(0,Math.min(HAGGLE,ends-now)),secs=Math.ceil(left/1000),hot=secs<=5
  useEffect(()=>{const t=setInterval(()=>tick(Date.now()),100);return ()=>clearInterval(t)},[ends])
  useEffect(()=>{if(hot&&secs>0)voice(15)},[secs,hot])

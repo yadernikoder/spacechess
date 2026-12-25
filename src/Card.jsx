@@ -100,7 +100,7 @@ export const Reverse=memo(({id,color})=>{
   <p>{text}</p></div>
 })
 export const Back=memo(()=><div className="cBack"><svg viewBox="0 0 200 280" aria-hidden="true">
- <g fill="none" stroke="#e6bf86"><rect x="14" y="14" width="172" height="252" rx="10" strokeWidth="1.5"/><circle cx="100" cy="140" r="62" strokeWidth="2"/><circle cx="100" cy="140" r="52" strokeWidth="1" strokeDasharray="2 6"/>
+ <g fill="none" stroke="var(--bs,#e6bf86)"><rect x="14" y="14" width="172" height="252" rx="10" strokeWidth="1.5"/><circle cx="100" cy="140" r="62" strokeWidth="2"/><circle cx="100" cy="140" r="52" strokeWidth="1" strokeDasharray="2 6"/>
  {spin(16,(i,a)=><path key={i} d={i%2?'M100 70V56':'M100 74V38'} strokeWidth="2" transform={`rotate(${a} 100 140)`}/>)}
  {[[14,14,0],[186,14,90],[186,266,180],[14,266,270]].map(([x,y,r])=><path key={r} d="M6 34Q34 34 34 6" strokeWidth="1.5" transform={`translate(${x} ${y}) rotate(${r})`}/>)}</g>
- <path d="M112 100A42 42 0 1 0 140 158A36 36 0 0 1 112 100" fill="#f3d5a4"/><path d="M128 112L131 121L140 124L131 127L128 136L125 127L116 124L125 121Z" fill="#fff"/></svg></div>)
+ <path d="M112 100A42 42 0 1 0 140 158A36 36 0 0 1 112 100" fill="var(--bs,#f3d5a4)"/><path d="M128 112L131 121L140 124L131 127L128 136L125 127L116 124L125 121Z" fill="#fff"/></svg></div>)

@@ -1,6 +1,7 @@
 import {Chess} from '../chess.js'
 import {initial,publicArc,playArc,expire,actor} from './arcana.mjs'
-import {COIN,TOSS} from '../src/cards.mjs'
+import {COIN,TOSS,GAVEL} from '../src/cards.mjs'
+import {parse} from '../src/skins.mjs'
 export async function handleGame(db,id,body){
  const {action,code,ply,move,cheats,casual,profile,seconds}=body
  const error=(error)=>Response.json({error})
@@ -9,7 +10,8 @@ export async function handleGame(db,id,body){
  const elo=await db.prepare('select elo from ratings where id=?').bind(id).first('elo')??1200
  const name=typeof profile?.name==='string'?profile.name.replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,16):''
  const pic=String(profile?.pic??'')
- return {name:name||'Knight',elo,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
+ const wear=parse(await db.prepare('select data from lockers where player=?').bind(id).first('data')).wear
+ return {name:name||'Knight',elo,wear,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
  }
  if(action==='create'){
  const ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
@@ -27,6 +29,7 @@ export async function handleGame(db,id,body){
  const s=JSON.parse(row.state)
  if(!s.signed)return error('This guest lobby has ended. Create a new lobby.')
  let changed=false,delta
+ const sold=s.arc?.sold?.n||0,open=!s.end
  if(action==='join'&&!s.b&&s.w!==key){s.b=key;s.players??={};s.ids??={};s.ids.b=id;s.players.b=await player();s.begin=Date.now()+(s.arc?0:7000);if(s.clock)s.clock.start=s.begin;changed=true}
  const side=s.w===key?'w':s.b===key?'b':null
  if(!side)return error(s.b?'Lobby full':'Join the lobby first')
@@ -52,7 +55,7 @@ export async function handleGame(db,id,body){
  turn=waited();elapsed=0;changed=true
  }
  // The dealer is first come, first served, whoever's turn it is.
- const loose=!!s.arc&&action==='move'&&(body.buy!=null||body.burn!=null||body.out!=null||body.place!=null),count=s.moves.length
+ const loose=!!s.arc&&action==='move'&&(body.buy!=null||body.burn!=null||body.out!=null||body.bid!=null||body.place!=null),count=s.moves.length
  const timeout=t?.start&&elapsed>=t[turn]&&!s.end
  if(timeout||action==='move'||action==='resign'){
  if(!s.b||s.end||(!timeout&&!loose&&s.moves.length!==ply))return error('Game changed. Try again.')
@@ -83,15 +86,19 @@ export async function handleGame(db,id,body){
  changed=true
  }
  // Nobody's clock runs while the dealer is at the table.
- if(changed&&t&&s.arc&&s.b&&!s.end)t.start=s.arc.market?0:t.start||now
+ if(changed&&t&&s.arc&&s.b&&!s.end)t.start=s.arc.market?0:t.start||now+((s.arc.sold?.n||0)>sold?GAVEL:0)
+ // Whatever the winner of an Arcana game has left becomes brooks.
+ let prize
+ if(changed&&open&&s.arc&&/^(White|Black) wins/.test(s.end)&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){const c=s.end[0]==='W'?'w':'b';prize=s.paid={side:c,n:s.arc.coins?.[c]||0}}
  if(changed){
  const update=db.prepare('update games set state=?,rev=rev+1 where code=? and rev=?').bind(JSON.stringify(s),code,row.rev)
  const adjust=(playerId,d)=>db.prepare('insert into ratings(id,elo) select ?,1200+? where exists(select 1 from games where code=? and rev=?) on conflict(id) do update set elo=ratings.elo+?').bind(playerId,d,code,row.rev,d)
- const r=delta===undefined?await update.run():(await db.batch([adjust(s.ids.w,delta),adjust(s.ids.b,-delta),update]))[2]
+ const bank=()=>db.prepare('insert into lockers(player,brooks) select ?,? where exists(select 1 from games where code=? and rev=?) on conflict(player) do update set brooks=lockers.brooks+excluded.brooks').bind(s.ids[prize.side],prize.n,code,row.rev)
+ const r=prize?.n?(await db.batch([bank(),update]))[1]:delta===undefined?await update.run():(await db.batch([adjust(s.ids.w,delta),adjust(s.ids.b,-delta),update]))[2]
  if(!r.meta.changes)return error('Game changed. Try again.')
  }
  const gaze=s.arc&&!s.end?await db.prepare('select attempts from limits where bucket=? and expires>?').bind(gazeKey(side==='w'?'b':'w'),now).first('attempts')??-1:undefined
  const emote=s.arc?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('emote:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??0:undefined
  const hidden=s.arc?.veil?.side===side&&!s.end
- return Response.json({gaze,emote,code,side,clock:hidden?null:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,moves:s.arc?[]:s.moves,end:s.end})
+ return Response.json({gaze,emote,code,side,clock:hidden?null:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid})
 }

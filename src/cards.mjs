@@ -242,7 +242,7 @@ export const rollPrice=rolls=>20*((rolls||0)+1)
 export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66,46]
 export const askPrice=id=>Math.round((WORTH[id]*.95-22)/5)*5
 // The dealer calls every ten moves. Everything stops for half a minute while both players shop. Bets run for two of one's own moves.
-export const VISIT=10,HAGGLE=30000,ARRIVE=1800,RUN=2,STAKES=[5,10,25,50,75,100]
+export const LOTS=1/3,GAVEL=3800,VISIT=10,HAGGLE=30000,ARRIVE=1800,RUN=2,STAKES=[5,10,25,50,75,100]
 const things={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen'}
 export const betText=b=>({twice:'Check him twice',snap:'Capture with check',clean:'Capture without losing a piece',three:'Capture 3 pieces',mate:'Checkmate him',promo:'Promote a pawn',check:'Check him',take:'Capture a '+things[b.arg],two:'Capture 2 pieces',cards:'Play 3 cards',safe:'Don’t lose a piece',king:'Move your king twice',march:'Get a pawn to row '+b.arg,castle:'Castle'})[b.kind]
 export const betGoal=b=>['two','king','twice'].includes(b.kind)?2:['cards','three'].includes(b.kind)?3:1

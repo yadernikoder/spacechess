@@ -1,5 +1,6 @@
 import {useLayoutEffect,useRef} from 'react'
 import {calm} from './spells'
+import {GLOVES} from './looks'
 // Gloved hands with real joints. Every finger is a chain of points, a pose is a set of chains,
 // and a gesture is a list of moments: where the hand is, how it is turned and how the fingers lie.
 const radii={index:[16,15,13.500,11.500],middle:[16.500,15.500,14,12],ring:[16,15,13.500,11.500],pinky:[14.500,13,12,10],thumb:[21,18,15.500,13]}
@@ -38,13 +39,14 @@ const star=(x,y,r)=>`M${x} ${y-r}Q${x+r*.16} ${y-r*.16} ${x+r} ${y}Q${x+r*.16} $
 const sleeve=new Path2D('M-46 24Q-66 150 -104 400H112Q70 150 50 24Z'),folds=new Path2D('M-20 60Q-34 190 -50 400M22 70Q40 200 58 400')
 const stars=new Path2D([[-18,96,9],[24,132,12],[-44,182,12],[8,214,8],[56,236,11],[-26,290,13]].map(s=>star(...s)).join(''))
 const cuff=new Path2D('M-54 -4Q0 14 56 -4L62 34Q2 56 -60 34Z')
-export function paint(g,p,prop){
+export function paint(g,p,prop,skin){
+ const [light,dark,shade,shiny,c1,c2,c3,trim]=GLOVES[skin]||GLOVES['']
  g.clearRect(0,0,W,H);g.save();g.translate(OX,OY);g.lineJoin=g.lineCap='round'
  const fill=(path,style)=>{g.fillStyle=style;g.fill(path)},line=(path,w,style=INK)=>{g.lineWidth=w;g.strokeStyle=style;g.stroke(path)}
- const glove=g.createLinearGradient(-90,-200,60,20);glove.addColorStop(0,'#a274ee');glove.addColorStop(1,'#6b3fc0')
+ const glove=g.createLinearGradient(-90,-200,60,20);glove.addColorStop(0,light);glove.addColorStop(1,dark)
  // Sleeve
- const cloth=g.createLinearGradient(-60,0,80,0);cloth.addColorStop(0,'#3a2f86');cloth.addColorStop(.6,'#231b5c');cloth.addColorStop(1,'#140f3a')
- line(sleeve,13);fill(sleeve,cloth);line(folds,5,'#120d35');fill(stars,'#f6cf62')
+ const cloth=g.createLinearGradient(-60,0,80,0);cloth.addColorStop(0,c1);cloth.addColorStop(.6,c2);cloth.addColorStop(1,c3)
+ line(sleeve,13);fill(sleeve,cloth);line(folds,5,'#120d35');fill(stars,trim)
  if(prop==='card'){
   g.save();g.translate(p.grip[0]+2,p.grip[1]-22);g.rotate(-.2)
   const card=new Path2D();card.roundRect(-46,-64,92,128,9);line(card,9);fill(card,'#7d1d39');g.lineWidth=4;g.strokeStyle='#efcf9b';g.stroke(card)
@@ -54,19 +56,19 @@ export function paint(g,p,prop){
   const pts=p[name],rs=radii[name],shape=tube(new Path2D(),pts,rs)
   fill(tube(new Path2D(),pts,rs,6),INK);g.save();g.clip(shape)
   // Flat shade along one side, a hard shine along the other.
-  fill(shape,'#4a2794');g.translate(-6,-3);fill(shape,glove);g.translate(6,3)
+  fill(shape,shade);g.translate(-6,-3);fill(shape,glove);g.translate(6,3)
   g.restore()
-  const [a,b]=[pts[1],pts[2]],shine=new Path2D();shine.moveTo(a[0]-rs[1]*.4,a[1]-rs[1]*.1);shine.lineTo(b[0]-rs[2]*.4,b[1]-rs[2]*.1);line(shine,4.500,'#d9c2ff')
+  const [a,b]=[pts[1],pts[2]],shine=new Path2D();shine.moveTo(a[0]-rs[1]*.4,a[1]-rs[1]*.1);shine.lineTo(b[0]-rs[2]*.4,b[1]-rs[2]*.1);line(shine,4.500,shiny)
   // A golden thimble on every tip
   const [c,d]=[pts[2],pts[3]],l=Math.hypot(d[0]-c[0],d[1]-c[1])||1,ux=(d[0]-c[0])/l,uy=(d[1]-c[1])/l,r=rs[3]+1,band=new Path2D()
-  const bx=d[0]-ux*5,by=d[1]-uy*5;band.moveTo(bx-uy*r,by+ux*r);band.lineTo(bx+uy*r,by-ux*r);line(band,8,INK);line(band,4,'#f6cf62')
+  const bx=d[0]-ux*5,by=d[1]-uy*5;band.moveTo(bx-uy*r,by+ux*r);band.lineTo(bx+uy*r,by-ux*r);line(band,8,INK);line(band,4,trim)
  }
  for(const f of fingers)finger(f)
  line(palm,12);for(const f of fingers.slice(0,4)){const pts=p[f],rs=radii[f];g.save();const near=new Path2D();near.arc(pts[0][0],pts[0][1],rs[0]+3,0,7);g.clip(near);fill(tube(new Path2D(),pts.slice(0,2),rs),glove);g.restore()}
  const root=new Path2D();root.arc(p.thumb[0][0]-4,p.thumb[0][1],17,0,7);fill(root,glove)
- fill(palm,glove);g.save();g.clip(palm);fill(new Path2D('M60 -120V20H-50Q20 0 32 -60Q36 -92 24 -120Z'),'#4a2794');g.restore()
- line(new Path2D('M-24 -84L-19 -62M1 -90L1 -66M25 -84L20 -62'),4,'#3a1d7c')
- fill(new Path2D(star(-6,-32,22)),INK);fill(new Path2D(star(-6,-32,16)),'#f6cf62')
+ fill(palm,glove);g.save();g.clip(palm);fill(new Path2D('M60 -120V20H-50Q20 0 32 -60Q36 -92 24 -120Z'),shade);g.restore()
+ line(new Path2D('M-24 -84L-19 -62M1 -90L1 -66M25 -84L20 -62'),4,shade)
+ fill(new Path2D(star(-6,-32,22)),INK);fill(new Path2D(star(-6,-32,16)),trim)
  line(cuff,12);fill(cuff,'#f2c14e');fill(new Path2D('M8 8Q36 6 56 -4L62 34Q34 48 6 49Z'),'#b9791c');line(new Path2D('M-52 8Q2 26 58 8'),3,'#fff0b8')
  if(prop==='coin'){
   const [x,y]=p.thumb[3],c=new Path2D();c.ellipse(x-4,y-17,31,10,-.12,0,7);const rim=new Path2D();rim.ellipse(x-4,y-11,31,10,-.12,0,7)
@@ -78,7 +80,8 @@ export function paint(g,p,prop){
 }
 const ease=t=>t*t*(3-2*t),ENTER=250,LEAVE=340
 // api.current(seat,moments): seat is near or far; a moment is {t,at,pose,prop,rot,act}.
-export default function Hands({api}){
+export default function Hands({api,skins}){
+ const wear=useRef(skins);wear.current=skins
  const near=useRef(),far=useRef()
  useLayoutEffect(()=>{
   let frame=0
@@ -116,7 +119,7 @@ export default function Hands({api}){
    const spot=s.spot={x:mix(pa.x,pb.x,k),y:mix(pa.y,pb.y,k)},shape=blend(poses[a.pose],poses[b.pose],b.sharp?Math.min(1,k*2.500):k)
    const size=Math.max(.42,Math.min(.78,innerHeight/1150,innerWidth/900))*(s.turned?.86:1),base=s.turned?Math.PI:0,face=q=>q.turn??base+(q.rot??-.34),from=face(a),swing=Math.atan2(Math.sin(face(b)-from),Math.cos(face(b)-from)),turn=from+swing*k
    const [gx,gy]=shape.grip,c=Math.cos(turn)*size,n=Math.sin(turn)*size
-   paint(s.g,shape,a.prop)
+   paint(s.g,shape,a.prop,wear.current?.[s.turned?'far':'near'])
    s.el.style.visibility='visible'
    s.el.style.transform=`translate(${spot.x-(gx*c-gy*n)}px,${spot.y-(gx*n+gy*c)}px) rotate(${turn}rad) scale(${size}) translate(${-OX}px,${-OY}px)`
    return true
@@ -137,8 +140,8 @@ export default function Hands({api}){
  return <div className="hands" aria-hidden="true"><canvas ref={far}/><canvas ref={near}/></div>
 }
 // A small picture of a gesture, for buttons.
-export function Glove({name,turn=0}){
+export function Glove({name,turn=0,skin}){
  const ref=useRef()
- useLayoutEffect(()=>paint(ref.current.getContext('2d'),poses[name]),[])
+ useLayoutEffect(()=>paint(ref.current.getContext('2d'),poses[name],null,skin),[name,skin])
  return <span className="glove"><canvas ref={ref} width={W} height={H} style={{'--turn':turn+'deg'}}/></span>
 }

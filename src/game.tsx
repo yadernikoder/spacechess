@@ -1,6 +1,8 @@
 // @ts-nocheck
 "use client"
 import Lobby from './Lobby'
+import Locker from './Locker'
+import {Package} from 'lucide-react'
 import Guard from './Guard'
 import Arcana from './Arcana'
 import Stats from './Stats'
@@ -301,7 +303,7 @@ export default function Game({account,elo,username,signOut,send}){
  if(room.arc)return <Guard key={room.code}><Arcana room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={kind=>{send({action:'emote',code:room.code,kind}).catch(()=>{})}} invite={()=>copy(true)} clocks={time?{w:left('w'),b:left('b')}:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/></Guard>
  return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>
  <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button title="Sound" aria-pressed={audio} onClick={()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Card stats" onClick={()=>show('stats')}><ChartColumn/></button><button title="Settings" onClick={()=>show('settings')}><Settings/></button></header>
- {!online&&<div className="setup"><button onClick={()=>show('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>show('time')}><Clock3/>{seconds?format(seconds*1000):'Untimed'}</button></div>}
+ {!online&&<div className="setup"><button onClick={()=>show('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>show('locker')}><Package/>Locker</button><button onClick={()=>show('time')}><Clock3/>{seconds?format(seconds*1000):'Untimed'}</button></div>}
  <main className={withBar?'':'plain'}><section>{player(!black)}
  <div className="wrap">{withBar&&<Evaluation chess={chess} black={black}/>}
  {boardTiles}
@@ -317,7 +319,8 @@ export default function Game({account,elo,username,signOut,send}){
  </aside></main>
  {!burst&&!ending&&(msg||offline||result||cursor!==null)&&<button className="toast" onClick={()=>cursor!==null?visit(n):result?show(online?'leave':'reset'):say('')}>{msg||(offline?'Reconnecting…':result||'Reviewing • Return to game')}</button>}
  {modal==='stats'&&<Stats close={()=>show('')}/>}
- {modal&&modal!=='stats'&&<div className="overlay" onClick={()=>show('')}><article onClick={e=>e.stopPropagation()}><button title="Close" className="close" onClick={()=>show('')}><X/></button>
+ {modal==='locker'&&<Locker close={()=>show('')} bank={{load:()=>send({action:'locker'}),open:kind=>send({action:'open',kind}),wear:(kind,id)=>send({action:'wear',kind,id})}}/>}
+ {modal&&modal!=='stats'&&modal!=='locker'&&<div className="overlay" onClick={()=>show('')}><article onClick={e=>e.stopPropagation()}><button title="Close" className="close" onClick={()=>show('')}><X/></button>
  <h2>{{profile:'Player profile',time:'Time control',cinema:'Cutscene theater',ratings:'Move ratings',join:'Join lobby',settings:'Settings',promotion:'Promote pawn',reset:'New local game?',resign:'Resign game?',leave:'Leave lobby?',create:'Create lobby'}[modal]}</h2>
  {modal==='create'?<Lobby local={startLocal} seconds={seconds} busy={busy} replacing={!!(n||time)} error={msg} create={settings=>request('create',settings)}/>:modal==='profile'?<Profile profile={profile} save={p=>{localStorage['nickname:'+account]=p.name;localStorage['picture:'+account]=p.pic;saveProfile(p);show('')}}/>:
  modal==='time'?<><p>Choose a clock for your next local game or online lobby.</p><div className="times">{[0,10,30,60,180,300,600].map(t=><button key={t} aria-pressed={seconds===t} onClick={()=>limit(t)}>{t?format(t*1000):'Untimed'}</button>)}</div>

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import {handleGame} from './game.mjs'
 let row,code
-const limits={}
-const db={prepare(query){return {bind(...args){return {
- first(){return query.includes('limits')?limits[args[0]]?.[1]:query.includes('ratings')?1200:row},
- run(){if(query.includes('limits')){limits[args[0]]=args;return {meta:{changes:1}}}
+const limits={},bank=[]
+const db={batch:async l=>l.map(q=>q.run()),prepare(query){return {bind(...args){return {
+ first(f){return query.includes('lockers')?undefined:query.includes('limits')?limits[args[0]]?.[1]:query.includes('ratings')?1200:row},
+ run(){if(query.includes('lockers')){bank.push(args);return {meta:{changes:1}}}if(query.includes('limits')){limits[args[0]]=args;return {meta:{changes:1}}}
  row=query.startsWith('insert')?{state:args[1],rev:0}:{state:args[0],rev:row.rev+1}
  return {meta:{changes:1}}}
 }}}}}
@@ -188,4 +188,14 @@ console.log('Rules over the server passed')
  assert.equal((await call('b','peek',{slot:11})).ok,true);assert.equal((await call('w','poll')).gaze,11);assert((await call('b','peek',{slot:7})).error)
  const m=await call('w','move',{ply:0,move:{from:'e2',to:'e4'}});assert(!m.error,m.error);assert(m.clock.w<=300000)
  console.log('Dealer and bribe over the server passed')
+}
+
+{// Sealed bids, frozen clocks, and brooks for the winner
+ const h=await call('w','create',{arcana:true,seconds:300});code=h.code;await call('b','join')
+ const s=JSON.parse(row.state);s.arc.coins={w:80,b:60};s.arc.market={n:10,ends:Date.now()+30000,out:{},cards:[],lot:3,bids:{}};s.clock.start=0;row.state=JSON.stringify(s)
+ const w=await call('w','move',{ply:0,bid:35,market:10});assert(!w.error,w.error);assert.equal(w.arc.market.bid,35);assert(w.arc.market.placed.w)
+ const b=await call('b','poll');assert.equal(b.arc.market.bid,undefined);assert(!JSON.stringify(b).includes('35'));assert.equal(b.clock.start,0)
+ assert((await call('b','move',{ply:0,bid:61,market:10})).error);const d=await call('b','move',{ply:0,bid:20,market:10});assert.deepEqual(d.arc.sold.bids,{w:35,b:20});assert.equal(d.arc.sold.winner,'w');assert.equal(d.arc.coins,60);assert(d.clock.start>Date.now()+3000)
+ const was=bank.length,e=await call('b','resign',{ply:0});assert.deepEqual(e.paid,{side:'w',n:45});assert.deepEqual(bank.at(-1).slice(0,2),['w',45]);await call('w','poll');assert.equal(bank.length,was+1)
+ console.log('Auction and brooks passed')
 }

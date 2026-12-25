@@ -2,25 +2,27 @@ import {useEffect,useRef,useState} from 'react'
 import Arcana from './Arcana'
 import Guard from './Guard'
 import {initial,publicArc,playArc,glimpse,expire,actor,context} from '../server/arcana.mjs'
-import {load,options,situation,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
+import {askPrice,CHESS,GAVEL,load,options,situation,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
+import {worn} from './looks'
 import {openFish} from './fish'
 import {levels,think,barter,shop} from './brain'
 const rand=(a,b)=>a+Math.random()*(b-a)
 const rest=ms=>new Promise(r=>setTimeout(r,ms))
 // Plays the part of the game server on this device, with the computer in the other chair.
-export default function Bot({open}){
+export default function Bot({open,stage}){
  const params=new URLSearchParams(location.search),level=levels[params.get('bot')]?Number(params.get('bot')):2
- const tossed=useRef(0),brisk=useRef(false),table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
+ const sales=useRef(0),watched=useRef(0),look0=useRef(worn()),tossed=useRef(0),brisk=useRef(false),table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
  if(!table.current){
   const seconds=Number(params.get('seconds')),ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
   table.current={arc:initial(ms>0,open||params.get('open')==='1',params.get('preget')==='1'),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',clock:ms?{w:ms,b:ms,start:Date.now()}:null}
+  stage?.(table.current)
  }
  const me=useRef({name:'You',pic:'0'})
  useState(()=>{try{const p=JSON.parse(sessionStorage.getItem('spacechess.me'));if(p?.name)me.current=p}catch{}})
  const view=()=>{
   const s=table.current
   return {code:'BOT',side:'w',ready:true,solo:true,gaze:look.current,emote:mood.current,ratings:s.ratings,evaluation:s.evaluation,end:s.end,moves:[],
-   players:{w:me.current,b:levels[level]},arc:structuredClone(publicArc(s,'w'))}
+   players:{w:{...me.current,wear:look0.current},b:levels[level]},arc:structuredClone(publicArc(s,'w'))}
  }
  const [room,show]=useState(view),[now,tick]=useState(Date.now)
  const refresh=()=>show(view())
@@ -28,7 +30,7 @@ export default function Bot({open}){
  const turn=()=>actor(table.current.arc)
  const left=c=>{const k=table.current.clock;return k?Math.max(0,k[c]-(k.start&&turn()===c&&!table.current.end?Math.max(0,Date.now()-k.start):0)):null}
  // No clock runs while the dealer is at the table.
- const freeze=()=>{const s=table.current;if(s.clock&&!s.end)s.clock.start=s.arc.market?0:s.clock.start||Date.now()}
+ const freeze=()=>{const s=table.current;if(s.clock&&!s.end)s.clock.start=s.arc.market?0:s.clock.start||Date.now()+((s.arc.sold?.n||0)>sales.current?GAVEL:0);sales.current=s.arc.sold?.n||0}
  function act(side,body){
   const s=table.current,before=s.moves.length,was=turn(),spent=left(was)
   if(s.end)return 'Game finished'
@@ -77,11 +79,14 @@ export default function Bot({open}){
    const cast=s.arc.cast
    if(cast?.id===COIN&&tossed.current!==cast.n){tossed.current=cast.n;await rest(TOSS+250);if(!live||s.end)return}
    if(s.arc.market){
-    if(s.arc.market.out.b)return
-    await rest(rand(3200,6500));if(!live||!s.arc.market||s.arc.market.out.b)return
-    const m=s.arc.market;act('b',shop({...s.arc,hands:{...s.arc.hands,b:s.arc.hands.b.map(real)}},'b')||{out:true,market:m.n})
+    const settled=()=>!s.arc.market||s.arc.market.out.b||s.arc.market.bids?.b!=null
+    if(settled())return
+    await rest(rand(3200,6500));if(!live||settled())return
+    const m=s.arc.market;if(m.lot!=null){const c=s.arc.coins?.b||0;act('b',{bid:s.arc.rule?.b?.id===CHESS?0:Math.min(c,Math.max(0,Math.round(askPrice(m.lot)*rand(.5,1.35)))),market:m.n});return}
+    act('b',shop({...s.arc,hands:{...s.arc.hands,b:s.arc.hands.b.map(real)}},'b')||{out:true,market:m.n})
     return
    }
+   const shown=s.arc.sold?.n||0;if(shown>watched.current){watched.current=shown;await rest(GAVEL);if(!live||s.end)return}
    if(turn()==='w'){
     const trade=barter({...s.arc,hands:{...s.arc.hands,b:s.arc.hands.b.map(real)}},'b')
     if(trade&&s.arc.preget){await rest(rand(900,1600));if(live&&!s.end&&turn()==='w')act('b',trade);return}

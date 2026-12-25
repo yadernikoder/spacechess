@@ -24,7 +24,7 @@ function noise(){
  return field
 }
 export const FLY=380,BURN=760
-export default function Cast({id,color,from,to,down,done,delay=0,shift=0,small}){
+export default function Cast({skin,id,color,from,to,down,done,delay=0,shift=0,small}){
  const box=useRef(),flip=useRef(),face=useRef(),edge=useRef()
  useLayoutEffect(()=>{
   const map=noise(),hue=hues[id]||'#cdb7ff',el=box.current,w=el.offsetWidth,h=el.offsetHeight
@@ -69,6 +69,6 @@ export default function Cast({id,color,from,to,down,done,delay=0,shift=0,small})
   const end=setTimeout(done,delay+FLY+BURN+60)
   return ()=>{cancelAnimationFrame(frame);clearTimeout(end);fly.cancel()}
  },[])
- return <div className="cast card" ref={box} aria-hidden="true"><div className="cFlip" ref={flip}>
+ return <div className="cast card" ref={box} aria-hidden="true" style={skin}><div className="cFlip" ref={flip}>
   <div className="cBurn"><div ref={face} className="cMask">{id<0?<div className="cMystery"><Back/></div>:<Face id={id} color={color}/>}</div><canvas ref={edge} width={W} height={H}/></div><Back/></div></div>
 }
