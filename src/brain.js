@@ -29,20 +29,23 @@ async function judge(board,fish,depth,ms){
 }
 // Trade in the weakest card while it is cheap.
 export function barter(arc,side){
- const hand=arc.hands[side],coins=arc.coins?.[side]||0,weak=hand.reduce((low,id,i)=>low<0||keep[id]<keep[hand[low]]?i:low,-1)
- return mayRoll(arc,side)&&weak>=0&&keep[hand[weak]]<62&&(arc.rolls||0)<2&&coins>=rollPrice(arc.rolls)*1.5?{reroll:weak}:null
+ const hand=arc.hands[side],lifted=arc.drawn?.side===side?arc.drawn.id:null,coins=arc.coins?.[side]||0,weak=hand.reduce((low,id,i)=>low<0||keep[id]<keep[hand[low]]?i:low,-1)
+ if(lifted!=null)return {place:weak>=0&&keep[lifted]>keep[hand[weak]]?weak:-1}
+ return mayRoll(arc,side)&&weak>=0&&keep[hand[weak]]<62&&(arc.rolls||0)<2&&coins>=rollPrice(arc.rolls)*1.5?{reroll:true}:null
 }
-// The dealer: worth a visit for a strong card and a little money left over.
+// The dealer: worth it for a strong card, or one clearly better than the weakest in a full hand.
 export function shop(arc,side){
- const m=arc.market,coins=arc.coins?.[side]||0
- if(!m||arc.hands[side].length>3||arc.rule?.[side]?.id===CHESS)return null
- const i=m.cards.map((c,i)=>({i,c})).filter(({c})=>!c.sold&&c.price<=coins&&keep[c.id]>=58).sort((a,b)=>keep[b.c.id]-keep[a.c.id])[0]?.i
- return i==null?null:{buy:i,market:m.n}
+ const m=arc.market,coins=arc.coins?.[side]||0,hand=arc.hands[side]
+ if(!m||arc.rule?.[side]?.id===CHESS)return null
+ const low=hand.reduce((l,id,i)=>l<0||keep[id]<keep[hand[l]]?i:l,-1),full=hand.length>=5,bar=full?keep[hand[low]]+14:58
+ const i=m.cards.map((c,i)=>({i,c})).filter(({c})=>!c.sold&&c.price<=coins&&keep[c.id]>=bar).sort((a,b)=>keep[b.c.id]-keep[a.c.id])[0]?.i
+ return i==null?null:{buy:i,market:m.n,...(full?{swap:low}:{})}
 }
 const odds={check:.45,take:.25,cards:.3,clean:.35,two:.2,twice:.15,snap:.2,promo:.4,three:.05,mate:.06}
 // Returns the same message a player would send: a sacrifice, a spell or a move.
 export async function think(arc,side,level,fish,blind){
  const skill=levels[level],hand=arc.hands[side],board=load(arc.fen,arc.holes?.map(h=>h.square))
+ if(arc.drawn?.side===side)return barter(arc,side)
  const deal=arc.offer?.[side]
  if(deal)return {rule:deal.id===BAN?deal.piece!=='q'&&Math.random()<.8:deal.id===CHESS?hand.length<=(level>1?1:3):true}
  const coins=arc.coins?.[side]||0,trade=barter(arc,side)

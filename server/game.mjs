@@ -52,7 +52,7 @@ export async function handleGame(db,id,body){
  turn=waited();elapsed=0;changed=true
  }
  // The dealer and the bribe are first come, first served, whoever's turn it is.
- const loose=!!s.arc&&action==='move'&&(body.buy!=null||body.bribe!=null),count=s.moves.length
+ const loose=!!s.arc&&action==='move'&&(body.buy!=null||body.burn!=null||body.out!=null||body.bribe!=null||body.place!=null),count=s.moves.length
  const timeout=t?.start&&elapsed>=t[turn]&&!s.end
  if(timeout||action==='move'||action==='resign'){
  if(!s.b||s.end||(!timeout&&!loose&&s.moves.length!==ply))return error('Game changed. Try again.')
@@ -82,6 +82,8 @@ export async function handleGame(db,id,body){
  }
  changed=true
  }
+ // Nobody's clock runs while the dealer is at the table.
+ if(changed&&t&&s.arc&&s.b&&!s.end)t.start=s.arc.market?0:t.start||now
  if(changed){
  const update=db.prepare('update games set state=?,rev=rev+1 where code=? and rev=?').bind(JSON.stringify(s),code,row.rev)
  const adjust=(playerId,d)=>db.prepare('insert into ratings(id,elo) select ?,1200+? where exists(select 1 from games where code=? and rev=?) on conflict(id) do update set elo=ratings.elo+?').bind(playerId,d,code,row.rev,d)

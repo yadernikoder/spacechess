@@ -85,6 +85,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   const canvas=ref.current
   let renderer
   try{renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})}catch{fallback();return}
+  canvas.addEventListener('webglcontextlost',fallback)
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -206,7 +207,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   }
   canvas.addEventListener('click',click);canvas.addEventListener('pointermove',hover);canvas.addEventListener('pointerleave',hover)
   return ()=>{
-   cancelAnimationFrame(state.frame);state.kick=()=>{};resize.disconnect();api.current=null
+   canvas.removeEventListener('webglcontextlost',fallback);cancelAnimationFrame(state.frame);state.kick=()=>{};resize.disconnect();api.current=null
    canvas.removeEventListener('click',click);canvas.removeEventListener('pointermove',hover);canvas.removeEventListener('pointerleave',hover)
    figures.clear();markers.clear();effects.clear()
    for(const obj of [scene,...Object.values(models)])obj.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})

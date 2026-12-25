@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from 'react'
 import Arcana from './Arcana'
-import {initial,publicArc,playArc,glimpse,expire,actor} from '../server/arcana.mjs'
-import {load,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
+import Guard from './Guard'
+import {initial,publicArc,playArc,glimpse,expire,actor,context} from '../server/arcana.mjs'
+import {load,options,situation,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
 import {openFish} from './fish'
 import {levels,think,barter,shop} from './brain'
 const rand=(a,b)=>a+Math.random()*(b-a)
@@ -26,12 +27,15 @@ export default function Bot({open}){
  const feel=kind=>{mood.current=(Math.floor(mood.current/10)+1)*10+kind;show(r=>({...r,emote:mood.current}))}
  const turn=()=>actor(table.current.arc)
  const left=c=>{const k=table.current.clock;return k?Math.max(0,k[c]-(k.start&&turn()===c&&!table.current.end?Math.max(0,Date.now()-k.start):0)):null}
+ // No clock runs while the dealer is at the table.
+ const freeze=()=>{const s=table.current;if(s.clock&&!s.end)s.clock.start=s.arc.market?0:s.clock.start||Date.now()}
  function act(side,body){
   const s=table.current,before=s.moves.length,was=turn(),spent=left(was)
   if(s.end)return 'Game finished'
   const error=playArc(s,side,body)
   if(error)return error
   if(s.clock&&(s.moves.length!==before||was!==turn()||s.end)){s.clock[was]=spent;s.clock.start=s.end?0:Date.now()}
+  freeze()
   if(s.clock?.start&&body.use!=null&&s.arc.cast.id===COIN)s.clock.start+=TOSS
   refresh()
  }
@@ -59,7 +63,7 @@ export default function Bot({open}){
    const s=table.current,late=turn(),spent=left(late)
    if(!expire(s))return
    if(s.clock){s.clock[late]=spent;s.clock.start=s.end?0:Date.now()}
-   refresh()
+   freeze();refresh()
   },200)
   return ()=>clearInterval(t)
  },[])
@@ -72,14 +76,18 @@ export default function Bot({open}){
    if(s.end)return
    const cast=s.arc.cast
    if(cast?.id===COIN&&tossed.current!==cast.n){tossed.current=cast.n;await rest(TOSS+250);if(!live||s.end)return}
+   if(s.arc.market){
+    if(s.arc.market.out.b)return
+    await rest(rand(3200,6500));if(!live||!s.arc.market||s.arc.market.out.b)return
+    const m=s.arc.market;act('b',shop({...s.arc,hands:{...s.arc.hands,b:s.arc.hands.b.map(real)}},'b')||{out:true,market:m.n})
+    return
+   }
    if(turn()==='w'){
     const trade=barter({...s.arc,hands:{...s.arc.hands,b:s.arc.hands.b.map(real)}},'b')
     if(trade&&s.arc.preget){await rest(rand(900,1600));if(live&&!s.end&&turn()==='w')act('b',trade);return}
     const tired=Date.now()+rand(14000,26000);let bored=false
     while(live){
      await rest(rand(900,2600));const n=s.arc.hands.b.length
-     // The dealer waits for nobody.
-     const want=s.end?null:shop({...s.arc,hands:{...s.arc.hands,b:s.arc.hands.b.map(real)}},'b');if(live&&want&&Math.random()<.4&&!act('b',want))return
      if(live&&!bored&&Date.now()>tired){bored=true;feel(7)}
      glance(n&&Math.random()<.45?Math.floor(rand(0,n)):-1)
     }
@@ -95,7 +103,6 @@ export default function Bot({open}){
     if(live&&!s.end&&!act('b',{use:mine}))setTimeout(()=>feel(1),1500)
     return
    }
-   const want=shop(sight,'b');if(want&&Math.random()<.7){await rest(rand(900,2200));if(live&&!s.end)act('b',want);return}
    const answer=think(sight,'b',level,fish.current,blind)
    if(!hurry){
     const again=brisk.current
@@ -109,19 +116,30 @@ export default function Bot({open}){
    if(!live||s.end)return
    if(!body){
     // Nothing left but to take back what put him here.
-    const last=s.arc.hands.b.map(real).indexOf(NOPE);if(last>=0)act('b',{use:last})
+    const last=s.arc.hands.b.map(real).indexOf(NOPE);if(last<0||act('b',{use:last}))rescue()
     return
    }
    glance(-1)
    brisk.current=!body.move
-   if(act('b',body))return
+   if(act('b',body)){rescue();return}
    const taken=s.arc.last
    if(body.move&&taken?.defender&&'qr'.includes(taken.defender.type)&&Math.random()<.75)setTimeout(()=>feel(Math.random()<.4?6:1),1700)
   }
-  run()
+  // Whatever goes wrong in his head, the game must go on.
+  function rescue(){
+   if(!live||s.end||turn()!=='b')return
+   const a=s.arc
+   if(a.market)return act('b',{out:true,market:a.market.n})
+   if(a.drawn?.side==='b')act('b',{place:-1})
+   if(a.offer?.b)return act('b',{rule:false})
+   if(a.discard)return act('b',{discard:0})
+   const list=options(load(a.fen,a.holes?.map(h=>h.square)),null,situation(load(a.fen,a.holes?.map(h=>h.square)),a.hands.b.map(real),context(a,'b'))).sort(()=>Math.random()-.5)
+   for(const m of list)if(!act('b',{slots:[],move:{from:m.from,to:m.to,promotion:m.promotion}}))return
+  }
+  run().catch(e=>{console.warn(e);rescue()})
   return ()=>{live=false}
  },[key,room.end])
  function emote(kind){if(kind===4||Math.random()<.45)setTimeout(()=>feel(kind===1?3:kind===4?4:kind===6?5:1),1100)}
  const k=table.current.clock
- return <Arcana room={room} busy={false} message="" send={send} emote={emote} invite={()=>{}} clocks={k?{w:left('w'),b:left('b')}:null}/>
+ return <Guard><Arcana room={room} busy={false} message="" send={send} emote={emote} invite={()=>{}} clocks={k?{w:left('w'),b:left('b')}:null}/></Guard>
 }

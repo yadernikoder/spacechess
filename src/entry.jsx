@@ -1,4 +1,5 @@
 import Arcana from './Arcana'
+import Guard from './Guard'
 import Bot from './Bot'
 import {useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -62,4 +63,4 @@ function App(){
  {create&&<small>Use a nickname and a unique password. There is no email recovery.</small>}</div>
  </article></main></>
 }
-createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has("arcana")?new URLSearchParams(location.search).has("bot")?<Bot/>:<Arcana/>:<App/>)
+createRoot(document.getElementById('root')).render(<Guard>{new URLSearchParams(location.search).has("arcana")?new URLSearchParams(location.search).has("bot")?<Bot/>:<Arcana/>:<App/>}</Guard>)

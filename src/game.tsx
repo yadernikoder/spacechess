@@ -1,6 +1,7 @@
 // @ts-nocheck
 "use client"
 import Lobby from './Lobby'
+import Guard from './Guard'
 import Arcana from './Arcana'
 import Stats from './Stats'
 import {Aurora} from './particles'
@@ -297,7 +298,7 @@ export default function Game({account,elo,username,signOut,send}){
  {p&&<div draggable={true} key={dest?pos:'p'} className={burst?.square===sq?'doomed':dest?'land'+(previous.piece==='n'?' leap':''):''} style={dest?{'--x':(previous.from.charCodeAt(0)-sq.charCodeAt(0))*(black?-100:100)+'%','--y':(sq[1]-previous.from[1])*(black?-100:100)+'%'}:{}}><Piece p={p}/></div>}
  {withRatings&&dest&&rating&&<b className={quiet.has(rating.grade)?"quietGrade":scene?.grade&&analyze?"badgeDelay":""} title={rating.missed?'Missed Chance • '+rating.missed:rating.detail||rating.grade} style={{background:rating.grade==='Best'?'#318453':colors[rating.grade]}}><Mark grade={rating.grade} marks={marks}/></b>}</button>})}</div>
  ),[room,chess,black,select,allowed,busy,burst,withRatings,rating,scene,analyze,cursor,!!startIn])
- if(room.arc)return <Arcana key={room.code} room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={kind=>{send({action:'emote',code:room.code,kind}).catch(()=>{})}} invite={()=>copy(true)} clocks={time?{w:left('w'),b:left('b')}:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/>
+ if(room.arc)return <Guard key={room.code}><Arcana room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={kind=>{send({action:'emote',code:room.code,kind}).catch(()=>{})}} invite={()=>copy(true)} clocks={time?{w:left('w'),b:left('b')}:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/></Guard>
  return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>
  <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button title="Sound" aria-pressed={audio} onClick={()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Card stats" onClick={()=>show('stats')}><ChartColumn/></button><button title="Settings" onClick={()=>show('settings')}><Settings/></button></header>
  {!online&&<div className="setup"><button onClick={()=>show('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>show('time')}><Clock3/>{seconds?format(seconds*1000):'Untimed'}</button></div>}

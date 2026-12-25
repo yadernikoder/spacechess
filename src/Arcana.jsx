@@ -1,12 +1,15 @@
 import {initial,playArc,publicArc,expire,actor,mayRoll} from '../server/arcana.mjs'
 import {format,Face as Portrait} from './round'
 import {memo,useState,useMemo,useEffect,useLayoutEffect,useRef} from 'react'
-import {Volume2,VolumeX,Box,Grid3x3,ChartColumn,RotateCw,Flame,Eye} from 'lucide-react'
+import {Volume2,VolumeX,Box,Grid3x3,BookOpen,ChartColumn,RotateCw,Flame,Eye} from 'lucide-react'
 import {SQUARES} from '../chess.js'
 import {Piece,Ghost,Sky as Scenery} from './art'
 import {Table,TRAVEL,GATES} from './Table'
 import {Face,Back,Reverse,hues,label} from './Card'
 import Cast,{FLY} from './Cast'
+import Drawn from './Drawn'
+import Book from './Book'
+import Guard from './Guard'
 import Stats from './Stats'
 import Decree from './Decree'
 import {Money,RuleTag,Coin as Bishoop} from './Rules'
@@ -21,7 +24,7 @@ import Fuse from './Fuse'
 import Coin,{LAUNCH,FLIGHT} from './Coin'
 import {attach,burst,calm,dust,ring,setTether} from './spells'
 import {preload,setSound,sfx,hush,voice} from './sfx'
-import {deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,aimed,aims,secret} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,look,aimed,aims,secret} from './cards.mjs'
 
 const Sky=memo(Scenery)
 const names={w:'White',b:'Black',r:'rook',n:'knight',p:'pawn',q:'queen',k:'king'}
@@ -60,7 +63,7 @@ function Held({card,index,count,color,order,disabled,discard,marked,alert,trade,
 }
 // Sweeping across the hand riffles the cards, each a touch higher than the last.
 let flicked=0
-function flick(i){
+export function flick(i){
  const now=performance.now()
  if(now-flicked<45)return
  flicked=now;sfx('click',0,1+i*.05)
@@ -103,7 +106,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   const params=new URLSearchParams(location.search)
   const seconds=Number(params.get('seconds'))
   const ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
-  return {arc:initial(ms>0,params.get('open')==='1',params.get('preget')==='1'),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',w:ms,b:ms,start:ms?Date.now():0,phase:'play'}
+  return {arc:initial(ms>0,params.get('open')==='1',params.get('preget')==='1'),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',w:ms,b:ms,timed:ms>0,start:ms?Date.now():0,phase:'play'}
  })
  const [ownAudio,mute]=useState(()=>localStorage.sound!=='off'),loud=audio??ownAudio
  useEffect(()=>setSound(loud),[loud])
@@ -122,7 +125,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   const t=setTimeout(()=>settle(castN),calm()?700:TOSS)
   return ()=>clearTimeout(t)
  },[tossing,castN])
- const phase=tossing?'wait':!arc?game.phase:!room.ready||room.side!==mover?'wait':arc.discard?'discard':'play'
+ const phase=tossing||raw.market?'wait':!arc?game.phase:!room.ready||room.side!==mover?'wait':arc.discard?'discard':'play'
  const [now,tick]=useState(Date.now)
  const left=color=>game[color]-(game.start&&mover===color?Math.max(0,now-game.start):0)
  const timedOut=game?.start&&left(mover)<=0
@@ -139,7 +142,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const shown=position.seen,enemyHand=tossing&&owner===cast.color?before.current.enemyHand||shown:shown
  if(!tossing)before.current={hand:dealtHand,rivals,enemyHand:shown}
  const other=mover==='w'?'b':'w'
- const turnKey=ply+':'+!!position.discard+':'+(position.cast?.n||0)+':'+hand.join(),[raised,raise]=useState({key:'',list:[]}),[from,pick]=useState(''),[promote,ask]=useState(null)
+ const turnKey=ply+':'+!!position.discard+':'+(position.cast?.n||0)+':'+hand.join(),[raised,raise]=useState({key:'',list:[]}),[from,pick]=useState(''),[choice,ask]=useState(null),promote=choice?.key===turnKey?choice.list:null
  // Raised cards belong to one turn, so a new hand never reads old slots.
  const slots=useMemo(()=>raised.key===turnKey?raised.list:[],[raised,turnKey]),arm=list=>raise({key:turnKey,list})
  const [flat,view]=useState(()=>localStorage.arcView==='flat')
@@ -161,7 +164,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const figure=(s,type)=>fog!=null&&s!==from?guise(fog,s,type):type
  const banned=position.rule?.id===BAN&&!end?position.rule.piece:null
  const undone=!last&&cast?.undone?.length?cast.undone:null
- const nopeReady=!!state.nope&&!end&&!busy&&!tossing&&(!arc||room.ready)
+ const risen=end||raw.market?null:arc?raw.drawn!=null?{color:owner,id:raw.drawn}:null:raw.drawn?{color:raw.drawn.side,id:raw.drawn.id}:null
+ const nopeReady=!!state.nope&&!risen&&!raw.market&&!end&&!busy&&!tossing&&(!arc||room.ready)
  const lead=(played.length||undone)&&!calm()?FLY+Math.max(0,played.length-1)*STAGGER+540:last&&!calm()?REACH:0
  const hue=slots.length?hues[hand[slots.at(-1)]]:null
 
@@ -186,8 +190,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
 
  const layer=useRef(),table=useRef(),stage=useRef(),pointer=useRef(null),latest=useRef({})
  const [graded,grade]=useState({}),[reading,flipTo]=useState(null),turnedAt=useRef(0)
- const [trading,trade]=useState(false),[marked,mark]=useState(null)
- const [stats,openStats]=useState(false)
+ const [marked,mark]=useState(null)
+ const [stats,openStats]=useState(false),[reads,read]=useState(false)
  const [casts,conjure]=useState([]),[coin,toss]=useState(null),[snatched,grabbed]=useState(null),[log,note]=useState([])
  const spot=(s,h=0)=>{
   const el=document.querySelector(`.flatBoard [data-sq=${s}]`)
@@ -410,7 +414,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(arc){bump('games');if(end.startsWith(names[room.side]+' wins'))bump('wins')}
  },[end])
  useEffect(()=>{
-  const key=e=>{if(e.key==='Escape'){arm([]);pick('');mark(null);trade(false)}}
+  const key=e=>{if(e.key==='Escape'){arm([]);pick('');ask(null);mark(null)}}
   addEventListener('keydown',key)
   return ()=>removeEventListener('keydown',key)
  },[])
@@ -422,10 +426,12 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(playArc(next,side,body)){dropped.current=null;return}
   if(next.moves.length!==before||next.end||actor(next.arc)!==mover){
    if(game.start)next[mover]-=Math.max(0,stamp-game.start)
-   next.start=game.start&&!next.end?Date.now():0
+   next.start=game.timed&&!next.end?Date.now():0
   }
   if(next.start&&body.use!=null&&next.arc.cast.id===COIN)next.start+=TOSS
+  if(game.timed)next.start=next.end||next.arc.market?0:next.start||Date.now()
   next.phase=next.arc.discard?'discard':'play'
+  if(body.swap!=null&&body.buy!=null&&body.swap<game.arc.hands[side].length)memory.current[side]=memory.current[side].filter((_,i)=>i!==body.swap)
   if(body.discard!=null)memory.current[side]=memory.current[side].filter((_,i)=>i!==body.discard)
   if(body.use!=null)memory.current[side]=memory.current[side].filter((_,i)=>i!==body.use)
   if(body.slots?.length)memory.current[side]=memory.current[side].filter((_,i)=>!body.slots.includes(i))
@@ -468,19 +474,14 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(aiming)return moves.some(m=>m.from===s)&&release(s)
   if(spell!=null)return release()
   const targets=moves.filter(m=>m.from===from&&m.to===s)
-  if(targets.length>1)ask(targets)
+  if(targets.length>1)ask({key:turnKey,list:targets})
   else if(targets.length)commit(targets[0])
   else select(from!==s&&moves.some(m=>m.from===s)?s:'')
  }
- const deal=position.offer&&!end&&!tossing&&phase!=='wait'?position.offer:null
+ const deal=position.offer&&!end&&!tossing&&!risen&&phase!=='wait'?position.offer:null
  // On one shared device the seats have already turned, so the player who just moved rerolls from the far side.
  const rival=owner==='w'?'b':'w',across=!arc&&!!raw.preget&&!raw.burner
- const canTrade=!deal&&!end&&!tossing&&!busy&&(across?mayRoll(raw,rival)&&enemyHand?.length>0&&position.foeCoins>=position.price:(!arc||room.ready)&&position.rolls&&hand.length>0&&position.coins>=position.price)
- function swapFar(i){
-  trade(false)
-  const p=places.current.theirs[i];sfx('coins');if(p)burst(p.x,p.y,'#ffcf4a',40,320)
-  localMove({reroll:i},rival)
- }
+ const canTrade=!deal&&!risen&&!raw.market&&!end&&!tossing&&!busy&&(across?mayRoll(raw,rival)&&enemyHand?.length>0&&position.foeCoins>=position.price:(!arc||room.ready)&&position.rolls&&hand.length>0&&position.coins>=position.price)
  function answer(yes){
   if(yes){
    const gain=PAY[deal.id]+(deal.id===CHESS?hand.length*CASH:0),at={x:innerWidth/2,y:innerHeight*.36,size:60}
@@ -490,23 +491,56 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   }else{sfx('page',0,1.55);sfx('flip',90,.8)}
   if(arc)send('move',{rule:yes});else localMove({rule:yes})
  }
- function swapCard(i){
-  trade(false)
-  const p=held(i);sfx('coins');burst(p.x,p.y,'#ffcf4a',40,320)
-  if(arc)send('move',{reroll:i});else localMove({reroll:i})
+ function payRoll(){
+  const side=across?rival:owner,pile=document.querySelector('.aDeck')
+  arm([]);pick('');sfx('coins')
+  if(pile){const p=centre(pile);burst(p.x,p.y,'#ffcf4a',40,320)}
+  if(arc)send('move',{reroll:true});else localMove({reroll:true},side)
+ }
+ function placeCard(i,from,spot){
+  const {id,color}=risen,mine=color===owner?hand:raw.hands[color].map(look)
+  if(i<0){
+   sfx('burn',80);sfx('coins',420,1.15)
+   if(!calm())gesture(color,snapAt(color,from))
+  }else{sfx('burn',120);if(color===owner)bought.current={id,...from}}
+  if(!calm())conjure(l=>[...l,{key:++counter.current,id:i<0?id:mine[i],color,from:spot}])
+  if(arc)send('move',{place:i});else localMove({place:i},color)
  }
  function keepAll(){
-  mark(null);trade(false);sfx('coins')
+  mark(null);sfx('coins')
   if(arc)send('move',{skip:true});else localMove({skip:true})
  }
  // The dealer, the bookie and the informer
  const wares=useRef([]),bought=useRef(null),[bribing,snoop]=useState(false),[known,reveal]=useState(null),[spied,suspect]=useState(null)
- const market=!end&&position.market||null,lively=!end&&!tossing&&(!arc||room.ready)
- function deal3(i){
-  const c=market.cards[i];sfx('coins')
-  const p=wares.current[i];if(p){burst(p.x,p.y,'#ffcf4a',34,280);bought.current={id:c.id,x:p.x,y:p.y}}
-  if(arc)send('move',{buy:i,market:market.n});else localMove({buy:i,market:market.n},owner)
+ const lively=!end&&!tossing&&!raw.market&&(!arc||room.ready)
+ // He waits for the last move to land, takes the middle of the screen, and is gone when the game says so.
+ const visitor=end?null:position.market||null,[stall,pitch]=useState(null),stock=useRef(visitor),[customer,serve]=useState(null)
+ if(visitor)stock.current=visitor
+ const patience=useMemo(()=>visitor?Date.now()+visitor.endsIn:null,[position]),lastEnds=useRef(patience)
+ if(patience)lastEnds.current=patience
+ useEffect(()=>{
+  if(visitor){const t=setTimeout(()=>{arm([]);pick('');serve(null);pitch({n:visitor.n})},calm()||!ply?0:lead+TRAVEL+350);return ()=>clearTimeout(t)}
+  if(!stall)return
+  pitch(v=>v&&{...v,leaving:true});sfx('page',0,1.3)
+  const t=setTimeout(()=>pitch(null),calm()?0:430);return ()=>clearTimeout(t)
+ },[visitor?.n])
+ const buyer=arc?owner:customer||owner
+ const stockHand=()=>arc||buyer===owner?hand:raw.hands[buyer].map(look)
+ function deal3(i,swap){
+  const c=stock.current.cards[i];sfx('coins')
+  const p=wares.current[i],gone=swap!=null&&swap===stockHand().length
+  if(p){burst(p.x,p.y,'#ffcf4a',34,280);if(!gone)bought.current={id:c.id,x:p.x,y:p.y}}
+  if(swap!=null){sfx('burn',120);sfx('coins',420,1.15);if(!calm()&&p)conjure(l=>[...l,{key:++counter.current,id:gone?c.id:stockHand()[swap],color:buyer,from:gone?p:{x:p.x,y:Math.min(innerHeight*.72,p.y+230)}}])}
+  const body={buy:i,market:stock.current.n,...(swap!=null?{swap}:{})}
+  if(arc)send('move',body);else localMove(body,buyer)
  }
+ const burnWare=i=>{
+  const c=stock.current.cards[i],p=wares.current[i],body={burn:i,market:stock.current.n}
+  sfx('burn',80);sfx('coins',420,1.15)
+  if(!calm()&&p){gesture(buyer,snapAt(buyer,{x:p.x,y:p.y}));conjure(l=>[...l,{key:++counter.current,id:c.id,color:buyer,from:p}])}
+  if(arc)send('move',body);else localMove(body,buyer)
+ }
+ const leaveShop=c=>{const body={out:true,market:stock.current.n};if(arc)send('move',body);else{localMove(body,c);serve(c==='w'?'b':'w')}}
  const sales=useRef(position.market)
  useLayoutEffect(()=>{
   const was=sales.current;sales.current=position.market
@@ -591,11 +625,10 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(kind==='home'){burst(at.x,at.y,'#ffcf4a',30,220);ring(at.x,at.y,'#ffd866',60)}
  }
  const chair=()=>{const el=document.querySelectorAll('.aSide:not(.aTale) .aPlayer')[owner===top?0:1];return el?centre(el):{x:innerWidth/2,y:innerHeight}}
- useEffect(()=>{trade(false);mark(null)},[ply,castN,hand.join(),phase])
- const full=phase==='discard'&&!end&&!deal&&!decree
+ useEffect(()=>{mark(null)},[ply,castN,hand.join(),phase])
+ const full=phase==='discard'&&!risen&&!end&&!deal&&!decree
  function choose(i){
   if(performance.now()-(latest.current.dragged||0)<350)return
-  if(trading&&canTrade&&!across)return swapCard(i)
   if(hand[i]===NOPE&&nopeReady){
    // A reaction has to be quick: one click is enough.
    launch.current={at:held(i),spent:arc?i:null}
@@ -682,20 +715,21 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  // The clock of the Bullet rule. The number that arrives is time left, so clocks need not agree.
  const due=useMemo(()=>position.dueIn!=null?Date.now()+position.dueIn:null,[position])
  useEffect(()=>{
-  if(!game?.arc.due||game.end)return
+  if(!game?.arc.due&&!game?.arc.market||game.end)return
   const t=setInterval(()=>{
    const next=structuredClone(game),late=actor(game.arc),stamp=Date.now()
    if(!expire(next,stamp))return
    if(game.start){next[late]-=Math.max(0,stamp-game.start);next.start=next.end?0:stamp}
+   if(game.timed)next.start=next.end||next.arc.market?0:next.start||stamp
    next.phase=next.arc.discard?'discard':'play'
    set(next)
   },200)
   return ()=>clearInterval(t)
  },[game])
  const veneer=played.length?last?.mask||deck[played.at(-1)][2]:null,mark2=last&&[last.from,last.to,last.exit]
- const locked=busy||!!deal||phase!=='play'||!!end||!!promote
+ const locked=busy||!!deal||phase!=='play'||!!end||!!promote||!!risen
  const flipped=arc?room.side==='b':false
- const title=end||(arc&&!room.ready?'Lobby '+room.code:names[acting]+(tossing?' flips a coin':raw.burner?' has a full hand':mine&&ctx.trapped?' is trapped':board.inCheck()?' in check':' to move'))
+ const title=end||(raw.market?'Black market':null)||(arc&&!room.ready?'Lobby '+room.code:names[acting]+(tossing?' flips a coin':raw.burner?' has a full hand':mine&&ctx.trapped?' is trapped':board.inCheck()?' in check':' to move'))
  const loser=end&&/^(White|Black) wins/.test(end)?end.startsWith('White')?'b':'w':null
  const who=c=>room?.players?.[c]?.name||names[c]
  const top=flipped?'w':'b',low=flipped?'b':'w'
@@ -706,16 +740,17 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  // Coins left to spend on this turn: two after heads, one for the bonus move.
  const pair=c=>end||tossing||side!==c?0:state.extra?2:state.bonus?1:0
  const purse=c=>c===owner?{coins:position.coins,rule:position.rule}:{coins:position.foeCoins,rule:position.foeRule}
- const canBet=phase==='play'&&!deal&&!decree&&!end&&!busy
+ const canBet=phase==='play'&&!risen&&!deal&&!decree&&!end&&!busy
  const canFeel=c=>arc?c===room.side&&room.ready:true
  const wait=arc&&raw.preget&&ply&&last?.color===owner?lead+TRAVEL:ply&&!arc?Math.min(lead,650):250
  return <div className={'arc'+(flat?' flat':'')+(deal?' deciding':full?' full':'')} style={{'--glow':hue||'#d9a764','--lead':lead+'ms'}}><Sky/>
  <div className="arcTop"><a href={location.pathname}>← SpaceChess</a><span className="aTools">
  <button aria-label="Sound" aria-pressed={loud} onClick={()=>{if(toggleAudio)return toggleAudio();localStorage.sound=loud?'off':'on';mute(!loud)}}>{loud?<Volume2/>:<VolumeX/>}</button>
  <button aria-label={flat?'3D view':'2D view'} onClick={()=>{localStorage.arcView=flat?'3d':'flat';view(!flat)}}>{flat?<Box/>:<Grid3x3/>}{flat?'3D':'2D'}</button>
+ <button aria-label="Book of cards" onClick={()=>read(true)}><BookOpen/></button>
  <button aria-label="Card stats" onClick={()=>openStats(true)}><ChartColumn/></button>
  {arc?room.ready&&!end&&<button disabled={busy} onClick={()=>confirm('Resign this game?')&&send('resign')}>Resign</button>:<button onClick={()=>{if(confirm('Restart this match?'))location.reload()}}>Restart</button>}</span></div>
- {(!arc||room.ready)&&<Rival due={due&&!end&&mover!==owner?due:null} held={gaze>=10} shown={known} bribe={position.bribePrice!=null&&lively&&<button className={'bribe'+(bribing?' on':'')} aria-label={'Bribe for '+position.bribePrice+' bishoops'} aria-pressed={bribing} disabled={!canBribe} onClick={()=>{sfx('flip',0,1.2);arm([]);snoop(!bribing)}}><Eye/><Bishoop/>{position.bribePrice}</button>} grab={bribing&&canBribe?pay:across&&trading&&canTrade?swapFar:reach&&!locked?release:null} tint={bribing||across&&trading?'#ffd866':hue} hand={enemyHand} count={rivalCount} gaze={gaze} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
+ {(!arc||room.ready)&&<Rival due={due&&!end&&mover!==owner?due:null} held={gaze>=10} shown={known} bribe={position.bribePrice!=null&&lively&&<button className={'bribe'+(bribing?' on':'')} aria-label={'Bribe for '+position.bribePrice+' bishoops'} aria-pressed={bribing} disabled={!canBribe} onClick={()=>{sfx('flip',0,1.2);arm([]);snoop(!bribing)}}><Eye/><Bishoop/>{position.bribePrice}</button>} grab={bribing&&canBribe?pay:reach&&!locked?release:null} tint={bribing?'#ffd866':hue} hand={enemyHand} count={rivalCount} gaze={gaze} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
  <div className="arcLayout">
  <div className="aSide"><Player name={who(top)} color={top} ms={clocks?.[top]} active={!end&&acting===top} twice={pair(top)} pic={room?.players?.[top]?.pic} blind={hidden} hush={hush(top)} mood={feelings[top]} feel={canFeel(top)?express(top):null} {...purse(top)}>{top===owner?<Bets bets={position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player>
  {(room||game).evaluation&&<div className="arcMeter" aria-label={'Material '+material}><div style={{width:(50+45*Math.tanh(material/6))+'%'}}/>{material!==0&&<b>{material>0?'+':''}{material}</b>}</div>}
@@ -734,7 +769,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  {flat&&p&&<span className={warped?'aWarp':landing?flung?'aFling':'aLand':''} style={travel} key={s+(landing||warped?ply:'')}><Piece p={p}/>{landing&&veneer&&<i style={{color:hues[played.at(-1)]}}><Ghost type={veneer}/></i>}</span>}
  <small>{i%8===0?s[1]:''}{i>=56?s[0]:''}</small></button>
  })}</div>
- {promote&&<div className="aPromote">{promote.map(m=><button key={m.promotion} aria-label={pieces[m.promotion]} onClick={()=>commit(m)}><Piece p={{type:m.promotion,color:side}}/></button>)}</div>}
+ {promote&&<div className="aPromote" onClick={()=>ask(null)}>{promote.map(m=><button key={m.promotion} aria-label={pieces[m.promotion]} onClick={()=>{ask(null);commit(m)}}><Piece p={{type:m.promotion,color:side}}/></button>)}</div>}
  {end&&<div className="aEnd" role="status"><strong>{end.split(' by ')[0]}</strong>{end.includes(' by ')&&<span>{end.split(' by ')[1]}</span>}{arc?<>{room.solo&&<button className="primary" onClick={()=>location.reload()}>Play again</button>}<a className="primary" href={location.pathname}>Leave</a></>:<button className="primary" onClick={()=>location.reload()}>Play again</button>}</div>}
  </div>
  <div className="aSide aTale"><h2 aria-live="polite">{title}</h2>
@@ -745,22 +780,25 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  <div className={'aHand'+(phase==='wait'||end?' resting':'')}>
  <div className="aFan" key={owner}>{!end&&cards.map((c,i)=>{
  const order=slots.indexOf(i)
- return <Held key={c.uid} card={c} index={i} count={cards.length} color={owner} order={order} discard={phase==='discard'} marked={full&&!trading&&marked===i} alert={c.id===NOPE&&nopeReady&&!trading} trade={trading&&!across} wait={stolen||copied?FLY+430-i*130:wait} fresh={!dealt.current.has(c.uid)} carry={carry} spied={spied===i} origin={bought.current?.id===c.id&&!dealt.current.has(c.uid)?bought.current:stolen&&i===cards.length-1?places.current.theirs[cast.slot]:copied&&i===cards.length-1?{x:innerWidth/2,y:innerHeight*.4}:null}
-  disabled={!(trading&&!across)&&!(c.id===NOPE&&nopeReady)&&(busy||!!deal||phase==='wait'||phase==='play'&&order<0&&!available.includes(i))} choose={choose} drag={drag} turn={turn} read={reading===c.uid} look={arc?glanceAt:still}/>})}</div>
- <div className="aDeck"><Back/><Back/><Back/>{!end&&<button className={'reroll'+(trading?' on':'')} aria-label={'Reroll a card for '+position.price+' bishoops'} aria-pressed={trading} disabled={!canTrade} onClick={()=>{sfx('flip',0,1.2);arm([]);pick('');trade(!trading)}}><RotateCw/><Bishoop/>{position.price}</button>}</div>
+ return <Held key={c.uid} card={c} index={i} count={cards.length} color={owner} order={order} discard={phase==='discard'} marked={full&&marked===i} alert={c.id===NOPE&&nopeReady} wait={stolen||copied?FLY+430-i*130:wait} fresh={!dealt.current.has(c.uid)} carry={carry} spied={spied===i} origin={bought.current?.id===c.id&&!dealt.current.has(c.uid)?bought.current:stolen&&i===cards.length-1?places.current.theirs[cast.slot]:copied&&i===cards.length-1?{x:innerWidth/2,y:innerHeight*.4}:null}
+  disabled={!(c.id===NOPE&&nopeReady)&&(busy||!!deal||phase==='wait'||phase==='play'&&order<0&&!available.includes(i))} choose={choose} drag={drag} turn={turn} read={reading===c.uid} look={arc?glanceAt:still}/>})}</div>
+ <div className="aDeck"><Back/><Back/><Back/>{!end&&<button className="reroll" aria-label={'Reroll a card for '+position.price+' bishoops'} disabled={!canTrade} onClick={payRoll}><RotateCw/><Bishoop/>{position.price}</button>}</div>
  {due&&!end&&mover===owner&&<Fuse due={due}/>}
- {full&&<div className={'aFull'+(trading?' trading':'')} role="status"><strong>Hand full</strong><div className="fullModes">
- <button className="burnMode" aria-pressed={!trading} onClick={()=>{if(trading){sfx('flip',0,1.2);trade(false)}else if(marked!=null)choose(marked)}}><Flame/><em>{!trading&&marked!=null?'Burn '+deck[hand[marked]][0]:'Burn 1 card'}</em><span className="gain">+{CASH}<Bishoop/></span></button>
+ {full&&<div className="aFull" role="status"><strong>Hand full</strong><div className="fullModes">
+ <button className="burnMode" onClick={()=>{if(marked!=null)choose(marked)}}><Flame/><em>{marked!=null?'Burn '+deck[hand[marked]][0]:'Burn 1 card'}</em><span className="gain">+{CASH}<Bishoop/></span></button>
  <button className="skipBurn" aria-label={'Skip for '+position.skipPrice+' bishoops'} disabled={busy||position.coins<position.skipPrice} onClick={keepAll}>Skip<Bishoop/>{position.skipPrice}</button></div></div>}
  </div>
  {casts.map(({key,...c})=><Cast key={key} {...c} done={()=>conjure(list=>list.filter(v=>v.key!==key))}/>)}
  {snatched&&<Snatch {...snatched} key={snatched.key} done={()=>grabbed(null)}/>}
  {shout&&<div className={'shout '+shout.tone} key={shout.key} style={{left:shout.at.x,top:shout.at.y}} aria-hidden="true">{shout.text}</div>}
+ {reads&&<Book close={()=>read(false)}/>}
  {stats&&<Stats close={()=>openStats(false)}/>}
  {decree&&<Decree key={decree.key} offer={decree.offer} hand={decree.hand} home={chair} effect={herald} answer={yes=>{answered.current=decree.key;answer(yes)}} done={()=>present(null)}/>}
  {coin&&<Coin key={coin.key} at={coin.at} side={coin.side} done={()=>toss(null)}/>}
- {market&&<Market market={market} coins={busy?-1:position.coins} room={hand.length<5&&position.rule?.id!==CHESS} color={owner} owner={owner} buy={deal3} spots={wares}/>}
- <Memes on={!!(room||game).ratings} last={last} ply={ply} fen={position.fen} plain={!pits&&!state.portal&&!state.shield&&!ctx.trapped} end={end} lead={lead+(last?.ids?.length?250:0)} spot={spot} stage={stage} report={(n,g)=>grade(v=>({...v,[n]:g}))}/>
+ {risen&&<Drawn key={risen.id+':'+raw.rolls+':'+ply} id={risen.id} color={risen.color} hand={arc||risen.color===owner?hand:raw.hands[risen.color].map(look)} busy={busy} place={placeCard}/>}
+ {stall&&stock.current&&<Market key={stall.n} market={stock.current} ends={lastEnds.current} leaving={stall.leaving} busy={busy} buyer={buyer} choose={serve} buy={deal3} burn={burnWare} leave={leaveShop} spots={wares}
+  seats={[owner,rival].map(c=>({color:c,name:who(c),mine:!arc||c===owner,coins:c===owner?position.coins:arc?position.foeCoins:raw.coins?.[c]||0,hand:c===owner?hand:arc?null:raw.hands[c].map(look),banned:(c===owner?position.rule:arc?null:raw.rule?.[c])?.id===CHESS}))}/>}
+ <Guard quiet><Memes on={!!(room||game).ratings} last={last} ply={ply} fen={position.fen} plain={!pits&&!state.portal&&!state.shield&&!ctx.trapped} end={end} lead={lead+(last?.ids?.length?250:0)} spot={spot} stage={stage} report={(n,g)=>grade(v=>({...v,[n]:g}))}/></Guard>
  <Hands api={hands}/>
  <canvas className="spells" ref={layer} aria-hidden="true"/>
  </div>

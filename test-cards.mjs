@@ -35,6 +35,7 @@ console.log('Card rules passed')
 import {load,situation,canPlay,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN} from './src/cards.mjs'
 import {initial,playArc,publicArc,context} from './server/arcana.mjs'
 const table=(fen,w=[],b=[],timed)=>{const s={arc:{...initial(timed),hands:{w,b}},moves:[]};if(fen)s.arc.fen=fen;return s}
+const shoo=s=>{const m=s.arc.market;if(m)for(const c of ['w','b'])if(s.arc.market)playArc(s,c,{out:true,market:m.n})}
 const go=(s,side,from,to,slots=[])=>playArc(s,side,{slots,move:{from,to}})
 {// Redo: back one full move, card spent, same side to play.
  const s=table(null,[REDO],[]),start=s.arc.fen
@@ -114,7 +115,7 @@ console.log('Special cards passed')
  let heads=0;for(let i=0;i<4000;i++){const t=table(null,[COIN],[]);playArc(t,'w',{use:0});heads+=t.arc.cast.coin==='heads'}
  assert(Math.abs(heads-2000)<200,'fair coin '+heads)
  for(let g=0;g<20;g++){const t={arc:initial(),moves:[]};let n=0
-  while(!t.end&&n++<160){const a=t.arc,board=load(a.fen),side=board.turn(),hand=a.hands[side];if(a.discard){hand[0]=COIN;playArc(t,side,{discard:1});continue}
+  while(!t.end&&n++<160){shoo(t);const a=t.arc,board=load(a.fen),side=board.turn(),hand=a.hands[side];if(a.discard){hand[0]=COIN;playArc(t,side,{discard:1});continue}
    assert.equal(t.moves.length%2?'b':'w',side,'turn parity')
    if(Math.random()<.5&&!a.extra&&!a.bonus){hand.push(COIN);assert.equal(playArc(t,side,{use:hand.length-1}),undefined);continue}
    const list=options(board,null,situation(board,hand,context(a)))
@@ -206,7 +207,7 @@ console.log('Random starts passed')
  let nopes=0,bumps=0,fizz=0,ends=0
  for(let g=0;g<14;g++){
   const t={arc:initial(true,g%2>0),moves:[]};let n=0
-  while(!t.end&&n++<220){
+  while(!t.end&&n++<220){shoo(t);
    const a=t.arc,side=load(a.fen).turn(),foe=side==='w'?'b':'w',any=l=>l[Math.random()*l.length|0],me=publicArc(t,side)
    assert.equal(t.moves.length%2?'b':'w',side,'parity')
    assert(a.hands.w.length<6&&a.hands.b.length<6)
@@ -259,7 +260,7 @@ console.log('Random starts passed')
  t=table('7k/8/8/8/8/p7/P7/K6R w - - 0 1',[],[]);t.arc.rule={w:{id:BAN,piece:'r',left:3}};t.arc.fen='7k/8/8/8/8/1q6/8/K6R b - - 0 1';ok(go(t,'b','h8','g8'));assert(!t.end)
  let taken=0
  for(let g=0;g<10;g++){const t={arc:initial(true,g%2>0),moves:[]};let n=0
-  while(!t.end&&n++<200){const a=t.arc,side=load(a.fen).turn(),me=publicArc(t,side),any=l=>l[Math.random()*l.length|0]
+  while(!t.end&&n++<200){shoo(t);const a=t.arc,side=load(a.fen).turn(),me=publicArc(t,side),any=l=>l[Math.random()*l.length|0]
    assert(a.coins==null||a.coins.w>=0&&a.coins.b>=0);assert(a.hands.w.length<6&&a.hands.b.length<6)
    if(me.offer&&Math.random()<.8){ok(playArc(t,side,{rule:true}));taken++;continue}
    if(me.hand.length&&me.coins>=me.price&&Math.random()<.4){ok(playArc(t,side,{reroll:me.hand.length-1}));continue}
@@ -319,7 +320,7 @@ console.log('Random starts passed')
  // Storm with everything
  let warps=0,skips=0
  for(let g=0;g<14;g++){const t={arc:initial(true,g%2>0),moves:[]};let n=0
-  while(!t.end&&n++<200){const a=t.arc,side=at(t).turn(),me=publicArc(t,side),any=l=>l[Math.random()*l.length|0]
+  while(!t.end&&n++<200){shoo(t);const a=t.arc,side=at(t).turn(),me=publicArc(t,side),any=l=>l[Math.random()*l.length|0]
    assert.equal(t.moves.length%2?'b':'w',side,'parity')
    if(a.due&&Math.random()<.3){assert(expire(t,a.due+1000));skips++;continue}
    if(me.offer){ok(playArc(t,side,{rule:Math.random()<.8}));continue}
@@ -363,7 +364,7 @@ console.log('Random starts passed')
  // Random games with everything
  let burns=0,rolls=0,skips=0,ends=0
  for(let g=0;g<14;g++){const t={arc:initial(true,false,true),moves:[]};let n=0
-  while(!t.end&&n++<220){const a=t.arc,side=actor(a),foe=side==='w'?'b':'w',me=publicArc(t,side),any=l=>l[Math.random()*l.length|0]
+  while(!t.end&&n++<220){shoo(t);const a=t.arc,side=actor(a),foe=side==='w'?'b':'w',me=publicArc(t,side),any=l=>l[Math.random()*l.length|0]
    assert.equal(t.moves.length%2?'b':'w',load(a.fen).turn(),'parity');assert(a.hands.w.length<6&&a.hands.b.length<6);assert.equal(!!a.discard,!!a.burner)
    if(a.due&&Math.random()<.2){assert(expire(t,a.due+1000));continue}
    if(!a.burner&&publicArc(t,foe).rolls&&a.coins?.[foe]>=me.price&&a.hands[foe].length&&Math.random()<.3){ok(playArc(t,foe,{reroll:0}));rolls++;continue}
@@ -396,11 +397,22 @@ console.log('Random starts passed')
  const {BULLET,CHESS,askPrice,VISIT,STAKES,deck:D,look:face}=await import('./src/cards.mjs'),ok=r=>assert.equal(r,undefined),V=publicArc
  const shuffle=(s,n)=>{for(let i=0;i<n;i++){const side=load(s.arc.fen).turn(),r=side==='w'?'g':'g',home=side==='w'?'1':'8';s.arc.hands={w:[],b:[]};s.arc.discard=false;s.arc.offer={};const at=load(s.arc.fen).get('g'+home)?.type==='n';ok(go(s,side,at?'g'+home:'f'+(side==='w'?'3':'6'),at?'f'+(side==='w'?'3':'6'):'g'+home))}}
  for(let id=0;id<D.length;id++)assert(askPrice(id)>=10&&askPrice(id)<=75,D[id][0])
- let s=table(null,[],[]);shuffle(s,VISIT*2-1);assert(!s.arc.market);shuffle(s,1);const m=V(s,'w').market;assert.equal(m.cards.length,3);assert.equal(new Set(m.cards.map(c=>c.id)).size,3)
- s.arc.hands={w:[],b:[]};s.arc.coins={w:200,b:200}
- assert(playArc(s,'b',{buy:0,market:99}));ok(playArc(s,'b',{buy:0,market:m.n}));assert.deepEqual(s.arc.hands.b,[m.cards[0].id]);assert.equal(s.arc.coins.b,200-m.cards[0].price);assert.equal(playArc(s,'w',{buy:0,market:m.n}),'Already sold')
- s.arc.hands.w=[1,1,1,1,1];assert(playArc(s,'w',{buy:1,market:m.n}));s.arc.hands.w=[];s.arc.coins.w=0;assert(playArc(s,'w',{buy:1,market:m.n}));s.arc.coins.w=200;ok(playArc(s,'w',{buy:1,market:m.n}));assert.equal(V(s,'b').market.cards[1].sold,'w')
- shuffle(s,3);assert(s.arc.market);shuffle(s,1);assert(!s.arc.market,'the dealer leaves')
+ let s=table(null,[],[]);shuffle(s,VISIT*2-1);assert(!s.arc.market);s.arc.rule={w:{id:BULLET,left:9}};shuffle(s,1);const m=V(s,'w').market;assert.equal(m.cards.length,3);assert.equal(new Set(m.cards.map(c=>c.id)).size,3);assert(m.endsIn>30000&&m.ends===undefined);assert(!s.arc.due,'the fuse waits too')
+ s.arc.hands={w:[],b:[]};s.arc.coins={w:200,b:200};const n=m.n,rich=()=>{s.arc.coins={w:200,b:200}}
+ // Everything else waits
+ assert.equal(go(s,'w','e2','e4'),'The dealer is here');assert(playArc(s,'w',{reroll:0}));assert(playArc(s,'b',{bribe:0}));assert(playArc(s,'w',{bet:0,stake:5}))
+ assert(playArc(s,'b',{buy:0,market:99}));ok(playArc(s,'b',{buy:0,market:n}));assert.deepEqual(s.arc.hands.b,[m.cards[0].id]);assert.equal(s.arc.coins.b,200-m.cards[0].price);assert.equal(playArc(s,'w',{buy:0,market:n}),'Already sold')
+ s.arc.hands.w=[1,2,3,4,5];assert.equal(playArc(s,'w',{buy:1,market:n}),'Choose a card to swap');assert(playArc(s,'w',{buy:1,market:n,swap:7}));ok(playArc(s,'w',{buy:1,market:n,swap:2}));assert.deepEqual(s.arc.hands.w,[1,2,4,5,m.cards[1].id]);assert.equal(s.arc.coins.w,200-m.cards[1].price+10,'the swapped card pays');assert.equal(V(s,'b').market.cards[1].sold,'w')
+ s.arc.coins.w=0;s.arc.hands.w=[];assert.equal(playArc(s,'w',{buy:2,market:n}),'Not enough bishoops');ok(playArc(s,'w',{out:true,market:n}));rich();assert.equal(playArc(s,'w',{buy:2,market:n}),'You are out');assert(s.arc.market)
+ s.arc.undo={color:'b',id:1,slots:[0],arc:{}};ok(playArc(s,'b',{out:true,market:n}));assert(!s.arc.market);assert(!s.arc.undo,'sales are final');assert(s.arc.due,'and the fuse burns again');assert.equal(playArc(s,'b',{buy:2,market:n}),'The dealer is gone')
+ s.arc.rule={};delete s.arc.due;ok(go(s,'w','e2','e4'))
+ // Bought only to be burned
+ // Sold out, and out of time
+ const visitNow=()=>{const s=table(null,[],[]);shuffle(s,VISIT*2);s.arc.coins={w:300,b:300};s.arc.hands={w:[],b:[]};return s},{expire}=await import('./server/arcana.mjs')
+ s=visitNow();for(const k of [0,1,2])ok(playArc(s,k%2?'w':'b',{buy:k,market:n}));assert(s.arc.market.ends<Date.now()+5100,'a moment to burn, then he goes');assert(expire(s,Date.now()+6000));assert(!s.arc.market)
+ s=visitNow();const m2=V(s,'w').market;assert(playArc(s,'w',{burn:0,market:n}));ok(playArc(s,'w',{buy:0,market:n}));assert(playArc(s,'b',{burn:0,market:n}),'not his to burn');ok(playArc(s,'w',{burn:0,market:n}));assert.deepEqual(s.arc.hands.w,[]);assert.equal(s.arc.coins.w,310-m2.cards[0].price);assert(playArc(s,'w',{burn:0,market:n}),'only once');assert(V(s,'b').market.cards[0].burned)
+ s.arc.hands.w=[1,2,3,4,5];const had=s.arc.coins.w;ok(playArc(s,'w',{buy:1,market:n,swap:5}));assert.deepEqual(s.arc.hands.w,[1,2,3,4,5]);assert.equal(s.arc.coins.w,had+10-m2.cards[1].price);assert(playArc(s,'w',{buy:2,market:n,swap:6}));ok(playArc(s,'w',{buy:2,market:n,swap:5}));assert(!s.arc.market,'nothing left at all')
+ s=visitNow();assert(!expire(s));assert(!expire(s,s.arc.market.ends+500));assert(expire(s,s.arc.market.ends+900));assert(!s.arc.market);assert.equal(s.moves.length%2,0,'nobody loses a turn');assert(!expire(s,Date.now()+1e6))
  // Bribe
  s=table(null,[1],[2,122]);s.arc.coins={w:70,b:0};ok(playArc(s,'w',{bribe:1}));assert.equal(V(s,'w').peek.card,22);assert.equal(V(s,'b').peek.card,undefined);assert.equal(V(s,'b').peek.slot,1);assert.equal(s.arc.coins.w,50);assert.equal(V(s,'w').bribePrice,40)
  assert(playArc(s,'w',{bribe:5}));assert(playArc(s,'b',{bribe:0}),'no money');assert(!JSON.stringify(V(s,'b')).includes('122'));s.arc.open=true;assert(playArc(s,'w',{bribe:0}));assert.equal(V(s,'w').bribePrice,undefined)
@@ -428,7 +440,8 @@ console.log('Random starts passed')
  for(let g=0;g<14;g++){const {actor}=await import('./server/arcana.mjs'),t={arc:initial(true,false,g%3===0),moves:[]};if(g%2)t.arc.open=false;let n=0
   while(!t.end&&n++<260){const a=t.arc;a.coins??={w:60,b:60};const side=actor(a),me=V(t,side),any=l=>l[Math.random()*l.length|0]
    assert(a.coins.w>=0&&a.coins.b>=0,'debt');assert(a.hands.w.length<6&&a.hands.b.length<6)
-   for(const c of ['w','b']){const v=V(t,c);if(v.market&&Math.random()<.3){const i=v.market.cards.findIndex(k=>!k.sold&&k.price<=v.coins);if(i>=0&&v.hand.length<5&&v.rule?.id!==CHESS){ok(playArc(t,c,{buy:i,market:v.market.n}));bought++}}
+   if(a.market){const c=any(['w','b']),v=V(t,c),i=v.market.cards.findIndex(k=>!k.sold&&k.price<=v.coins);if(v.market.out[c])continue;if(i>=0&&v.rule?.id!==CHESS&&Math.random()<.7){ok(playArc(t,c,{buy:i,market:v.market.n,swap:0}));bought++}else if(v.market.cards.some(k=>k.sold===c&&!k.burned)&&Math.random()<.5){const b=v.market.cards.findIndex(k=>k.sold===c&&!k.burned),r=playArc(t,c,{burn:b,market:v.market.n});assert(!r||!a.hands[c].includes(v.market.cards[b].id),r)}else ok(playArc(t,c,{out:true,market:v.market.n}));continue}
+   for(const c of ['w','b']){const v=V(t,c)
     if(v.bribePrice&&v.rival&&a.coins[c]>=v.bribePrice&&Math.random()<.05){ok(playArc(t,c,{bribe:0}));bribed++}}
    if(a.due&&Math.random()<.2){const {expire}=await import('./server/arcana.mjs');expire(t,a.due+1000);continue}
    if(me.offer&&!a.burner){ok(playArc(t,side,{rule:Math.random()<.8}));continue}
@@ -442,4 +455,18 @@ console.log('Random starts passed')
    const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>now.hand[i]):null,ctx));ok(playArc(t,side,{slots,move:m}))
    for(const c of ['w','b'])if(a.news?.[c]&&!a.news[c].seen){a.news[c].seen=1;a.news[c].won?won++:lost++}}}
  assert(bought&&bribed&&won&&lost);console.log('Market, bets and bribes passed',{bought,bribed,won,lost})
+}
+
+{// A bought card is shown first, then replaces one or burns
+ const ok=e=>assert.equal(e,undefined)
+ const t=table(null,[1,2,3],[4]);t.arc.coins={w:125,b:40}
+ ok(playArc(t,'w',{reroll:true}));const id=publicArc(t,'w').drawn;assert(id!=null&&![1,2,3].includes(id));assert.equal(publicArc(t,'b').drawn,undefined);assert.equal(t.arc.coins.w,105)
+ assert(go(t,'w','e2','e4'));assert(playArc(t,'w',{reroll:true}));assert(playArc(t,'w',{place:3}));assert(playArc(t,'b',{place:0}));assert.deepEqual(t.arc.hands.w,[1,2,3])
+ ok(playArc(t,'w',{place:1}));assert.deepEqual(t.arc.hands.w,[1,id,3]);assert.equal(t.arc.coins.w,105);assert(playArc(t,'w',{place:0}))
+ ok(playArc(t,'w',{reroll:true}));assert.equal(t.arc.coins.w,65);ok(playArc(t,'w',{place:-1}));assert.deepEqual(t.arc.hands.w,[1,id,3]);assert.equal(t.arc.coins.w,75)
+ assert(playArc(t,'b',{reroll:true}));ok(go(t,'w','e2','e4'))
+ // With preget the enemy may move while the card is still in the air
+ const s={arc:initial(false,false,true),moves:[]};s.arc.coins={w:100,b:100};s.arc.hands={w:[1,2],b:[3]};ok(go(s,'w','e2','e4'));ok(playArc(s,'w',{reroll:true}));ok(go(s,'b','e7','e5'));assert(publicArc(s,'w').drawn!=null);assert(go(s,'w','d2','d4'));ok(playArc(s,'w',{place:-1}));ok(go(s,'w','d2','d4'))
+ for(const side of 'wb'){const p=publicArc({arc:initial(true),moves:[]},side);assert.equal(p.bets.choices.length,3,'bets from the first turn')}
+ console.log('Bought cards passed')
 }

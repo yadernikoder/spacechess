@@ -171,13 +171,22 @@ console.log('Rules over the server passed')
  console.log('Preget over the server passed')
 }
 
-{// The dealer serves whoever pays first, whoever's turn it is and whatever the clock says
+{// The dealer stops both clocks, serves whoever pays first, and leaves when both are out or time is up
+ const real=Date.now;let ahead=0;Date.now=()=>real()+ahead
  const g=await call('w','create',{arcana:true,seconds:300});code=g.code;await call('b','join')
- const s=JSON.parse(row.state);s.arc.market={n:10,left:4,cards:[{id:3,price:40},{id:22,price:25},{id:8,price:20}]};s.arc.coins={w:100,b:100};row.state=JSON.stringify(s)
- const b=await call('b','move',{ply:7,buy:0,market:10});assert(!b.error,b.error);assert.equal(b.arc.coins,60);assert(b.arc.hand.includes(3));assert(b.arc.dueIn===undefined);assert.equal(b.clock.w,300000)
- assert.equal((await call('w','move',{ply:0,buy:0,market:10})).error,'Already sold');assert(!(await call('w','move',{ply:0,buy:1,market:10})).error)
+ const s=JSON.parse(row.state);s.arc.moved={w:9,b:9};s.arc.coins={w:100,b:100};row.state=JSON.stringify(s)
+ await call('w','move',{ply:0,move:{from:'e2',to:'e4'}});ahead+=5000;const o=await call('b','move',{ply:1,move:{from:'e7',to:'e5'}});assert(o.arc.market,o.error);assert.equal(o.clock.start,0);assert(o.clock.b<=295000)
+ ahead+=9000;const q=await call('w','poll');assert(q.arc.market.endsIn<23000);assert.equal(q.clock.start,0);assert((await call('w','move',{ply:2,move:{from:'d2',to:'d4'}})).error)
+ const card=q.arc.market.cards[0],b=await call('b','move',{ply:7,buy:0,market:10,swap:0});assert(!b.error,b.error);assert.equal(b.arc.coins,100-card.price);assert(b.arc.hand.includes(card.id))
+ assert.equal((await call('w','move',{ply:2,buy:0,market:10})).error,'Already sold');assert(!(await call('w','move',{ply:2,out:true,market:10})).error);assert((await call('b','poll')).arc.market.out.w)
+ ahead+=25000;const z=await call('b','poll');assert(!z.arc.market);assert(z.clock.start>0);assert.equal(z.clock.w,q.clock.w,'no time was lost');assert.equal(z.arc.ply,2)
+ ahead+=4000;const y=await call('w','move',{ply:2,move:{from:'d2',to:'d4'}});assert(!y.error,y.error);assert(y.clock.w<=q.clock.w-4000&&y.clock.w>q.clock.w-6000)
+ Date.now=real
+}
+{const g=await call('w','create',{arcana:true,seconds:300});code=g.code;await call('b','join')
+ const s=JSON.parse(row.state);s.arc.coins={w:100,b:100};row.state=JSON.stringify(s)
  const p=await call('b','move',{ply:0,bribe:1});assert(!p.error,p.error);assert.equal(typeof p.arc.peek.card,'number');const w=await call('w','poll');assert.equal(w.arc.peek.slot,1);assert.equal(w.arc.peek.card,undefined);assert.equal(w.arc.foeBet,undefined)
  assert.equal((await call('b','peek',{slot:11})).ok,true);assert.equal((await call('w','poll')).gaze,11);assert((await call('b','peek',{slot:7})).error)
- const m=await call('w','move',{ply:0,move:{from:'e2',to:'e4'}});assert(!m.error,m.error);assert(m.clock.w<300000)
+ const m=await call('w','move',{ply:0,move:{from:'e2',to:'e4'}});assert(!m.error,m.error);assert(m.clock.w<=300000)
  console.log('Dealer and bribe over the server passed')
 }
