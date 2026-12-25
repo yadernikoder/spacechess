@@ -84,7 +84,7 @@ const go=(s,side,from,to,slots=[])=>playArc(s,side,{slots,move:{from,to}})
 }
 {// Golden king: any piece may move, no eating next turn, then the danger is real again.
  const s=table('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',[],[GOLDEN]);go(s,'w','a1','a8')
- s.arc.hands.b=[GOLDEN];assert(go(s,'b','h7','h6'))
+ s.arc.hands.b=[GOLDEN];assert.equal(go(structuredClone(s),'b','h7','h6'),undefined)
  assert.equal(playArc(s,'b',{use:0}),undefined);assert.equal(publicArc(s,'w').shield,'b')
  assert.equal(go(s,'b','f7','f6'),undefined)
  s.arc.hands.w=[];assert(go(s,'w','a8','g8'),'protected')
@@ -628,4 +628,15 @@ console.log('Random starts passed')
  const any=l=>l[Math.floor(Math.random()*l.length)];let two=0
  for(let g=0;g<60;g++){const t=table(null,[],[]);for(let n=0;n<60&&!t.end;n++){const a=t.arc,side=load(a.fen).turn();a.discard=false;delete a.offer;delete a.market;delete a.drawn;delete a.burner;if(!a.encore)a.hands={w:[],b:[],[side]:any([[DOUBLE,B],[any([0,2,3,4,5,6,EQUALS]),B]])};const bd=load(a.fen),c=situation(bd,a.hands[side],context(a,side));two+=!!a.encore;let l=a.encore?[]:options(bd,a.hands[side],c),slots=[0,1];if(!l.length){l=options(bd,null,c);slots=[]}if(!l.length)break;const m=any(l);ok(playArc(t,side,{slots,move:{from:m.from,to:m.to,promotion:m.promotion}}))}}
  assert(two);console.log('Boomerang combos passed',{two,think:!!think})
+}
+{// Mated with a card that could save him: he may still move anything, Hungry or not
+ const {HUNGRY}=await import('./src/cards.mjs'),ok=e=>assert.equal(e,undefined),F='R3kn2/2R5/8/5P2/1n2P3/2N2N2/1PP2PP1/2B1K3 b - - 2 18'
+ for(const rule of [{id:HUNGRY,left:3},null]){
+  const make=()=>{const s=table(F,[],[3,6,4,20,1]);s.moves=['--'];if(rule)s.arc.rule={b:{...rule}};return s},s=make(),b=load(F),c=situation(b,s.arc.hands.b,context(s.arc,'b')),l=options(b,null,c).map(m=>m.from+m.to)
+  assert(c.trapped);assert(l.includes('f8e6')&&l.includes('e8e7')&&l.includes('b4c2')&&l.length>8,l.join())
+  ok(go(make(),'b','f8','e6'));const t=make();ok(go(t,'b','b4','b8',[2,0]));assert.equal(load(t.arc.fen).get('b8').type,'n')
+  // Left in check, the king can be eaten.
+  const e=make();ok(go(e,'b','f8','e6'));assert(options(load(e.arc.fen),null,situation(load(e.arc.fen),[],context(e.arc,'w'))).some(m=>m.crown))
+ }
+ console.log('Trapped with a way out passed')
 }

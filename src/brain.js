@@ -152,6 +152,8 @@ export async function think(arc,side,level,fish,blind){
  }
  const stake=Math.max(best?.score??-99999,bestCard?.score??-99999)
  if(golden>=0&&(now.trapped||!plain.length||stake<-450))return {use:golden}
+ // A card that saves the king beats any other move.
+ if(now.trapped&&bestCard)return send(bestCard.slots,bestCard.m)
  if(spell(REDO)>=0&&(!best||now.free&&!arc.shield))return {use:spell(REDO)}
  if(spell(COIN)>=0&&!board.inCheck()&&best&&Math.abs(best.score)<9000&&(best.score<-180||Math.random()<.14))return {use:spell(COIN)}
  if(bestCard&&(!best||bestCard.score>best.score+25-skill.slack))return send(bestCard.slots,bestCard.m)

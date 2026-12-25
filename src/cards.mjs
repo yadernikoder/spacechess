@@ -155,10 +155,10 @@ export function canPlay(board,hand,slots=[],ctx={},rescue=false){
  if(ids.length&&options(board,ids,ctx).length)return true
  return extensions(hand,slots).some(i=>canPlay(board,hand,[...slots,i],ctx,rescue))
 }
-// A trapped king gets one free move before he can be eaten. A golden one moves freely too.
+// A trapped king gets one free move before he can be eaten, even if a card could save him. A golden one moves freely too.
 export function situation(board,hand,ctx={}){
  const side=board.turn(),guarded=!!ctx.bonus||!!ctx.shield&&ctx.shield!==side,base={...ctx,guarded,free:ctx.shield===side}
- const trapped=!base.free&&board.inCheck()&&!options(board,null,base).length&&!canPlay(board,hand,[],base,true)
+ const trapped=!base.free&&board.inCheck()&&!options(board,null,base).length
  return trapped?{...base,free:true,trapped}:base
 }
 // Every move of the side to play, ignoring the safety of its own king.
@@ -327,7 +327,8 @@ function obey(board,id,list,ctx){
  }
  const bites=m=>m.crown||eats(board,m).some(s=>board.get(s).color!==color)
  let kept=list.filter(fine)
- if(law.hungry&&(id==null?kept:options(board,null,{...ctx,law:{...law,hungry:false}})).some(bites))kept=kept.filter(bites)
+ // Nobody thinks of food while his king is trapped.
+ if(law.hungry&&!ctx.trapped&&(id==null?kept:options(board,null,{...ctx,law:{...law,hungry:false}})).some(bites))kept=kept.filter(bites)
  return id==null&&!kept.length?list:kept
 }
 // What a turn costs him: a king that stands in the wrong company, and men on foreign ground.
