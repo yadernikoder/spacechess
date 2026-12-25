@@ -35,6 +35,7 @@ console.log('Card rules passed')
 import {load,situation,canPlay,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN} from './src/cards.mjs'
 import {initial,playArc,publicArc,context} from './server/arcana.mjs'
 const table=(fen,w=[],b=[],timed)=>{const s={arc:{...initial(timed),hands:{w,b}},moves:[]};if(fen)s.arc.fen=fen;return s}
+(await import('./server/arcana.mjs')).house.lots=0
 const shoo=s=>{const m=s.arc.market;if(m)for(const c of ['w','b'])if(s.arc.market)playArc(s,c,{out:true,market:m.n})}
 const go=(s,side,from,to,slots=[])=>playArc(s,side,{slots,move:{from,to}})
 {// Redo: back one full move, card spent, same side to play.
@@ -142,7 +143,7 @@ console.log('Coin passed')
  assert(playArc(s,'w',{use:0}),'must pick');assert(playArc(s,'w',{use:0,pick:3}));assert.deepEqual(s.arc.hands.w,[SABOTAGE,YOINK])
  assert.equal(playArc(s,'w',{use:0,pick:1}),undefined);assert.deepEqual(s.arc.hands,{w:[YOINK],b:[1,3]})
  assert.equal(playArc(s,'w',{use:0,pick:1}),undefined);assert.deepEqual(s.arc.hands,{w:[3],b:[1]})
- const got=new Set();for(let i=0;i<200;i++){const t=table(null,[SABOTAGE],[1,2,3]);playArc(t,'w',{use:0,pick:0});got.add(t.arc.cast.slot)};assert.equal(got.size,3,'hidden hands ignore a pick')
+ const got=new Set();for(let i=0;i<60;i++){const t=table(null,[SABOTAGE],[1,2,3]);playArc(t,'w',{use:0});got.add(t.arc.cast.slot)};assert.equal(got.size,3,'no pick, any card')
  for(let i=0;i<3000;i++)assert.notEqual(draw([],undefined,true)[0],FISH)
 }
 console.log('Equals, Yoink, Sabotage and Double passed')
@@ -255,7 +256,7 @@ console.log('Random starts passed')
  assert.deepEqual([0,1,2].map(rollPrice),[20,40,60])
  t=table(null,[1,2,3],[]);assert(playArc(t,'w',{reroll:0}),'broke');t.arc.coins={w:125,b:0}
  for(const [i,left] of [[0,105],[1,65],[1,5]]){const was=[...t.arc.hands.w];ok(playArc(t,'w',{reroll:i}));assert.equal(t.arc.coins.w,left);assert.notEqual(t.arc.hands.w[i],was[i]);assert.equal(t.arc.hands.w.length,3)}
- assert(playArc(t,'w',{reroll:0}));assert(playArc(t,'b',{reroll:0}));assert(playArc(t,'w',{reroll:9}));t.arc.coins.w=50;ok(go(t,'w','e2','e4'));t.arc.discard=false;ok(go(t,'b','e7','e5'));t.arc.discard=false;assert.equal(publicArc(t,'w').price,20);ok(playArc(t,'w',{reroll:0}));assert.equal(t.arc.coins.w,30)
+ assert(playArc(t,'w',{reroll:0}));assert(playArc(t,'w',{reroll:9}));t.arc.coins.w=50;ok(go(t,'w','e2','e4'));t.arc.discard=false;ok(go(t,'b','e7','e5'));t.arc.discard=false;assert.equal(publicArc(t,'w').price,20);ok(playArc(t,'w',{reroll:0}));assert.equal(t.arc.coins.w,30)
  // A ban alone never ends the game
  t=table('7k/8/8/8/8/p7/P7/K6R w - - 0 1',[],[]);t.arc.rule={w:{id:BAN,piece:'r',left:3}};t.arc.fen='7k/8/8/8/8/1q6/8/K6R b - - 0 1';ok(go(t,'b','h8','g8'));assert(!t.end)
  let taken=0
@@ -367,7 +368,7 @@ console.log('Random starts passed')
   while(!t.end&&n++<220){shoo(t);const a=t.arc,side=actor(a),foe=side==='w'?'b':'w',me=publicArc(t,side),any=l=>l[Math.random()*l.length|0]
    assert.equal(t.moves.length%2?'b':'w',load(a.fen).turn(),'parity');assert(a.hands.w.length<6&&a.hands.b.length<6);assert.equal(!!a.discard,!!a.burner)
    if(a.due&&Math.random()<.2){assert(expire(t,a.due+1000));continue}
-   if(!a.burner&&publicArc(t,foe).rolls&&a.coins?.[foe]>=me.price&&a.hands[foe].length&&Math.random()<.3){ok(playArc(t,foe,{reroll:0}));rolls++;continue}
+   if(!a.burner&&publicArc(t,foe).rolls&&a.coins?.[foe]>=publicArc(t,foe).price&&a.hands[foe].length&&Math.random()<.3){ok(playArc(t,foe,{reroll:0}));rolls++;continue}
    if(me.offer&&!a.burner){ok(playArc(t,side,{rule:Math.random()<.8}));continue}
    if(a.burner){burns++;if(me.coins>=me.skipPrice&&Math.random()<.5){skips++;ok(playArc(t,side,{skip:true}))}else ok(playArc(t,side,{discard:0}));continue}
    const board=load(me.fen,me.pits),ctx=situation(board,me.hand,me),spells=me.hand.map((_,i)=>i).filter(i=>deck[me.hand[i]][1]==='*'&&canPlay(board,me.hand,[i],ctx)),plays=[]
@@ -463,7 +464,7 @@ console.log('Random starts passed')
  assert(go(t,'w','e2','e4'));assert(playArc(t,'w',{reroll:true}));assert(playArc(t,'w',{place:3}));assert(playArc(t,'b',{place:0}));assert.deepEqual(t.arc.hands.w,[1,2,3])
  ok(playArc(t,'w',{place:1}));assert.deepEqual(t.arc.hands.w,[1,id,3]);assert.equal(t.arc.coins.w,105);assert(playArc(t,'w',{place:0}))
  ok(playArc(t,'w',{reroll:true}));assert.equal(t.arc.coins.w,65);ok(playArc(t,'w',{place:-1}));assert.deepEqual(t.arc.hands.w,[1,id,3]);assert.equal(t.arc.coins.w,75)
- assert(playArc(t,'b',{reroll:true}));ok(go(t,'w','e2','e4'))
+ ok(go(t,'w','e2','e4'))
  // With preget the enemy may move while the card is still in the air
  const s={arc:initial(false,false,true),moves:[]};s.arc.coins={w:100,b:100};s.arc.hands={w:[1,2],b:[3]};ok(go(s,'w','e2','e4'));ok(playArc(s,'w',{reroll:true}));ok(go(s,'b','e7','e5'));assert(publicArc(s,'w').drawn!=null);assert(go(s,'w','d2','d4'));ok(playArc(s,'w',{place:-1}));ok(go(s,'w','d2','d4'))
  for(const side of 'wb'){const p=publicArc({arc:initial(true),moves:[]},side);assert.equal(p.bets.choices.length,3,'bets from the first turn')}
@@ -498,4 +499,20 @@ console.log('Random starts passed')
  t=table(null,[22],[3]);ok(playArc(t,'w',{use:0}));assert.deepEqual(t.arc.hands.b,[103]);assert.deepEqual(publicArc(t,'b').hand,[3]);assert(playArc(table(null,[22],[]),'w',{use:0}))
  t=table(null,[22,6],[24]);ok(playArc(t,'w',{use:0}));ok(playArc(t,'b',{use:0}));assert(t.arc.cast.fizz);assert(!t.arc.hands.b.length)
  console.log('Pairs passed')
+}
+
+{// Hidden cards: reroll whenever you like, both at once, each at his own price
+ const ok=e=>assert.equal(e,undefined),t=table(null,[1,2],[3,4]);t.arc.open=false;t.arc.coins={w:100,b:100}
+ ok(playArc(t,'b',{reroll:true}));assert.equal(publicArc(t,'b').price,40);assert.equal(publicArc(t,'w').price,20);ok(playArc(t,'w',{reroll:true}));assert(publicArc(t,'w').drawn!=null&&publicArc(t,'b').drawn!=null)
+ ok(playArc(t,'b',{place:0}));ok(playArc(t,'w',{place:-1}));ok(go(t,'w','e2','e4'));ok(playArc(t,'w',{reroll:true}));assert.equal(t.arc.coins.w,70);ok(playArc(t,'w',{place:1}))
+ const o=table(null,[1],[3]);o.arc.open=true;o.arc.coins={w:50,b:50};assert(playArc(o,'b',{reroll:true}),'open hands wait for their turn')
+ console.log('Reroll any time passed')
+}
+
+{// Two equal bids cannot stand
+ const ok=e=>assert.equal(e,undefined),t=table(null,[1],[3]);t.arc.coins={w:50,b:36};t.arc.market={n:10,ends:Date.now()+30000,out:{},cards:[],lot:5,bids:{}}
+ ok(playArc(t,'w',{bid:30,market:10}));ok(playArc(t,'b',{bid:30,market:10}));assert(t.arc.market);assert.equal(publicArc(t,'b').market.floor,31);assert.equal(publicArc(t,'w').market.floor,undefined);assert(playArc(t,'b',{bid:20,market:10}))
+ const e0=t.arc.market.ends=Date.now()+9000;ok(playArc(t,'b',{bid:31,market:10}));assert(t.arc.market.ends-e0===2000,'two more seconds');ok(playArc(t,'w',{bid:33,market:10}));ok(playArc(t,'b',{bid:35,market:10}));ok(playArc(t,'w',{out:true,market:10}));ok(playArc(t,'b',{out:true,market:10}));assert.equal(t.arc.sold.winner,'b');assert.deepEqual(t.arc.hands.b,[3,5]);assert.equal(t.arc.coins.b,1)
+ const s=t.arc.stir?.n||0;t.arc.open=false;ok(playArc(t,'w',{reroll:true}));assert.equal(publicArc(t,'b').stir.slot,undefined);ok(playArc(t,'w',{place:0}));assert.equal(publicArc(t,'b').stir.slot,0);assert.equal(t.arc.stir.n,s+2)
+ console.log('Equal bids and rerolls seen passed')
 }

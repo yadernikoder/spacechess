@@ -6,7 +6,7 @@ import {SQUARES} from '../chess.js'
 import {Piece,Ghost,Sky as Scenery} from './art'
 import {Table,TRAVEL,GATES,SLASH,extra} from './Table'
 import Auction,{Sold} from './Auction'
-import {Inks,backVars,pieceVars,worn,Brook} from './looks'
+import {GLOVES,Inks,backVars,pieceVars,worn,Brook} from './looks'
 import {Sword} from './Locker'
 import {Face,Back,Reverse,hues,label} from './Card'
 import Cast,{FLY} from './Cast'
@@ -78,13 +78,23 @@ function Feeling({mood}){
  const bits={1:['😂','HA','😂','HA','😂'],2:['💧','💦','💧','😰','💧'],3:['💥','👊','💢','💥','💢']}[mood.kind]
  return <span className="aFeel" key={mood.n} aria-hidden="true">{bits.map((b,i)=><i key={i} style={{'--x':(i-2)*42+'px','--y':(mood.kind===2?28:-34)-Math.abs(2-i)*-9+'px','--w':i*.09+'s'}}>{b}</i>)}</span>
 }
-// The book he is holding, as seen from across the table: covers towards you, pages turning.
-const Reading=({combos})=><div className={'aReads'+(combos?' combos':'')} aria-hidden="true"><i/><i/><u/><u/><b/></div>
-function Rival({reading,count,gaze,pic,color,thinking,mood,hand,grab,tint,due,held,shown,skin}){
+// The book he is holding, seen from across the table: its covers face you, the pages turn on his side.
+function Reading({combos,glove}){
+ const [light,dark,shade]=GLOVES[glove]||GLOVES[''],[a,b,c]=combos?['#2b4f90','#14284f','#a9ccf2']:['#a12b4a','#561329','#ecc98f']
+ const hand=side=><g transform={side<0?undefined:'matrix(-1 0 0 1 240 0)'}>{[0,1,2,3].map(i=><g key={i}><rect x={-2+[4,0,1,6][i]} y={56+i*19} width={[34,40,38,30][i]} height="18" rx="9" fill={light} stroke="#0a0418" strokeWidth="4"/><path d={`M${8+[4,0,1,6][i]} ${70+i*19}h${[16,22,20,12][i]}`} stroke={shade} strokeWidth="3.500" strokeLinecap="round" opacity=".7"/></g>)}<path d="M-6 50Q-26 60 -26 96Q-26 134 -4 142L6 136V56Z" fill={dark} stroke="#0a0418" strokeWidth="4" strokeLinejoin="round"/></g>
+ return <div className="aReads" aria-hidden="true"><svg viewBox="-30 -26 300 190">
+  <path d="M16 28L118 14V130L16 140Z" fill="#e3cd9c" stroke="#0a0418" strokeWidth="4" strokeLinejoin="round"/><path d="M224 28L122 14V130L224 140Z" fill="#d4bb86" stroke="#0a0418" strokeWidth="4" strokeLinejoin="round"/>
+  <g className="readLeaf"><path d="M120 12Q166 -14 216 2V120H120Z" fill="#fff4d8" stroke="#0a0418" strokeWidth="3.500" strokeLinejoin="round"/></g>
+  {[-1,1].map(k=><g key={k} transform={k<0?undefined:'matrix(-1 0 0 1 240 0)'}><path d="M8 40L114 26V146L8 152Z" fill={k<0?a:b} stroke="#0a0418" strokeWidth="5" strokeLinejoin="round"/><path d="M20 51L104 40V135L20 141Z" fill="none" stroke={c} strokeWidth="3"/></g>)}
+  <path d="M111 24H129V148H111Z" fill={b} stroke="#0a0418" strokeWidth="4"/><path d="M113 44H127M113 128H127" stroke={c} strokeWidth="4"/>
+  {combos?<g transform="translate(66 92)">{[-16,0,16].map((r,i)=><rect key={r} x="-10" y="-20" width="20" height="30" rx="3" transform={`rotate(${r} 0 26)`} fill={['#5a86c8','#8fb6ea','#e4f0ff'][i]} stroke="#0a1430" strokeWidth="3"/>)}</g>:<path d="M74 72A24 24 0 1 0 90 108A20 20 0 0 1 74 72" fill={c}/>}
+  {hand(-1)}{hand(1)}</svg></div>
+}
+function Rival({glove,reading,count,gaze,pic,color,thinking,mood,hand,grab,tint,due,held,shown,skin}){
  const [turned,flip]=useState(null),[near,approach]=useState(null)
  const at=!reading&&gaze>=0&&gaze%10<count?count-1-gaze%10:-1,middle=(count-1)/2
  return <div className={'aRival'+(reading?' reading':'')+(at>=0?' peering':'')+(held?' holding':'')+(thinking?' thinking':'')} aria-hidden={hand?undefined:true} style={{...skin,'--look':at<0?0:(at-middle)/Math.max(1,middle||1)}}>
- <div className="aHead"><div key={mood?.n} className={'aPic'+(mood?' feel'+mood.kind:'')}>{pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>}</div>{due&&<Fuse due={due} foe/>}</div>{reading>0&&<Reading key={reading} combos={reading===21}/>}<Feeling mood={mood}/>
+ <div className="aHead"><div key={mood?.n} className={'aPic'+(mood?' feel'+mood.kind:'')}>{pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>}</div>{due&&<Fuse due={due} foe/>}</div>{reading>0&&<Reading key={reading} combos={reading===21} glove={glove}/>}<Feeling mood={mood}/>
  <div className={'aBacks'+(hand?' open':'')+(grab?' grab':'')} style={{'--hue':tint}} data-grab={grab?'':undefined} onClick={()=>{if(grab&&!hand&&!grab.each)grab()}}>{hand?hand.map((_,k)=>{
   // He holds his cards facing the other way, so his first card is on your right.
   const i=k,slot=hand.length-1-k,id=hand[slot]
@@ -175,7 +185,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  // An auction that just ended is shown before anything else goes on.
  const soldN=raw.sold?.n||0,[soldHeard,hearSold]=useState(soldN),unveiling=soldN>soldHeard&&!end
  useEffect(()=>{if(soldN<=soldHeard)return;const t=setTimeout(()=>hearSold(soldN),calm()?1800:3700);return ()=>clearTimeout(t)},[soldN])
- const risen=end||raw.market||unveiling?null:arc?raw.drawn!=null?{color:owner,id:raw.drawn}:null:raw.drawn?{color:raw.drawn.side,id:raw.drawn.id}:null
+ const risen=end||raw.market||unveiling?null:arc?raw.drawn!=null?{color:owner,id:raw.drawn}:null:(()=>{const c=[owner,owner==='w'?'b':'w'].find(c=>raw.drawn?.[c]!=null);return c?{color:c,id:raw.drawn[c]}:null})()
  const nopeReady=!!state.nope&&!risen&&!raw.market&&!end&&!busy&&!tossing&&(!arc||room.ready)
  const lead=(played.length||undone)&&!calm()?FLY+Math.max(0,played.length-1)*STAGGER+540:last&&!calm()?REACH:0
  const hue=slots.length?hues[hand[slots.at(-1)]]:null
@@ -381,6 +391,19 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   el.animate([{opacity:0},{opacity:0}],{duration:start+240,fill:'backwards'})
   hands.current?.('far',[{t:start,at:()=>{const p=at();return p&&{x:p.x+innerWidth*.16,y:p.y-30}},pose:'pinch',prop:'card'},{t:start+240,at,pose:'pinch',prop:'card'},{t:start+350,at,pose:'open'}])
  },[rivals,ply])
+ // He rerolls: a card comes off the deck, then one in his fan burns and the new one takes its place.
+ const stirN=useRef(raw.stir?.n||0)
+ useLayoutEffect(()=>{
+  const v=raw.stir;if(!v||v.n===stirN.current)return
+  stirN.current=v.n
+  if(!arc||v.side===owner)return
+  const backs=[...document.querySelectorAll('.aBacks>[data-slot]')],size=document.querySelector('.aDeck')?.offsetWidth/.72||150,deckAt=centre(document.querySelector('.aDeck')),head=centre(document.querySelector('.aHead')),above={x:head.x+size*1.15,y:head.y+size*.35}
+  if(v.slot==null){sfx('coins');sfx('draw',160);if(!calm())grabbed({key:++counter.current,id:0,color:v.side,from:{...deckAt,scale:.72},to:{...above,scale:.62},delay:60,shown:false});return}
+  const el=backs.find(b=>Number(b.dataset.slot)===v.slot),p=el?centre(el):above
+  sfx('burn',140);if(calm())return
+  conjure(l=>[...l,{key:++counter.current,id:-1,color:v.side,from:{...p,scale:.6,tilt:180},to:{x:p.x,y:p.y+size*.9,size:size*.5}}])
+  if(el){el.animate([{transform:'translateY(-90%) scale(.7) rotate(-14deg)',opacity:0},{transform:'translateY(6%) scale(1.12)',opacity:1,offset:.7},{transform:'none',opacity:1}],{duration:520,delay:330,fill:'backwards',easing:'ease-out'});ring(p.x,p.y,'#ffd866',size*.8,330,.6)}
+ },[raw.stir?.n])
  // Emotes arrive as a number that changes each time; its last digit says which one.
  const [feelings,feel]=useState({}),heard=useRef(room?.emote??0),moodAt=useRef(0)
  // Emotes that need a hand rather than a face.
@@ -558,10 +581,9 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(!calm()&&p){gesture(buyer,snapAt(buyer,{x:p.x,y:p.y}));conjure(l=>[...l,{key:++counter.current,id:c.id,color:buyer,from:p}])}
   if(arc)send('move',body);else localMove(body,buyer)
  }
- // On one device the players bid one after the other.
- const bidder=!arc&&raw.market?.bids?raw.market.bids[owner]==null?owner:owner==='w'?'b':'w':owner
- const placeBid=n=>{const body={bid:n,market:stock.current.n};if(arc)send('move',body);else localMove(body,bidder)}
- const seating=me=>[me,me==='w'?'b':'w'].map(c=>({color:c,name:who(c),coins:c===owner?position.coins:arc?position.foeCoins:c===me?raw.coins?.[c]||0:undefined,banned:(c===owner?position.rule:arc?null:raw.rule?.[c])?.id===CHESS}))
+ // On one device each player bids from his own side of the table.
+ const placeBid=n=>{const body={bid:n,market:stock.current.n};if(arc)send('move',body);else localMove(body,buyer)}
+ const seating=me=>[me,me==='w'?'b':'w'].map(c=>({color:c,name:who(c),coins:c===owner?position.coins:arc?position.foeCoins:c===me?raw.coins?.[c]||0:undefined,mine:!arc||c===owner,banned:(c===owner?position.rule:arc?null:raw.rule?.[c])?.id===CHESS}))
  const leaveShop=c=>{const body={out:true,market:stock.current.n};if(arc)send('move',body);else{localMove(body,c);serve(c==='w'?'b':'w')}}
  const sales=useRef(position.market)
  useLayoutEffect(()=>{
@@ -774,7 +796,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  <button aria-label="Books" onClick={()=>read(true)}><BookOpen/></button>
  <button aria-label="Card stats" onClick={()=>openStats(true)}><ChartColumn/></button>
  {arc?room.ready&&!end&&<button disabled={busy} onClick={()=>confirm('Resign this game?')&&send('resign')}>Resign</button>:<button onClick={()=>{if(confirm('Restart this match?'))location.reload()}}>Restart</button>}</span></div>
- {(!arc||room.ready)&&<Rival skin={backVars(skins[arc?top:owner==='w'?'b':'w'].back)} due={due&&!end&&mover!==owner?due:null} held={gaze>=10&&gaze<20} reading={gaze>=20&&!end?gaze:0} shown={known} grab={reach&&!locked?release:null} tint={hue} hand={enemyHand} count={rivalCount} gaze={gaze} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
+ {(!arc||room.ready)&&<Rival glove={skins[arc?top:owner==='w'?'b':'w'].glove} skin={backVars(skins[arc?top:owner==='w'?'b':'w'].back)} due={due&&!end&&mover!==owner?due:null} held={gaze>=10&&gaze<20} reading={gaze>=20&&!end?gaze:0} shown={known} grab={reach&&!locked?release:null} tint={hue} hand={enemyHand} count={rivalCount} gaze={gaze} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
  <div className="arcLayout">
  <div className="aSide"><Player name={who(top)} color={top} ms={clocks?.[top]} active={!end&&acting===top} twice={pair(top)} pic={room?.players?.[top]?.pic} blind={hidden} hush={hush(top)} mood={feelings[top]} feel={canFeel(top)?express(top):null} {...purse(top)}>{top===owner?<Bets bets={position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player>
  {(room||game).evaluation&&<div className="arcMeter" aria-label={'Material '+material}><div style={{width:(50+45*Math.tanh(material/6))+'%'}}/>{material!==0&&<b>{material>0?'+':''}{material}</b>}</div>}
@@ -819,8 +841,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  {stats&&<Stats close={()=>openStats(false)}/>}
  {decree&&<Decree key={decree.key} offer={decree.offer} hand={decree.hand} home={chair} effect={herald} answer={yes=>{answered.current=decree.key;answer(yes)}} done={()=>present(null)}/>}
  {coin&&<Coin key={coin.key} at={coin.at} side={coin.side} done={()=>toss(null)}/>}
- {risen&&<Drawn key={risen.id+':'+raw.rolls+':'+ply} id={risen.id} color={risen.color} hand={arc||risen.color===owner?hand:raw.hands[risen.color].map(look)} busy={busy} place={placeCard}/>}
- {stall&&stock.current?.lot!=null&&!stall.leaving&&<Auction key={'a'+stall.n+(arc?'':bidder)} market={arc?position.market||stock.current:{...publicArc(game,bidder).market||stock.current}} ends={lastEnds.current} busy={busy} buyer={arc?owner:bidder} bid={placeBid} seats={seating(arc?owner:bidder)}/>}
+ {risen&&<Drawn key={risen.id+':'+position.price+':'+ply} id={risen.id} color={risen.color} hand={arc||risen.color===owner?hand:raw.hands[risen.color].map(look)} busy={busy} place={placeCard}/>}
+ {stall&&stock.current?.lot!=null&&!stall.leaving&&<Auction key={'a'+stall.n} market={arc?position.market||stock.current:publicArc(game,buyer).market||stock.current} ends={lastEnds.current} busy={busy} buyer={buyer} choose={serve} leave={leaveShop} bid={placeBid} seats={seating(buyer)}/>}
  {unveiling&&<Sold sold={raw.sold} seats={seating(owner)}/>}
  {stall&&stock.current&&stock.current.lot==null&&<Market key={stall.n} market={stock.current} ends={lastEnds.current} leaving={stall.leaving} busy={busy} buyer={buyer} choose={serve} buy={deal3} burn={burnWare} leave={leaveShop} spots={wares}
   seats={[owner,rival].map(c=>({color:c,name:who(c),mine:!arc||c===owner,coins:c===owner?position.coins:arc?position.foeCoins:raw.coins?.[c]||0,hand:c===owner?hand:arc?null:raw.hands[c].map(look),banned:(c===owner?position.rule:arc?null:raw.rule?.[c])?.id===CHESS}))}/>}

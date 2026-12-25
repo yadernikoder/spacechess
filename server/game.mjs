@@ -55,7 +55,7 @@ export async function handleGame(db,id,body){
  turn=waited();elapsed=0;changed=true
  }
  // The dealer is first come, first served, whoever's turn it is.
- const loose=!!s.arc&&action==='move'&&(body.buy!=null||body.burn!=null||body.out!=null||body.bid!=null||body.place!=null),count=s.moves.length
+ const loose=!!s.arc&&action==='move'&&(body.buy!=null||body.burn!=null||body.out!=null||body.bid!=null||body.place!=null||body.reroll!=null),count=s.moves.length
  const timeout=t?.start&&elapsed>=t[turn]&&!s.end
  if(timeout||action==='move'||action==='resign'){
  if(!s.b||s.end||(!timeout&&!loose&&s.moves.length!==ply))return error('Game changed. Try again.')

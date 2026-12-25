@@ -11,7 +11,7 @@ const rest=ms=>new Promise(r=>setTimeout(r,ms))
 // Plays the part of the game server on this device, with the computer in the other chair.
 export default function Bot({open,stage}){
  const params=new URLSearchParams(location.search),level=levels[params.get('bot')]?Number(params.get('bot')):2
- const sales=useRef(0),watched=useRef(0),look0=useRef(worn()),tossed=useRef(0),brisk=useRef(false),table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
+ const limit=useRef({}),sales=useRef(0),watched=useRef(0),look0=useRef(worn()),tossed=useRef(0),brisk=useRef(false),table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
  if(!table.current){
   const seconds=Number(params.get('seconds')),ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
   table.current={arc:initial(ms>0,open||params.get('open')==='1',params.get('preget')==='1'),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',clock:ms?{w:ms,b:ms,start:Date.now()}:null}
@@ -79,11 +79,21 @@ export default function Bot({open,stage}){
    const cast=s.arc.cast
    if(cast?.id===COIN&&tossed.current!==cast.n){tossed.current=cast.n;await rest(TOSS+250);if(!live||s.end)return}
    if(s.arc.market){
-    const settled=()=>!s.arc.market||s.arc.market.out.b||s.arc.market.bids?.b!=null
-    if(settled())return
-    await rest(rand(3200,6500));if(!live||settled())return
-    const m=s.arc.market;if(m.lot!=null){const c=s.arc.coins?.b||0;act('b',{bid:s.arc.rule?.b?.id===CHESS?0:Math.min(c,Math.max(0,Math.round(askPrice(m.lot)*rand(.5,1.35)))),market:m.n});return}
-    act('b',shop({...s.arc,hands:{...s.arc.hands,b:s.arc.hands.b.map(real)}},'b')||{out:true,market:m.n})
+    if(s.arc.market.out.b)return
+    if(s.arc.market.lot!=null){
+     // He knows what the card is worth to him, starts lower and answers raises until he gets there.
+     const m=s.arc.market
+     if(limit.current.n!==m.n)limit.current={n:m.n,seen:0,most:s.arc.rule?.b?.id===CHESS?0:Math.min(s.arc.coins?.b||0,Math.round(askPrice(m.lot)*rand(.55,1.5)))}
+     const l=limit.current,have=m.bids.b||0,raised=m.times?.w||0
+     await rest(rand(have?1300:2600,have?3800:5200));if(!live||s.arc.market!==m||m.out.b)return
+     const least=Math.max(have+1,m.floor?.b||0)
+     if(least>l.most){act('b',{out:true,market:m.n});return}
+     if(!have||m.floor?.b||raised>l.seen){l.seen=raised;act('b',{bid:Math.min(l.most,Math.max(least,Math.round(have?have+rand(3,12):l.most*rand(.45,.8)))),market:m.n});return}
+     if(m.out.w)act('b',{out:true,market:m.n})
+     return
+    }
+    await rest(rand(3200,6500));if(!live||!s.arc.market||s.arc.market.out.b)return
+    const m=s.arc.market;act('b',shop({...s.arc,hands:{...s.arc.hands,b:s.arc.hands.b.map(real)}},'b')||{out:true,market:m.n})
     return
    }
    const shown=s.arc.sold?.n||0;if(shown>watched.current){watched.current=shown;await rest(GAVEL);if(!live||s.end)return}
@@ -138,7 +148,7 @@ export default function Bot({open,stage}){
    if(!live||s.end||turn()!=='b')return
    const a=s.arc
    if(a.market)return act('b',{out:true,market:a.market.n})
-   if(a.drawn?.side==='b')act('b',{place:-1})
+   if(a.drawn?.b!=null)act('b',{place:-1})
    if(a.offer?.b)return act('b',{rule:false})
    if(a.discard)return act('b',{discard:0})
    const list=options(load(a.fen,a.holes?.map(h=>h.square)),null,situation(load(a.fen,a.holes?.map(h=>h.square)),a.hands.b.map(real),context(a,'b'))).sort(()=>Math.random()-.5)

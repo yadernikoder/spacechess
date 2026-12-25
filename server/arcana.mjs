@@ -1,5 +1,5 @@
 import {Chess} from '../chess.js'
-import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,aims,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,LOTS,GAVEL,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
+import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,aims,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,LOTS,GAVEL,RAISE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
 // With preget every card is drawn at the end of one's own turn instead, in the open, so both start with three.
@@ -21,7 +21,8 @@ const foeOf=side=>side==='w'?'b':'w',turnOf=a=>a.fen.split(' ')[1]
 // Whoever is being waited for: usually the side to move, but with preget a full hand is settled right after the move.
 export const actor=a=>a.burner||turnOf(a)
 // Preget moves rerolling to the enemy's turn, before he answers.
-export const mayRoll=(a,side)=>a.preget?a.burner?side===a.burner:side!==turnOf(a)&&!!a.moved?.[side]:side===turnOf(a)
+// With hidden cards a player may reroll at any moment, even while the enemy thinks.
+export const mayRoll=(a,side)=>!a.open||(a.preget?a.burner?side===a.burner:side!==turnOf(a)&&!!a.moved?.[side]:side===turnOf(a))
 // The board as it stands, holes included.
 const at=(a,fen=a.fen)=>load(fen,a.holes?.map(h=>h.square))
 // The table as one side may know it. A ghost pawn is simply missing from the enemy's board.
@@ -36,14 +37,14 @@ export const context=(a,side=a.fen.split(' ')[1])=>({rival:a.hands[foeOf(side)].
  ice:a.ice?.side===a.fen.split(' ')[1]?a.ice.square:undefined,frost:a.ice?.square,chilled:!!a.ice,haunts:a.ghost?.side===side,ghost:a.ghost?.side===side?a.ghost:undefined,
  ban:a.rule?.[a.fen.split(' ')[1]]?.id===BAN&&a.fen.split(' ')[1]===side?a.rule[side].piece:undefined,nope:!!a.undo&&a.undo.color!==side,copy:a.played?.[foeOf(side)]})
 // Games that were under way when players could not yet have a pair each.
-const tidy=a=>{if(a.market&&!a.market.ends)delete a.market;if(a.portal){a.portals=[a.portal];delete a.portal}}
+const tidy=a=>{if(a.drawn?.side)a.drawn={[a.drawn.side]:a.drawn.id};if(a.market&&!a.market.ends)delete a.market;if(a.portal){a.portals=[a.portal];delete a.portal}}
 export function publicArc(s,side){
  tidy(s.arc)
  const a=s.arc,foe=a.hands[foeOf(side)],{last,discard,cast}=a,hidden=cast&&cast.color!==side&&secret(cast.id)&&!cast.bump&&!cast.fizz
  // The enemy's cards leave the server only when the host chose open hands. Secrets never do.
  const mine=a.rule?.[side],his=a.rule?.[foeOf(side)]
- return {...context(a,side),rev:a.rev||0,coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.rolls),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),last:last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
-  sold:a.sold,market:a.market&&{...a.market,...(a.market.bids?{bids:undefined,bid:a.market.bids[side],placed:{w:a.market.bids.w!=null,b:a.market.bids.b!=null}}:{}),ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],drawn:a.drawn?.side===side&&!a.market?a.drawn.id:undefined,
+ return {...context(a,side),rev:a.rev||0,coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.spins?.[side]),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),last:last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
+  sold:a.sold,stir:a.stir,market:a.market&&{...a.market,...(a.market.bids?{bids:undefined,floor:a.market.floor?.[side],bid:a.market.bids[side],times:{w:0,b:0,...a.market.times}}:{}),ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],drawn:a.market?undefined:a.drawn?.[side],
   rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color}:cast,ply:s.moves.length}
 }
 const full={w:'White',b:'Black'}
@@ -74,6 +75,8 @@ function propose(a,side){
  return id===BAN&&kinds.length>1?{id,piece:kinds[Math.floor(Math.random()*kinds.length)]}:{id:id===BAN?MUDDLE:id}
 }
 // Three different cards slide onto the table, each with its own price.
+// How often the dealer holds an auction. The checks turn it off.
+export const house={lots:LOTS}
 function visit(a){
  const rounds=Math.min(a.moved.w,a.moved.b)
  if(!rounds||rounds%VISIT||a.marketed===rounds)return
@@ -81,7 +84,7 @@ function visit(a){
  while(ids.size<3)ids.add(draw([],undefined,a.timed,a.open)[0])
  a.marketed=rounds
  // Now and then he brings a single card and takes sealed bids for it.
- if(Math.random()<LOTS){a.market={n:rounds,ends:Date.now()+HAGGLE+ARRIVE,out:{},cards:[],lot:[...ids][0],bids:{}};return}
+ if(Math.random()<house.lots){a.market={n:rounds,ends:Date.now()+HAGGLE+ARRIVE,out:{},cards:[],lot:[...ids][0],bids:{}};return}
  a.market={n:rounds,ends:Date.now()+HAGGLE+ARRIVE,out:{},cards:[...ids].map(id=>({id,price:askPrice(id)}))}
 }
 // He packs up once both are out, once everything is gone, or when his patience is.
@@ -92,26 +95,32 @@ function pack(s){
  delete a.market
  wind(s)
 }
-// The higher bid pays and takes the card. Equal bids leave it with the dealer.
+// The higher bid pays and takes the card. If nobody bids, the dealer keeps it.
 function hammer(s){
  const a=s.arc,{lot:id,n}=a.market,bids={w:a.market.bids.w||0,b:a.market.bids.b||0},winner=bids.w===bids.b?null:bids.w>bids.b?'w':'b'
  if(winner){
   earn(a,winner,-bids[winner]);delete a.undo
   if(a.hands[winner].length<5)a.hands[winner]=[...a.hands[winner],id]
-  else{settleDrawn(a,winner,-1);a.drawn={side:winner,id}}
+  else{settleDrawn(a,winner,-1);a.drawn={...a.drawn,[winner]:id}}
  }
  a.sold={n:(a.sold?.n||0)+1,round:n,id,bids,winner}
  pack(s)
  if(a.due)a.due+=GAVEL
 }
-function offerBid(s,side,{bid,out,market:n}){
- const a=s.arc,m=a.market,sum=out?0:bid
- if(!Number.isInteger(sum))return 'The dealer is here'
- if(m.n!==n||m.bids[side]!=null)return 'Your bid is in'
- if(sum<0||sum>(a.coins?.[side]||0))return 'Not enough bishoops'
- if(sum&&a.rule?.[side]?.id===CHESS)return 'No cards under this rule'
- m.bids={...m.bids,[side]:sum}
- if(m.bids.w!=null&&m.bids.b!=null)hammer(s)
+// Raise as often as you like until time runs out or both have had enough. Every raise buys two more seconds.
+function offerBid(s,side,{bid:sum,out,market:n}){
+ const a=s.arc,m=a.market,foe=foeOf(side)
+ if(!out&&!Number.isInteger(sum))return 'The dealer is here'
+ if(m.n!==n||m.out[side])return 'You are out'
+ if(out){m.out[side]=true;if(m.out[foe])hammer(s);return}
+ // Two equal bids cannot stand. Whoever comes second goes at least one higher.
+ const least=Math.max((m.bids[side]||0)+1,m.floor?.[side]||0)
+ if(sum<least)return 'Bid at least '+least
+ if(sum>(a.coins?.[side]||0))return 'Not enough bishoops'
+ if(a.rule?.[side]?.id===CHESS)return 'No cards under this rule'
+ if(sum===m.bids[foe]){m.floor={...m.floor,[side]:sum+1};return}
+ m.bids={...m.bids,[side]:sum};m.times={...m.times,[side]:(m.times?.[side]||0)+1}
+ const now=Date.now();m.ends=Math.min(Math.max(m.ends,now)+RAISE,now+HAGGLE)
 }
 function haggle(s,side,body){
  if(s.arc.market.lot!=null)return offerBid(s,side,body)
@@ -193,30 +202,34 @@ function answer(s,side,yes){
  if(!a.discard)finish(s,at(a))
 }
 function reroll(a,side,i){
- const hand=a.hands[side],price=rollPrice(a.rolls)
+ const hand=a.hands[side],price=rollPrice(a.spins?.[side])
  if(!Number.isInteger(i)||hand[i]===undefined)return 'Choose a card'
  if((a.coins?.[side]||0)<price)return 'Not enough bishoops'
- earn(a,side,-price);a.rolls=(a.rolls||0)+1
+ earn(a,side,-price);a.spins={...a.spins,[side]:(a.spins?.[side]||0)+1}
  let next=hand[i]
  while(next===hand[i])next=draw([],undefined,a.timed,a.open)[0]
  a.hands[side]=hand.map((v,k)=>k===i?next:v)
 }
 // A bought card is shown first. It then replaces one in the hand, or burns for its ashes.
+// The other player sees a card come off the deck, and later which of the cards it replaced. Never what they are.
+const stir=(a,side,slot)=>{a.stir={n:(a.stir?.n||0)+1,side,slot}}
 function lift(a,side){
- const hand=a.hands[side],price=rollPrice(a.rolls)
+ const hand=a.hands[side],price=rollPrice(a.spins?.[side])
  if(!hand.length)return 'Choose a card'
  if((a.coins?.[side]||0)<price)return 'Not enough bishoops'
- earn(a,side,-price);a.rolls=(a.rolls||0)+1
+ earn(a,side,-price);a.spins={...a.spins,[side]:(a.spins?.[side]||0)+1}
  let next;do next=draw([],undefined,a.timed,a.open)[0];while(hand.includes(next))
- a.drawn={side,id:next}
+ a.drawn={...a.drawn,[side]:next}
+ stir(a,side)
 }
 function settleDrawn(a,side,i){
- if(a.drawn?.side!==side)return 'Nothing to place'
+ if(a.drawn?.[side]==null)return 'Nothing to place'
  const hand=a.hands[side]
  if(i===-1)earn(a,side,CASH)
- else if(Number.isInteger(i)&&i>=0&&i<hand.length)a.hands[side]=hand.map((v,k)=>k===i?a.drawn.id:v)
+ else if(Number.isInteger(i)&&i>=0&&i<hand.length)a.hands[side]=hand.map((v,k)=>k===i?a.drawn[side]:v)
  else return 'Choose a card'
- delete a.drawn
+ a.drawn={...a.drawn,[side]:undefined}
+ stir(a,side,i)
 }
 // The next card, or the fake someone slipped into the deck.
 function take(a,side,discard){
@@ -231,7 +244,7 @@ function take(a,side,discard){
  }
  return draw(hand,discard,a.timed,a.open)
 }
-const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portals','armor','trace','skips','drawn','run','burner','bets']
+const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','spins','moved','offered','holes','portals','armor','trace','skips','drawn','run','burner','bets']
 const snap=a=>structuredClone(Object.fromEntries(kept.map(k=>[k,a[k]])))
 // Nope: back to the moment before the enemy's card. His card is spent, and it is his turn again.
 function nope(s,side,slot){
@@ -254,7 +267,7 @@ function handOver(s,side,next){
  const a=s.arc,opponent=side==='w'?'b':'w'
  a.fen=next.fen()
  delete a.run
- if(a.drawn?.side===side)settleDrawn(a,side,-1)
+ if(a.drawn?.[side]!=null)settleDrawn(a,side,-1)
  delete a.extra;delete a.bonus
  if(a.shield&&a.shield!==side)delete a.shield
  if(a.veil?.side===side&&--a.veil.left<=0)delete a.veil
@@ -268,7 +281,7 @@ function handOver(s,side,next){
  if((rest?.kind==='safe'||rest?.kind==='clean')&&rest.left<=0)settle(a,opponent,true)
  if(!a.bets?.[opponent]?.active)a.bets={...a.bets,[opponent]:{choices:promises(a,opponent)}}
  // Turns are counted per player: promises run out, prices reset, and every fifth turn brings an offer.
- a.rolls=0
+ a.spins={...a.spins,[side]:0}
  a.moved={w:0,b:0,...a.moved};a.moved[side]++
  visit(a)
  a.offer={...a.offer,[side]:undefined}
@@ -329,7 +342,7 @@ function act(s,side,body){
  const a=s.arc,held=a.hands[side],hand=held.map(look),board=at(a)
  if(a.market)return haggle(s,side,body)
  if(body.place!=null)return settleDrawn(a,side,body.place)
- if(a.drawn?.side===side)return 'Place the card first'
+ if(a.drawn?.[side]!=null)return 'Place the card first'
  if(body.use!=null&&held[body.use]===100+NOPE&&a.undo&&a.undo.color!==side){
   held.splice(body.use,1);a.cast={n:(a.cast?.n||0)+1,id:FAKE,color:side,fizz:true,card:NOPE}
   return
@@ -338,7 +351,7 @@ function act(s,side,body){
  const seal=()=>{if(a.undo&&a.undo.color!==side&&side===board.turn())delete a.undo}
  if(body.reroll!=null){
   if(!mayRoll(a,side))return 'Too late to reroll'
-  const error=body.reroll===true?lift(a,side):reroll(a,side,body.reroll);if(!error)seal();return error
+  const error=body.reroll===true?lift(a,side):reroll(a,side,body.reroll);if(!error&&a.undo&&a.undo.color!==side)delete a.undo;return error
  }
  if(body.buy!=null||body.burn!=null||body.out||body.bid!=null)return 'The dealer is gone'
  if(side!==actor(a))return 'Wait for your turn'
@@ -518,7 +531,7 @@ function act(s,side,body){
  if(m.crown){s.end=full[side]+' wins by eating the king';return}
  if(a.extra){
   // Heads: the same side goes again, if it still has a move to make.
-  delete a.extra;a.bonus=true;a.rolls=0
+  delete a.extra;a.bonus=true;a.spins={...a.spins,[side]:0}
   const again=passed(next)
   if(options(again,null,situation(again,a.hands[side].map(look),context({...a,fen:again.fen()}))).length){
    a.fen=again.fen()

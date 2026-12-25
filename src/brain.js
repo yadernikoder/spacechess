@@ -30,9 +30,9 @@ async function judge(board,fish,depth,ms){
 }
 // Trade in the weakest card while it is cheap.
 export function barter(arc,side){
- const hand=arc.hands[side],lifted=arc.drawn?.side===side?arc.drawn.id:null,coins=arc.coins?.[side]||0,weak=hand.reduce((low,id,i)=>low<0||keep[id]<keep[hand[low]]?i:low,-1)
+ const hand=arc.hands[side],lifted=arc.drawn?.[side]??null,coins=arc.coins?.[side]||0,weak=hand.reduce((low,id,i)=>low<0||keep[id]<keep[hand[low]]?i:low,-1)
  if(lifted!=null)return {place:weak>=0&&keep[lifted]>keep[hand[weak]]?weak:-1}
- return mayRoll(arc,side)&&weak>=0&&keep[hand[weak]]<62&&(arc.rolls||0)<2&&coins>=rollPrice(arc.rolls)*1.5?{reroll:true}:null
+ return mayRoll(arc,side)&&weak>=0&&keep[hand[weak]]<62&&(arc.spins?.[side]||0)<2&&coins>=rollPrice(arc.spins?.[side])*1.5?{reroll:true}:null
 }
 // The dealer: worth it for a strong card, or one clearly better than the weakest in a full hand.
 export function shop(arc,side){
@@ -46,7 +46,7 @@ const odds={check:.45,take:.25,cards:.3,clean:.35,two:.2,twice:.15,snap:.2,promo
 // Returns the same message a player would send: a sacrifice, a spell or a move.
 export async function think(arc,side,level,fish,blind){
  const skill=levels[level],hand=arc.hands[side],board=load(arc.fen,arc.holes?.map(h=>h.square))
- if(arc.drawn?.side===side)return barter(arc,side)
+ if(arc.drawn?.[side]!=null)return barter(arc,side)
  const deal=arc.offer?.[side]
  if(deal)return {rule:deal.id===BAN?deal.piece!=='q'&&Math.random()<.8:deal.id===CHESS?hand.length<=(level>1?1:3):true}
  const coins=arc.coins?.[side]||0,trade=barter(arc,side)
