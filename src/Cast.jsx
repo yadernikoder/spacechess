@@ -23,7 +23,8 @@ function noise(){
  for(let i=0;i<field.length;i++)field[i]=(field[i]-min)/(max-min)
  return field
 }
-export const FLY=380,BURN=760
+// A card glides in, the fingers snap, and three tenths of a second later it goes up in flames.
+export const GLIDE=380,SNAP=300,FLY=GLIDE+45+SNAP,BURN=760
 export default function Cast({skin,id,color,from,to,down,done,delay=0,shift=0,small}){
  const box=useRef(),flip=useRef(),face=useRef(),edge=useRef()
  useLayoutEffect(()=>{
@@ -34,8 +35,8 @@ export default function Cast({skin,id,color,from,to,down,done,delay=0,shift=0,sm
   const fly=el.animate(small?[{transform:place(from.x,from.y,small,0)},{transform:place(cx,cy+(from.y<innerHeight/2?h*.35:0),.8,-4)}]:[
    {transform:place(from.x,from.y,from.scale||1,from.tilt||0),easing:'cubic-bezier(.3,0,.2,1)'},
    {transform:place((from.x+cx)/2,Math.min(from.y,cy)-20,1.28,-5),offset:.62,easing:'cubic-bezier(.5,0,1,.6)'},
-   {transform:place(cx,cy,1,0)}],{duration:FLY,delay,fill:'both'})
-  if(down)flip.current.animate([{transform:'rotateY(180deg)'},{transform:'rotateY(0)'}],{duration:FLY*.9,delay,fill:'both',easing:'ease-out'})
+   {transform:place(cx,cy,1,0)}],{duration:GLIDE,delay,fill:'both'})
+  if(down)flip.current.animate([{transform:'rotateY(180deg)'},{transform:'rotateY(0)'}],{duration:GLIDE*.9,delay,fill:'both',easing:'ease-out'})
   const mask=document.createElement('canvas');mask.width=W;mask.height=H
   const mc=mask.getContext('2d'),ec=edge.current.getContext('2d')
   const mi=mc.createImageData(W,H),ei=ec.createImageData(W,H)

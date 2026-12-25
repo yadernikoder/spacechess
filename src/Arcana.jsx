@@ -9,7 +9,7 @@ import Auction,{Sold} from './Auction'
 import {GLOVES,Inks,backVars,pieceVars,worn,Brook} from './looks'
 import {Sword} from './Locker'
 import {Face,Back,Reverse,hues,label} from './Card'
-import Cast,{FLY} from './Cast'
+import Cast,{FLY,GLIDE} from './Cast'
 import Drawn from './Drawn'
 import Book from './Book'
 import Guard from './Guard'
@@ -227,9 +227,9 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  // Whose hands do the work. On one shared device it is always the pair at the bottom.
  const hands=useRef(),seat=color=>arc&&color!==room.side?'far':'near'
  const gesture=(color,moments)=>hands.current?.(seat(color),moments)
- const snapAt=(color,p,t=FLY)=>{
+ const snapAt=(color,p,t=GLIDE)=>{
   const w=document.querySelector('.aDeck')?.offsetWidth/.72||150,far=seat(color)==='far',at=()=>({x:p.x+(far?-1:1)*w*.62,y:p.y+(far?-.5:.12)*w})
-  return [{t:t-150,at,pose:'press'},{t:t-20,at,pose:'press'},{t:t+45,at,pose:'snap',sharp:true,act:()=>{sfx('snap');const q=at();burst(q.x-(far?-20:20),q.y,'#fff3b8',14,190)}},{t:t+190,at,pose:'snap'}]
+  return [{t:t-150,at,pose:'press'},{t:t-20,at,pose:'press'},{t:t+45,at,pose:'snap',sharp:true,act:()=>{sfx('snap');const q=at();burst(q.x-(far?-20:20),q.y,'#fff3b8',14,190)}},{t:t+430,at,pose:'snap'}]
  }
  const lifted=()=>{
   const el=document.querySelector('.flatBoard :is(.aWarp,.aFling)')||document.querySelector(`.flatBoard [data-sq=${last?.to}]>.aLand`)
@@ -298,7 +298,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   const d=dropped.current
   if(!d||position.discard)return
   dropped.current=null
-  sfx('burn',120)
+  sfx('burn',calm()?0:FLY)
   if(d.at)gesture(d.color,snapAt(d.color,{x:d.at.x,y:Math.max(120,d.at.y-innerHeight*.16)}))
   if(!calm())conjure(c=>[...c,{key:++counter.current,id:d.id,color:d.color,from:d.at}])
  },[position.discard])
@@ -351,7 +351,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
    const steal=cast.id===YOINK,when=calm()?0:FLY+430,victim=cast.color==='w'?'b':'w'
    ring(to.x,to.y,tint,130,wait,.8);burst(to.x,to.y,tint,34,300,wait)
    if(!calm()){
-    if(!steal)conjure(c=>[...c,{key:++counter.current,id:cast.card,color:victim,from:{...taken},small:taken.scale,delay:when-FLY*.5}])
+    if(!steal)conjure(c=>[...c,{key:++counter.current,id:cast.card,color:victim,from:{...taken},small:taken.scale,delay:when+120-FLY}])
     else if(foreign){const back=document.querySelector('.aPic');grabbed({key:++counter.current,id:cast.card,color:victim,from:taken,to:{...(back?centre(back):{x:innerWidth/2,y:40}),scale:.3},delay:when,shown:true})}
    }
    if(!steal)sfx('burn',when+120,.9)
@@ -400,8 +400,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   const backs=[...document.querySelectorAll('.aBacks>[data-slot]')],size=document.querySelector('.aDeck')?.offsetWidth/.72||150,deckAt=centre(document.querySelector('.aDeck')),head=centre(document.querySelector('.aHead')),above={x:head.x+size*1.15,y:head.y+size*.35}
   if(v.slot==null){sfx('coins');sfx('draw',160);if(!calm())grabbed({key:++counter.current,id:0,color:v.side,from:{...deckAt,scale:.72},to:{...above,scale:.62},delay:60,shown:false});return}
   const el=backs.find(b=>Number(b.dataset.slot)===v.slot),p=el?centre(el):above
-  sfx('burn',140);if(calm())return
-  conjure(l=>[...l,{key:++counter.current,id:-1,color:v.side,from:{...p,scale:.6,tilt:180},to:{x:p.x,y:p.y+size*.9,size:size*.5}}])
+  sfx(v.kept?'draw':'burn',140);if(calm())return
+  if(!v.kept)conjure(l=>[...l,{key:++counter.current,id:-1,color:v.side,from:{...p,scale:.6,tilt:180},to:{x:p.x,y:p.y+size*.9,size:size*.5}}])
   if(el){el.animate([{transform:'translateY(-90%) scale(.7) rotate(-14deg)',opacity:0},{transform:'translateY(6%) scale(1.12)',opacity:1,offset:.7},{transform:'none',opacity:1}],{duration:520,delay:330,fill:'backwards',easing:'ease-out'});ring(p.x,p.y,'#ffd866',size*.8,330,.6)}
  },[raw.stir?.n])
  // Emotes arrive as a number that changes each time; its last digit says which one.
@@ -541,10 +541,10 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  function placeCard(i,from,spot){
   const {id,color}=risen,mine=color===owner?hand:raw.hands[color].map(look)
   if(i<0){
-   sfx('burn',80);sfx('coins',420,1.15)
+   sfx('burn',calm()?0:FLY);sfx('coins',calm()?200:FLY+300,1.15)
    if(!calm())gesture(color,snapAt(color,from))
-  }else{sfx('burn',120);if(color===owner)bought.current={id,...from}}
-  if(!calm())conjure(l=>[...l,{key:++counter.current,id:i<0?id:mine[i],color,from:spot}])
+  }else{sfx(spot?'burn':'draw',spot&&!calm()?FLY:120);if(color===owner)bought.current={id,...from}}
+  if(!calm()&&spot)conjure(l=>[...l,{key:++counter.current,id:i<0?id:mine[i],color,from:spot}])
   if(arc)send('move',{place:i});else localMove({place:i},color)
  }
  function keepAll(){
@@ -571,18 +571,18 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   const c=stock.current.cards[i];sfx('coins')
   const p=wares.current[i],gone=swap!=null&&swap===stockHand().length
   if(p){burst(p.x,p.y,'#ffcf4a',34,280);if(!gone)bought.current={id:c.id,x:p.x,y:p.y}}
-  if(swap!=null){sfx('burn',120);sfx('coins',420,1.15);if(!calm()&&p)conjure(l=>[...l,{key:++counter.current,id:gone?c.id:stockHand()[swap],color:buyer,from:gone?p:{x:p.x,y:Math.min(innerHeight*.72,p.y+230)}}])}
+  if(swap!=null){sfx('burn',calm()?0:FLY);sfx('coins',calm()?200:FLY+300,1.15);if(!calm()&&p)conjure(l=>[...l,{key:++counter.current,id:gone?c.id:stockHand()[swap],color:buyer,from:gone?p:{x:p.x,y:Math.min(innerHeight*.72,p.y+230)}}])}
   const body={buy:i,market:stock.current.n,...(swap!=null?{swap}:{})}
   if(arc)send('move',body);else localMove(body,buyer)
  }
  const burnWare=i=>{
   const c=stock.current.cards[i],p=wares.current[i],body={burn:i,market:stock.current.n}
-  sfx('burn',80);sfx('coins',420,1.15)
+  sfx('burn',calm()?0:FLY);sfx('coins',calm()?200:FLY+300,1.15)
   if(!calm()&&p){gesture(buyer,snapAt(buyer,{x:p.x,y:p.y}));conjure(l=>[...l,{key:++counter.current,id:c.id,color:buyer,from:p}])}
   if(arc)send('move',body);else localMove(body,buyer)
  }
  // On one device each player bids from his own side of the table.
- const placeBid=n=>{const body={bid:n,market:stock.current.n};if(arc)send('move',body);else localMove(body,buyer)}
+ const placeBid=n=>{const body={bid:n,market:stock.current.n};if(arc)send('move',body);else{localMove(body,buyer);serve(buyer==='w'?'b':'w')}}
  const seating=me=>[me,me==='w'?'b':'w'].map(c=>({color:c,name:who(c),coins:c===owner?position.coins:arc?position.foeCoins:c===me?raw.coins?.[c]||0:undefined,mine:!arc||c===owner,banned:(c===owner?position.rule:arc?null:raw.rule?.[c])?.id===CHESS}))
  const leaveShop=c=>{const body={out:true,market:stock.current.n};if(arc)send('move',body);else{localMove(body,c);serve(c==='w'?'b':'w')}}
  const sales=useRef(position.market)

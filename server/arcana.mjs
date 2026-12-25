@@ -44,7 +44,7 @@ export function publicArc(s,side){
  // The enemy's cards leave the server only when the host chose open hands. Secrets never do.
  const mine=a.rule?.[side],his=a.rule?.[foeOf(side)]
  return {...context(a,side),rev:a.rev||0,coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.spins?.[side]),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),last:last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
-  sold:a.sold,stir:a.stir,market:a.market&&{...a.market,...(a.market.bids?{bids:undefined,floor:a.market.floor?.[side],bid:a.market.bids[side],times:{w:0,b:0,...a.market.times}}:{}),ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],drawn:a.market?undefined:a.drawn?.[side],
+  sold:a.sold,stir:a.stir,market:a.market&&{...a.market,...(a.market.bids?{times:{w:0,b:0,...a.market.times}}:{}),ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],drawn:a.market?undefined:a.drawn?.[side],
   rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color}:cast,ply:s.moves.length}
 }
 const full={w:'White',b:'Black'}
@@ -83,7 +83,7 @@ function visit(a){
  const ids=new Set()
  while(ids.size<3)ids.add(draw([],undefined,a.timed,a.open)[0])
  a.marketed=rounds
- // Now and then he brings a single card and takes sealed bids for it.
+ // Now and then he brings a single card and takes bids for it.
  if(Math.random()<house.lots){a.market={n:rounds,ends:Date.now()+HAGGLE+ARRIVE,out:{},cards:[],lot:[...ids][0],bids:{}};return}
  a.market={n:rounds,ends:Date.now()+HAGGLE+ARRIVE,out:{},cards:[...ids].map(id=>({id,price:askPrice(id)}))}
 }
@@ -107,20 +107,21 @@ function hammer(s){
  pack(s)
  if(a.due)a.due+=GAVEL
 }
-// Raise as often as you like until time runs out or both have had enough. Every raise buys two more seconds.
+// Out loud: beat the bid on the table or drop out. Every bid buys two more seconds.
 function offerBid(s,side,{bid:sum,out,market:n}){
- const a=s.arc,m=a.market,foe=foeOf(side)
+ const a=s.arc,m=a.market,foe=foeOf(side),mine=m.bids[side]||0,top=m.bids[foe]||0
  if(!out&&!Number.isInteger(sum))return 'The dealer is here'
  if(m.n!==n||m.out[side])return 'You are out'
- if(out){m.out[side]=true;if(m.out[foe])hammer(s);return}
- // Two equal bids cannot stand. Whoever comes second goes at least one higher.
- const least=Math.max((m.bids[side]||0)+1,m.floor?.[side]||0)
- if(sum<least)return 'Bid at least '+least
+ if(mine>top)return 'Your bid is already the highest'
+ if(out){m.out[side]=true;if(m.out[foe]||top)hammer(s);return}
  if(sum>(a.coins?.[side]||0))return 'Not enough bishoops'
  if(a.rule?.[side]?.id===CHESS)return 'No cards under this rule'
- if(sum===m.bids[foe]){m.floor={...m.floor,[side]:sum+1};return}
+ // The other bid landed first: the table has moved on, so just show it.
+ if(sum<=top)return
  m.bids={...m.bids,[side]:sum};m.times={...m.times,[side]:(m.times?.[side]||0)+1}
  const now=Date.now();m.ends=Math.min(Math.max(m.ends,now)+RAISE,now+HAGGLE)
+ // Nobody left who could answer.
+ if(m.out[foe]||(a.coins?.[foe]||0)<=sum||a.rule?.[foe]?.id===CHESS)hammer(s)
 }
 function haggle(s,side,body){
  if(s.arc.market.lot!=null)return offerBid(s,side,body)
@@ -210,9 +211,9 @@ function reroll(a,side,i){
  while(next===hand[i])next=draw([],undefined,a.timed,a.open)[0]
  a.hands[side]=hand.map((v,k)=>k===i?next:v)
 }
-// A bought card is shown first. It then replaces one in the hand, or burns for its ashes.
+// A bought card is shown first. With room in the hand it joins, with a full one it replaces a card, or it burns for its ashes.
 // The other player sees a card come off the deck, and later which of the cards it replaced. Never what they are.
-const stir=(a,side,slot)=>{a.stir={n:(a.stir?.n||0)+1,side,slot}}
+const stir=(a,side,slot,kept)=>{a.stir={n:(a.stir?.n||0)+1,side,slot,kept}}
 function lift(a,side){
  const hand=a.hands[side],price=rollPrice(a.spins?.[side])
  if(!hand.length)return 'Choose a card'
@@ -224,12 +225,13 @@ function lift(a,side){
 }
 function settleDrawn(a,side,i){
  if(a.drawn?.[side]==null)return 'Nothing to place'
- const hand=a.hands[side]
+ const hand=a.hands[side],kept=i===a.hands[side].length||undefined
  if(i===-1)earn(a,side,CASH)
  else if(Number.isInteger(i)&&i>=0&&i<hand.length)a.hands[side]=hand.map((v,k)=>k===i?a.drawn[side]:v)
+ else if(i===hand.length&&hand.length<5)a.hands[side]=[...hand,a.drawn[side]]
  else return 'Choose a card'
  a.drawn={...a.drawn,[side]:undefined}
- stir(a,side,i)
+ stir(a,side,i,kept)
 }
 // The next card, or the fake someone slipped into the deck.
 function take(a,side,discard){

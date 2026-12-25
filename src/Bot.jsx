@@ -83,13 +83,13 @@ export default function Bot({open,stage}){
     if(s.arc.market.lot!=null){
      // He knows what the card is worth to him, starts lower and answers raises until he gets there.
      const m=s.arc.market
-     if(limit.current.n!==m.n)limit.current={n:m.n,seen:0,most:s.arc.rule?.b?.id===CHESS?0:Math.min(s.arc.coins?.b||0,Math.round(askPrice(m.lot)*rand(.55,1.5)))}
-     const l=limit.current,have=m.bids.b||0,raised=m.times?.w||0
-     await rest(rand(have?1300:2600,have?3800:5200));if(!live||s.arc.market!==m||m.out.b)return
-     const least=Math.max(have+1,m.floor?.b||0)
+     if(limit.current.n!==m.n)limit.current={n:m.n,most:s.arc.rule?.b?.id===CHESS?0:Math.min(s.arc.coins?.b||0,Math.round(askPrice(m.lot)*rand(.55,1.5)))}
+     const l=limit.current,top=m.bids.w||0
+     if((m.bids.b||0)>top)return
+     await rest(top?rand(800,1700):rand(2600,5200));if(!live||s.arc.market!==m||m.out.b)return
+     const least=(m.bids.w||0)+1
      if(least>l.most){act('b',{out:true,market:m.n});return}
-     if(!have||m.floor?.b||raised>l.seen){l.seen=raised;act('b',{bid:Math.min(l.most,Math.max(least,Math.round(have?have+rand(3,12):l.most*rand(.45,.8)))),market:m.n});return}
-     if(m.out.w)act('b',{out:true,market:m.n})
+     act('b',{bid:Math.min(l.most,least+Math.floor(rand(0,Math.random()<.3?9:3))),market:m.n})
      return
     }
     await rest(rand(3200,6500));if(!live||!s.arc.market||s.arc.market.out.b)return
@@ -148,7 +148,7 @@ export default function Bot({open,stage}){
    if(!live||s.end||turn()!=='b')return
    const a=s.arc
    if(a.market)return act('b',{out:true,market:a.market.n})
-   if(a.drawn?.b!=null)act('b',{place:-1})
+   if(a.drawn?.b!=null)act('b',{place:a.hands.b.length<5?a.hands.b.length:-1})
    if(a.offer?.b)return act('b',{rule:false})
    if(a.discard)return act('b',{discard:0})
    const list=options(load(a.fen,a.holes?.map(h=>h.square)),null,situation(load(a.fen,a.holes?.map(h=>h.square)),a.hands.b.map(real),context(a,'b'))).sort(()=>Math.random()-.5)
