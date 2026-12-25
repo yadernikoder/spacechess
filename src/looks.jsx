@@ -48,6 +48,9 @@ export const worn=()=>{try{return JSON.parse(localStorage.getItem(key))||{}}catc
 const root=()=>{if(typeof document==='undefined')return;const b=BOARDS[worn().board],s=document.documentElement.style;['--bl','--bd','--bll','--bld'].forEach((k,i)=>b?s.setProperty(k,b[i]):s.removeProperty(k))}
 export const keepWear=wear=>{const text=JSON.stringify(wear||{});try{if(localStorage.getItem(key)===text)return;localStorage.setItem(key,text)}catch{}root();dispatchEvent(new Event('wear'))}
 root()
+// Emotes are owned, not worn. The device remembers which, for the menu in the game.
+export const keepOwn=own=>{try{localStorage.setItem('spacechess.emotes',JSON.stringify((own||[]).filter(k=>k.startsWith('emote:')).map(k=>k.slice(6))))}catch{}}
+export const emotesOwned=()=>{try{return ['point',...JSON.parse(localStorage.getItem('spacechess.emotes'))||[]]}catch{return ['point']}}
 // What is worn right now, wherever it was changed.
 export const useWear=()=>{const [w,set]=useState(worn);useEffect(()=>{const f=()=>set(worn());addEventListener('wear',f);return ()=>removeEventListener('wear',f)},[]);return w}
 export const Brook=({n})=><span className="brook" aria-label={n!=null?n+' brooks':undefined}><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#2c8fd8" stroke="#c8f0ff" strokeWidth="2.500"/><path d="M5 14Q10 8 16 13T27 12M6 20Q11 14 17 19T27 18" fill="none" stroke="#e8fbff" strokeWidth="2.800" strokeLinecap="round"/></svg>{n!=null&&<b>{n}</b>}</span>

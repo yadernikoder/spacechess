@@ -6,8 +6,11 @@ export const SKINS={
  take:{teleport:[0,'Teleport'],backflip:[1,'Backflip'],fling:[2,'Fling'],sword:[3,'Slay']},
  back:{emerald:[0,'Emerald'],ink:[0,'Ink'],sakura:[1,'Sakura'],sunset:[1,'Sunset'],galaxy:[2,'Galaxy'],leaf:[3,'Gold Leaf']},
  board:{mint:[0,'Mint'],sand:[0,'Sandstone'],ocean:[1,'Ocean'],rose:[1,'Rose Quartz'],lava:[2,'Lava'],star:[3,'Starlight']},
- sky:{crimson:[0,'Crimson Dusk'],lagoon:[0,'Lagoon'],aurora:[1,'Northern Lights'],desert:[1,'Desert Night'],nebula:[2,'Nebula'],void:[3,'Event Horizon']}
+ sky:{crimson:[0,'Crimson Dusk'],lagoon:[0,'Lagoon'],aurora:[1,'Northern Lights'],desert:[1,'Desert Night'],nebula:[2,'Nebula'],void:[3,'Event Horizon']},
+ emote:{think:[0,'Think'],juggle:[0,'Juggle'],slam:[1,'Table slam'],snap:[2,'Brilliant snap'],laser:[3,'Laser eyes']}
 }
+// Everyone can point. The rest come out of cases.
+export const EMOTES=['','point','slam','think','juggle','laser','snap']
 export const isSkin=(kind,id)=>Object.hasOwn(SKINS,kind)&&Object.hasOwn(SKINS[kind],id)
 // First how rare, then which one.
 export function roll(kind,random=Math.random){
@@ -26,7 +29,7 @@ export function unbox(box,kind,random){
  return {id,twice,box:{...box,brooks:box.brooks-CASE+(twice?REFUND:0),own:twice?box.own:[...box.own,key]}}
 }
 export function dress(box,kind,id){
- if(!Object.hasOwn(SKINS,kind)||id!=null&&!box.own.includes(kind+':'+id))return {error:'You do not own that'}
+ if(!Object.hasOwn(SKINS,kind)||kind==='emote'||id!=null&&!box.own.includes(kind+':'+id))return {error:'You do not own that'}
  const wear={...box.wear};if(id==null)delete wear[kind];else wear[kind]=id
  return {box:{...box,wear}}
 }

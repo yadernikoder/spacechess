@@ -55,7 +55,7 @@ export async function handleHistory(db,id,body){
    who=ids[seat=body.side==='w'?'w':'b']
   }
   const box=parse(await db.prepare('select data from lockers where player=?').bind(who).first('data')),name=await db.prepare('select display_name from accounts where id=?').bind(who).first('display_name')
-  return Response.json({username:name,about:box.about||{},wear:box.wear,mine:who===id,...await stats(db,who)})
+  return Response.json({username:name,about:box.about||{},wear:box.wear,own:who===id?box.own:undefined,mine:who===id,...await stats(db,who)})
  }
  // Saving a profile.
  const v=body.about||{},text=(t,n)=>String(t??'').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,n),pic=String(v.pic??'')

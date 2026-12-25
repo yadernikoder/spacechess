@@ -11,6 +11,7 @@ import {BANNERS,TITLES,earned} from './titles.mjs'
 import {Inks,TINTS,keepWear,pieceVars,useWear} from './looks'
 import {BoardChip,Look,SkyChip,KINDS} from './Locker'
 import {GROUPS,setVolume,volumes} from './volume'
+import Crop from './Crop'
 import {sfx,shoutOut} from './sfx'
 import {lang} from './lang'
 const day=t=>new Date(t).toLocaleDateString(lang(),{day:'numeric',month:'short'})+' · '+new Date(t).toLocaleTimeString(lang(),{hour:'2-digit',minute:'2-digit'})
@@ -35,20 +36,15 @@ export function Visit({load,close}){
  return createPortal(<div className="visit" role="dialog" aria-modal="true" aria-label="Profile" onClick={close}><div onClick={e=>e.stopPropagation()}><button className="tomeClose" aria-label="Close" onClick={close}><X/></button>{data?<ProfileCard data={data}/>:<p className="wait">{error||'…'}</p>}</div></div>,document.body)
 }
 function EditProfile({data,save}){
- const [edit,set]=useState(()=>({name:'',pic:'0',title:'',bio:'',banner:BANNERS[0],fav:null,...data.about})),[busy,wait]=useState(false),[note,say]=useState(''),put=v=>{say('');set(e=>({...e,...v}))}
+ const [edit,set]=useState(()=>({name:'',pic:'0',title:'',bio:'',banner:BANNERS[0],fav:null,...data.about})),[busy,wait]=useState(false),[note,say]=useState(''),[image,crop]=useState(null),put=v=>{say('');set(e=>({...e,...v}))}
  async function photo(file){
   if(!file)return
-  try{
-   const image=await createImageBitmap(file),c=document.createElement('canvas'),size=Math.min(image.width,image.height);c.width=c.height=128
-   c.getContext('2d').drawImage(image,(image.width-size)/2,(image.height-size)/2,size,size,0,0,128,128);image.close()
-   let q=.82,url;do{url=c.toDataURL('image/jpeg',q);q-=.12}while(url.length>=24000&&q>.2)
-   put({pic:url})
-  }catch{say('Please choose a JPG or PNG image.')}
+  try{crop(await createImageBitmap(file,{imageOrientation:'from-image'}))}catch{say('Please choose a JPG or PNG image.')}
  }
  const store=async()=>{wait(true);try{const r=await save(edit);say(r?.error||'Saved')}catch(e){say(e.message)}finally{wait(false)}}
- return <div className="hubProfile"><ProfileCard data={{...data,about:edit}}/><div className="fields">
+ return <div className="hubProfile">{image&&<Crop image={image} close={()=>crop(null)} done={pic=>{put({pic});crop(null)}}/>}<ProfileCard data={{...data,about:edit}}/><div className="fields">
   <label>Name<input maxLength={16} value={edit.name} onChange={e=>put({name:e.target.value.replace(/[^a-zA-Z0-9 _-]/g,'')})}/></label>
-  <div className="field">Picture<div className="faces">{icons.map((x,i)=><button key={x} aria-label={'Picture '+(i+1)} aria-pressed={String(i)===edit.pic} onClick={()=>put({pic:String(i)})}>{x}</button>)}<label className="photoPick" aria-label="Choose your own picture">+<input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>photo(e.target.files?.[0])}/></label></div></div>
+  <div className="field">Picture<div className="faces">{icons.map((x,i)=><button key={x} aria-label={'Picture '+(i+1)} aria-pressed={String(i)===edit.pic} onClick={()=>put({pic:String(i)})}>{x}</button>)}<label className="photoPick" aria-label="Choose your own picture">+<input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{photo(e.target.files?.[0]);e.target.value=''}}/></label></div></div>
   <div className="field">Banner<div className="swatches">{BANNERS.map(b=><button key={b} aria-label={'Banner '+b} aria-pressed={edit.banner===b} className={'banner b-'+b} onClick={()=>put({banner:b})}/>)}</div></div>
   <div className="field">Title<div className="titles"><button aria-pressed={!edit.title} onClick={()=>put({title:''})}>None</button>{Object.keys(TITLES).map(id=>{const have=earned(id,data.stats);return <button key={id} disabled={!have} aria-pressed={edit.title===id} onClick={()=>put({title:id})}>{!have&&<Lock/>}{have?TITLES[id][0]:'???'}</button>})}</div></div>
   <label>Bio<textarea rows={2} maxLength={120} value={edit.bio} onChange={e=>put({bio:e.target.value})}/></label>
@@ -93,7 +89,7 @@ function Style({bank,locker}){
  const put=async(kind,id)=>{if(busy)return;wait(true);warn('');sfx('flip');try{const r=await bank.wear(kind,id);if(r.error)throw Error(r.error);take(r)}catch(e){warn(e.message)}finally{wait(false)}}
  return <div className="hubStyle"><div className="stageBox"><SkyChip id={wear.sky} big/><div className="stageBoard" style={pieceVars(['w',wear.piece],['b',wear.piece])}><BoardChip id={wear.board} men/></div><div className="stageSide"><Look kind="back" id={wear.back||''}/><Look kind="glove" id={wear.glove||''}/></div></div>
   {error&&<p role="alert">{error}</p>}
-  {KINDS.map(([kind,name])=>{const own=Object.keys(SKINS[kind]).filter(id=>box?.own.includes(kind+':'+id)).sort((a,b)=>SKINS[kind][a][0]-SKINS[kind][b][0])
+  {KINDS.filter(([k])=>k!=='emote').map(([kind,name])=>{const own=Object.keys(SKINS[kind]).filter(id=>box?.own.includes(kind+':'+id)).sort((a,b)=>SKINS[kind][a][0]-SKINS[kind][b][0])
    return <section key={kind}><h3>{name}<small>{own.length} / {Object.keys(SKINS[kind]).length}</small></h3><div className="styleRow">{[null,...own].map(id=>{const [tier,label]=id?SKINS[kind][id]:[0,'Default'],on=(wear[kind]??null)===id;return <button key={id||'none'} className={'chipCard'+(on?' on':'')} style={{'--tint':id?TINTS[tier]:'#8a80a8'}} disabled={!box||busy} aria-pressed={on} onClick={()=>put(kind,id)}><Look kind={kind} id={id||''}/><small>{label}</small></button>})}
     <button className="chipCard getMore" style={{'--tint':'#6a5a9a'}} onClick={()=>locker(kind)}><Package/><small>Cases</small></button></div></section>})}</div>
 }

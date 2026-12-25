@@ -5,7 +5,7 @@ import Locker from './Locker'
 import Hub,{Visit} from './Hub'
 import {loudness} from './volume'
 import {lang,setLang} from './lang'
-import {keepWear} from './looks'
+import {keepOwn,keepWear} from './looks'
 import {Package} from 'lucide-react'
 import Guard from './Guard'
 import Arcana from './Arcana'
@@ -22,6 +22,7 @@ import {Piece,Sky,Castle} from './art'
 const Background=memo(Sky),Evaluation=memo(Meter)
 import {guide} from '../analyze.js'
 import {Finale} from './finale'
+import Victory from './Victory'
 const quiet=new Set(["Good","Best","Slight Inaccuracy","Bad"])
 const colors=Object.fromEntries(Object.entries(guide).map(([k,v])=>[k,v[0]]))
 const marks=Object.fromEntries(Object.entries(guide).map(([k,v])=>[k,v[1]]))
@@ -77,7 +78,17 @@ export default function Game({account,elo,username,signOut,send}){
  options.current={movies:analyze&&movies,audio,live,all,cursor}
  let turn=chess.turn(),previous=hist.at(-1),result=useMemo(()=>pos===n&&room.end|| (chess.isCheckmate()?(turn==='w'?'Black':'White')+' wins by checkmate':chess.isStalemate()?'Draw by stalemate':chess.isThreefoldRepetition()?'Draw by repetition':chess.isInsufficientMaterial()?'Draw by insufficient material':chess.isDraw()?'Draw by fifty-move rule':''),[chess,room.end,pos,n])
  const [burst,explode]=state(null)
- const [ending,finish]=state(null)
+ const [ending,finish]=state(null),[feature,premiere]=state(null)
+ // Winning online ends with the winner's film. A game that was already over when it was opened stays quiet.
+ const won=!!result&&!!room.code&&!room.arc&&result.startsWith(room.side==='w'?'White wins':'Black wins')&&localStorage.movies!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches,fought=useRef('')
+ effect(()=>{if(room.code&&room.ready&&!result)fought.current=room.code},[room.code,room.ready,!!result])
+ effect(()=>{
+  if(!won||fought.current!==room.code)return
+  fought.current=''
+  const foe=room.side==='w'?'b':'w',star=c=>({name:room.players?.[c]?.name||'?',pic:room.players?.[c]?.pic??'0'})
+  const t=setTimeout(()=>{stopClip();stopClip('board');stopClip('blast');play(null);explode(null);finish(null);premiere({winner:star(room.side),loser:star(foe),moves})},/checkmate/.test(result)?2700:900)
+  return()=>clearTimeout(t)
+ },[won])
  function finale(loser){
  endIntro();play(null);show('');say('');pick('')
  const animated=movies&&!matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -91,7 +102,7 @@ export default function Game({account,elo,username,signOut,send}){
  if(!burst)return
  const blast=setTimeout(()=>{if(options.current.audio)clip('blast','blast')},320)
  const bell=setTimeout(()=>{if(options.current.audio)clip('end','board')},1130)
- const t=setTimeout(()=>{explode(null);cine('CHECKMATE!',burst.p,'#ffdb89',burst.result)},2820)
+ const t=setTimeout(()=>{explode(null);if(!won)cine('CHECKMATE!',burst.p,'#ffdb89',burst.result)},2820)
  return()=>{clearTimeout(blast);clearTimeout(bell);clearTimeout(t);stopClip('blast')}
  },[burst])
  const [profile,saveProfile]=state({name:'Knight',pic:'0',elo:1200}),[seconds,limit]=state(0),[now,tick]=state(0),[,refresh]=state(0),[duel,faceoff]=state(null),[intro,introSet]=state(null)
@@ -165,7 +176,7 @@ export default function Game({account,elo,username,signOut,send}){
  const pid=account
  saveProfile({name:localStorage['nickname:'+pid]||username,pic:localStorage['picture:'+pid]||String(parseInt(pid[0],16)%10),elo})
  // The account remembers the profile and the look, so they follow the player to any device.
- send({action:'card'}).then(r=>{if(r.error)return;if(r.about?.name)keepProfile(r.about);keepWear(r.wear)}).catch(()=>{})
+ send({action:'card'}).then(r=>{if(r.error)return;if(r.about?.name)keepProfile(r.about);keepWear(r.wear);keepOwn(r.own)}).catch(()=>{})
  if(localStorage.duel)introSet(localStorage.duel==='on')
  toggle(localStorage.movies!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches);mute(localStorage.sound!=='off')
  const id=(location.hash.slice(1)||new URLSearchParams(location.search).get('lobby')||'').toUpperCase()
@@ -193,11 +204,14 @@ export default function Game({account,elo,username,signOut,send}){
  disconnect(false);localStorage[account+':seat:'+r.code]='yes'
  if(action==='create'||action==='join'||!snapshot.code)replace(r)
  else if(r.arc?.ply!==snapshot.arc?.ply||r.arc?.discard!==snapshot.arc?.discard||r.arc?.cast?.n!==snapshot.arc?.cast?.n||r.arc?.rev!==snapshot.arc?.rev||r.moves.length>snapshot.moves.length||r.ready!==snapshot.ready||r.end!==snapshot.end){set(r);pick('');seek(null)}
- else if(r.arc&&(r.gaze!==snapshot.gaze||r.emote!==snapshot.emote||r.arc.rival!==snapshot.arc?.rival))set({...snapshot,gaze:r.gaze,emote:r.emote,arc:snapshot.arc.rival===r.arc.rival?snapshot.arc:r.arc})
+ else if(r.arc&&(r.gaze!==snapshot.gaze||r.emote!==snapshot.emote||r.aim!==snapshot.aim||r.arc.rival!==snapshot.arc?.rival))set({...snapshot,gaze:r.gaze,emote:r.emote,aim:r.aim,arc:snapshot.arc.rival===r.arc.rival?snapshot.arc:r.arc})
  }catch{if(polling&&snapshot.code)disconnect(true);else toastMsg('Connection failed. Try again.')}
  finally{if(!polling){pending.current=false;block(false)}}
  }
- effect(()=>{if(online&&!room.end&&!gameOver){let t=setInterval(async()=>{if(waiting.current||pending.current)return;waiting.current=true;try{await request('poll')}finally{waiting.current=false}},room.arc?600:time?650:1000);return()=>clearInterval(t)}},[room,cursor])
+ // While the other side's lasers burn, look more often.
+ const [hot,heat]=state(false)
+ effect(()=>{if(Math.floor((room.emote||0)%1e5/1000)!==5)return;heat(true);const t=setTimeout(()=>heat(false),6000);return()=>clearTimeout(t)},[room.emote])
+ effect(()=>{if(online&&!room.end&&!gameOver){let t=setInterval(async()=>{if(waiting.current||pending.current)return;waiting.current=true;try{await request('poll')}finally{waiting.current=false}},room.arc?(hot?300:600):time?650:1000);return()=>clearInterval(t)}},[room,cursor])
  effect(()=>{
  rate([]);last.current=0;worker.current=null
  if(!analyze)return
@@ -253,7 +267,7 @@ export default function Game({account,elo,username,signOut,send}){
  if(introOn&&duration>500)beginDuel(pair,duration)
  }
  },[ready,room.code])
- effect(()=>{if(room.end?.endsWith('by resignation'))finale(room.end.startsWith('White')?'b':'w');else if(room.end){endIntro();play(null);show('');if(options.current.audio)clip('end','board')}},[room.end])
+ effect(()=>{if(room.end?.endsWith('by resignation')&&!won)finale(room.end.startsWith('White')?'b':'w');else if(room.end){endIntro();play(null);show('');if(options.current.audio)clip('end','board')}},[room.end])
  // Tells the opponent which card position is under the pointer, a few times a second at most.
  const glance=useRef({slot:-1,sent:-1,timer:0,off:false})
  function peek(slot,again){
@@ -311,7 +325,7 @@ export default function Game({account,elo,username,signOut,send}){
  ),[room,chess,black,select,allowed,busy,burst,withRatings,rating,scene,analyze,cursor,!!startIn])
  const bank={load:()=>send({action:'locker'}),open:kind=>send({action:'open',kind}),wear:(kind,id)=>send({action:'wear',kind,id})}
  const flipSound=()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}
- if(room.arc)return <Guard key={room.code}><Arcana room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={kind=>{send({action:'emote',code:room.code,kind}).catch(()=>{})}} invite={()=>copy(true)} profileOf={side=>send({action:'card',code:room.code,side})} clocks={time?{w:left('w'),b:left('b')}:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/></Guard>
+ if(room.arc)return <Guard key={room.code}><Arcana room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={what=>{send({action:'emote',code:room.code,...what}).catch(()=>{})}} invite={()=>copy(true)} profileOf={side=>send({action:'card',code:room.code,side})} clocks={time?{w:left('w'),b:left('b')}:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/></Guard>
  return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>
  <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button title="Sound" aria-pressed={audio} onClick={flipSound}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Card stats" onClick={()=>show('stats')}><ChartColumn/></button><button title="Settings" onClick={()=>openHub('style')}><Settings/></button></header>
  {!online&&<div className="setup"><button onClick={()=>openHub('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>{setShelf('board');show('locker')}}><Package/>Locker</button><button onClick={()=>show('time')}><Clock3/>{seconds?format(seconds*1000):'Untimed'}</button></div>}
@@ -349,6 +363,7 @@ export default function Game({account,elo,username,signOut,send}){
  <><p>{modal==='resign'?(online?'Your friend wins this game.':(turn==='w'?'White':'Black')+' resigns and the other side wins.'):online?'Return to local play.':'This will replace your current game.'}</p><button className="primary" disabled={busy} onClick={()=>{show('');if(modal==='resign'&&!online){pick('');set({...room,clock:time?{...time,[turn]:remaining,start:0}:null,end:(turn==='w'?'Black':'White')+' wins by resignation'})}else if(modal==='resign')request(modal);else reset()}}>Confirm</button></>}
  </article></div>}
  {startIn>0&&!duel&&<div className="toast count">Starts in {Math.ceil(startIn/1000)}</div>}
+ {feature&&<Victory {...feature} close={()=>premiere(null)}/>}
  {ending&&<Finale ending={ending} close={()=>finish(null)}/>}
  {duel&&<Duel pair={duel.players} close={endIntro}/>}
  {analyze&&scene?.grade?null:scene&&time?.start&&!result?<button className="reaction" style={{color:scene.color}} onClick={()=>{stopClip();play(null)}}>{scene.text} · {scene.tag}</button>:scene&&<Scene key={scene.id} scene={scene} close={()=>{stopClip();play(null)}}/>}</>

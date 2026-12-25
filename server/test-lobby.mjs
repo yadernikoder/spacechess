@@ -4,7 +4,7 @@ let row,code
 (await import('./arcana.mjs')).house.lots=0
 const limits={},bank=[]
 const db={batch:async l=>l.map(q=>q.run()),prepare(query){return {bind(...args){return {
- first(f){return query.includes('lockers')?undefined:query.includes('limits')?limits[args[0]]?.[1]:query.includes('ratings')?1200:row},
+ first(f){if(query.includes('select expires'))return limits[args[0]]?.[2];return query.includes('lockers')?undefined:query.includes('limits')?limits[args[0]]?.[1]:query.includes('ratings')?1200:row},
  run(){if(query.includes('lockers')){bank.push(args);return {meta:{changes:1}}}if(query.includes('limits')){limits[args[0]]=args;return {meta:{changes:1}}}
  row=query.startsWith('insert')?{state:args[1],rev:0}:{state:args[0],rev:row.rev+1}
  return {meta:{changes:1}}}
@@ -85,9 +85,9 @@ assert.equal((await call('w','poll')).gaze,-1)
 assert((await call('stranger','peek',{slot:0})).error)
 console.log('Hover sharing passed')
 assert.equal((await call('b','poll')).emote,undefined??0)
-assert((await call('w','emote',{kind:3})).ok)
+assert((await call('w','emote',{kind:3})).error,'not owned');assert((await call('w','emote',{kind:1,arg:12})).ok);assert((await call('w','emote',{kind:1,arg:12})).error,'thirty seconds')
 assert((await call('w','emote',{kind:8})).error)
-assert.equal((await call('b','poll')).emote%10,3)
+assert.equal((await call('b','poll')).emote%1e5,1012)
 {
  const h=await call('w','create',{arcana:true,seconds:60});code=h.code;await call('b','join')
  const state=JSON.parse(row.state);state.arc.hands.w=[9];row.state=JSON.stringify(state)

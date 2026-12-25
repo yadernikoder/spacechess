@@ -1,6 +1,6 @@
 import {useMemo} from 'react'
 import {SKIES,useWear} from './looks'
-const paths={
+export const paths={
 p:<><path d="M20 48Q28 41 27 30C13 22 22 9 32 9S51 22 37 30Q36 41 44 48Z"/><path d="M25 31H39M23 45H41"/></>,
 r:<><path d="M19 49L23 43V26L17 21V9H24V15H29V9H35V15H40V9H47V21L41 26V43L45 49Z"/><path d="M18 21H46M23 26H41M23 43H41"/></>,
 b:<><circle cx="32" cy="9" r="4"/><path d="M17 48Q26 43 25 37Q10 27 32 12L37 16L30 26L39 18Q52 29 39 37Q38 43 47 48Z"/><path d="M23 36H41M24 40H40"/></>,

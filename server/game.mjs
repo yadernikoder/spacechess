@@ -1,7 +1,7 @@
 import {Chess} from '../chess.js'
 import {initial,publicArc,playArc,expire,actor} from './arcana.mjs'
 import {COIN,TOSS,GAVEL} from '../src/cards.mjs'
-import {parse} from '../src/skins.mjs'
+import {parse,EMOTES} from '../src/skins.mjs'
 import {film,record} from './history.mjs'
 export async function handleGame(db,id,body){
  const {action,code,ply,move,cheats,casual,profile,seconds}=body
@@ -42,9 +42,13 @@ export async function handleGame(db,id,body){
  return Response.json({ok:true})
  }
  if(action==='emote'){
- if(!s.arc||![1,2,3,4,5,6,7].includes(body.kind))return error('Unknown emote')
- const at=Date.now(),stamp=Math.floor(at/1000)%1e8*10+body.kind
- await db.prepare('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires').bind('emote:'+code+':'+side,stamp,at+6000).run()
+ const at=Date.now(),{kind,arg=0,aim}=body,put=(key,n,ms)=>db.prepare('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires').bind(key+code+':'+side,n,at+ms).run()
+ // Where the lasers look, sent a few times a second while they burn.
+ if(s.arc&&Number.isInteger(aim)&&aim>=0&&aim<4096){await put('aim:',aim,3000);return Response.json({ok:true})}
+ if(!s.arc||!Number.isInteger(kind)||kind<1||kind>=EMOTES.length||!Number.isInteger(arg)||arg<0||arg>63)return error('Unknown emote')
+ if(kind>1&&!parse(await db.prepare('select data from lockers where player=?').bind(id).first('data')).own.includes('emote:'+EMOTES[kind]))return error('You do not own that')
+ if(at<Number(await db.prepare('select expires from limits where bucket=?').bind('emote:'+code+':'+side).first('expires')||0)+22500)return error('Not now')
+ await put('emote:',Math.floor(at/1000)%20000*1e5+kind*1000+arg,7000)
  return Response.json({ok:true})
  }
  const now=Date.now(),t=s.clock
@@ -102,6 +106,7 @@ export async function handleGame(db,id,body){
  }
  const gaze=s.arc&&!s.end?await db.prepare('select attempts from limits where bucket=? and expires>?').bind(gazeKey(side==='w'?'b':'w'),now).first('attempts')??-1:undefined
  const emote=s.arc?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('emote:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??0:undefined
+ const aim=emote&&Math.floor(emote%1e5/1000)===5?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('aim:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??undefined:undefined
  const hidden=s.arc?.veil?.side===side&&!s.end
- return Response.json({gaze,emote,code,side,clock:hidden?null:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid})
+ return Response.json({gaze,emote,aim,code,side,clock:hidden?null:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid})
 }

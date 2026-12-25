@@ -130,7 +130,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   dial.rotation.x=-Math.PI/2;dial.position.y=-.46;dial.scale.setScalar(.95);scene.add(dial)
   for(const color of ['w','b'])for(const type of 'rnbqkp')
    models[color+type]=sculpt(type,color==='w',color==='w'?ivory:onyx,color==='w'?goldW:goldB)
-  const chip=new T.TetrahedronGeometry(.13),halo=new T.RingGeometry(.36,.43,40),dot=new T.CircleGeometry(.17,32),wave=new T.RingGeometry(.9,1,64)
+  const chip=new T.TetrahedronGeometry(.13),halo=new T.RingGeometry(.36,.43,40),dot=new T.CircleGeometry(.17,32),wave=new T.RingGeometry(.9,1,64),wave3=new T.RingGeometry(.93,1,72)
   const ray=new T.Raycaster(),home=new T.Vector3(),look=new T.Vector3()
   const state=sceneRef.current={rimMat,edgeMat,scene,tiles,figures,effects,markers,models,camera,spark,dialMat,home,look,chip,halo,dot,wave,gold,goldW,goldB,ivory,onyx,crown,anims:[],spin:new Set(),frame:0,shake:0,zoom:1,past:0}
   function tick(now){
@@ -197,13 +197,29 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    })
    state.kick()
   }
+  // A fist on the table: a ring runs over the board, and squares and pieces jump as it passes.
+  const punch=far=>{
+   if(calm())return
+   state.shake=1.1
+   const t0=performance.now(),z0=far?-4.6:4.6,x0=0,men=figures.children.filter(f=>!f.userData.busy).map(f=>[f,Math.hypot(f.position.x-x0,f.position.z-z0)]),floor=tiles.map(t=>[t,Math.hypot(t.position.x-x0,t.position.z-z0)])
+   const mat=new T.MeshBasicMaterial({color:0xffc27a,transparent:true,opacity:.9,side:T.DoubleSide,depthWrite:false}),ring=new T.Mesh(wave3,mat);ring.rotation.x=-Math.PI/2;ring.position.set(x0,.06,z0);effects.add(ring)
+   state.anims.push(now=>{
+    const t=now-t0,front=t/92;let more=t<1500
+    ring.scale.setScalar(Math.max(.01,front));mat.opacity=Math.max(0,.9-front/11)
+    for(const [f,d] of men){const k=(front-d)/4.600;if(k<1)more=true;if(!f.userData.busy){f.position.y=f.userData.lift+(k>0&&k<1?Math.sin(k*Math.PI)*(1.75-d*.095):0);f.rotation.z=k>0&&k<1?Math.sin(k*Math.PI*2)*.2:0}}
+    for(const [f,d] of floor){const k=(front-d)/2.200;f.position.y=-.05+(k>0&&k<1?Math.sin(k*Math.PI)*.24:0)}
+    if(!more){effects.remove(ring);mat.dispose()}
+    return more
+   })
+   state.kick()
+  }
   // Where the piece in motion is on screen right now, for the hand that carries it.
   const grip=()=>{
    const m=state.mover;if(!m)return null
    const r=canvas.getBoundingClientRect(),v=new T.Vector3(m.position.x,m.position.y+.75,m.position.z).project(camera)
    return {x:r.left+(v.x+1)*r.width/2,y:r.top+(1-v.y)*r.height/2}
   }
-  api.current={quake,at,grip,locate:(s,h)=>{const p=locate(s,h);p.size=Math.abs(p.size);return p}}
+  api.current={quake,wave:punch,at,grip,locate:(s,h)=>{const p=locate(s,h);p.size=Math.abs(p.size);return p}}
   const click=e=>{const s=at(e.clientX,e.clientY);if(s)handler.current(s)}
   const hover=e=>{
    const s=e.type==='pointermove'?at(e.clientX,e.clientY):null
@@ -215,7 +231,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    canvas.removeEventListener('click',click);canvas.removeEventListener('pointermove',hover);canvas.removeEventListener('pointerleave',hover)
    figures.clear();markers.clear();effects.clear()
    for(const obj of [scene,...Object.values(models)])obj.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
-   for(const g of [chip,halo,dot,wave,crown])g.dispose()
+   for(const g of [chip,halo,dot,wave,wave3,crown])g.dispose()
    renderer.dispose()
   }
  },[])

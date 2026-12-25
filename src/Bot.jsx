@@ -26,7 +26,7 @@ export default function Bot({open,stage}){
  }
  const [room,show]=useState(view),[now,tick]=useState(Date.now)
  const refresh=()=>show(view())
- const feel=kind=>{mood.current=(Math.floor(mood.current/10)+1)*10+kind;show(r=>({...r,emote:mood.current}))}
+ const felt=useRef(0),feel=(kind,arg=0)=>{if(Date.now()-felt.current<30000)return;felt.current=Date.now();mood.current=(Math.floor(mood.current/1e5)+1)*1e5+kind*1000+arg;show(r=>({...r,emote:mood.current}))}
  const turn=()=>actor(table.current.arc)
  const left=c=>{const k=table.current.clock;return k?Math.max(0,k[c]-(k.start&&turn()===c&&!table.current.end?Math.max(0,Date.now()-k.start):0)):null}
  // No clock runs while the dealer is at the table.
@@ -46,8 +46,8 @@ export default function Bot({open,stage}){
   act('w',body)
   const last=table.current.arc.last
   if(body?.move&&last?.color==='w'&&!table.current.end){
-   if(last.defender?.type==='q'||last.defender?.type==='r'&&Math.random()<.5)setTimeout(()=>feel(3),1500)
-   else if(load(table.current.arc.fen).inCheck()&&Math.random()<.6)setTimeout(()=>feel(2),1500)
+   if(last.defender?.type==='q'||last.defender?.type==='r'&&Math.random()<.5)setTimeout(()=>feel(2),1500)
+   else if(load(table.current.arc.fen).inCheck()&&Math.random()<.5)setTimeout(()=>feel(6),1500)
   }
  }
  useEffect(()=>{fish.current=openFish();return ()=>fish.current.close()},[])
@@ -106,7 +106,7 @@ export default function Bot({open,stage}){
      if(Math.random()<.09){glance(Math.random()<.5?20:21);await rest(rand(4200,7800));glance(-1)}
      if(!live)return
      await rest(rand(900,2600));const n=s.arc.hands.b.length
-     if(live&&!bored&&Date.now()>tired){bored=true;feel(7)}
+     if(live&&!bored&&Date.now()>tired){bored=true;feel(Math.random()<.5?4:3)}
      glance(n&&Math.random()<.45?Math.floor(rand(0,n)):-1)
     }
     return
@@ -118,7 +118,7 @@ export default function Bot({open,stage}){
    const mine=sight.hands.b.indexOf(NOPE),his=s.arc.undo
    if(mine>=0&&his?.color==='w'&&Math.random()<([YOINK,GOLDEN,REDO].includes(his.id)?.85:.45)){
     await rest(s.arc.last?2100:1500)
-    if(live&&!s.end&&!act('b',{use:mine}))setTimeout(()=>feel(1),1500)
+    if(live&&!s.end&&!act('b',{use:mine}))setTimeout(()=>feel(5),1500)
     return
    }
    const answer=think(sight,'b',level,fish.current,blind)
@@ -141,7 +141,7 @@ export default function Bot({open,stage}){
    brisk.current=!body.move
    if(act('b',body)){rescue();return}
    const taken=s.arc.last
-   if(body.move&&taken?.defender&&'qr'.includes(taken.defender.type)&&Math.random()<.75)setTimeout(()=>feel(Math.random()<.4?6:1),1700)
+   if(body.move&&taken?.defender&&'qr'.includes(taken.defender.type)&&Math.random()<.75)setTimeout(()=>feel(Math.random()<.4?5:2),1700)
   }
   // Whatever goes wrong in his head, the game must go on.
   function rescue(){
@@ -157,7 +157,7 @@ export default function Bot({open,stage}){
   run().catch(e=>{console.warn(e);rescue()})
   return ()=>{live=false}
  },[key,room.end])
- function emote(kind){if(kind===4||Math.random()<.45)setTimeout(()=>feel(kind===1?3:kind===4?4:kind===6?5:1),1100)}
+ function emote({kind}){if(kind&&Math.random()<.45)setTimeout(()=>feel(2+Math.floor(Math.random()*5)),kind===5?5600:2400)}
  const k=table.current.clock
  return <Guard><Arcana room={room} busy={false} message="" send={send} emote={emote} invite={()=>{}} clocks={k?{w:left('w'),b:left('b')}:null}/></Guard>
 }
