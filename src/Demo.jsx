@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react'
 import {Piece} from './art'
 import {calm} from './spells'
+import {Back,Face} from './Card'
 // A tiny silent film on a 5 by 5 board. Each frame says where everybody stands and what lies on the squares.
 export const useFilm=(frames,live)=>{
  const last=frames.length-1,[k,roll]=useState(calm()?last:0)
@@ -15,21 +16,55 @@ const has=(list,x,y)=>list?.some(([a,b])=>a===x&&b===y)
 export function Board({men,f}){
  return <span className="demo" aria-hidden="true">
   {Array.from({length:25},(_,i)=>{const x=i%5,y=i/5|0;return <i key={i} className={((x+y)%2?'dim':'')+(has(f.marks,x,y)?' hit':'')+(has(f.gates,x,y)?' gate'+(f.gates[1][0]===x&&f.gates[1][1]===y?' far':'')+(f.own?' own':''):'')+(has(f.hole,x,y)?' pit':'')}/>})}
-  {Object.entries(men).map(([id,[type,color]])=>{const p=f.at[id];return <b key={id} className={(p?'':'gone')+(f.warp===id?' warp':'')+(f.shake===id?' shake':'')+(f.ice===id?' iced':'')+(f.armor===id?' armed':'')} style={p&&{transform:`translate(${p[0]*100}%,${p[1]*100}%)`}}><Piece p={{type,color}}/></b>})}
+  {Object.entries(men).map(([id,[type,color]])=>{const p=f.at[id];return <b key={id} className={(p?'':'gone')+(f.warp===id?' warp':'')+(f.shake===id?' shake':'')+(f.ice===id?' iced':'')+(f.armor===id?' armed':'')+(f.gold===id?' gold':'')+(f.ghost===id?' faded':'')} style={p&&{transform:`translate(${p[0]*100}%,${p[1]*100}%)`}}><Piece p={{type,color}}/></b>})}
+  {f.tag&&<strong>{f.tag}</strong>}
   {f.no&&<em style={{left:f.no[0]*20+'%',top:f.no[1]*20+'%'}}>✕</em>}
  </span>
 }
-export const Coins=({f})=><span className="demo coinsDemo" aria-hidden="true">{[0,1,2,3].map(i=><u key={i} className={(f.toss?'up ':'')+(i===3?'tails':'heads')+(f.done?' done':'')} style={{animationDelay:i*.09+'s'}}/>)}</span>
+export const Coins=({f,one})=><span className={'demo coinsDemo'+(one?' one':'')} aria-hidden="true">{(one?[f.side||'heads']:['heads','heads','heads','tails']).map((v,i)=><u key={i+v} className={(f.toss?'up ':'')+v+(f.done?' done':'')} style={{animationDelay:i*.09+'s'}}/>)}{f.tag&&<strong key={f.tag}>{f.tag}</strong>}</span>
+// Cards changing hands: his on top, yours below, whatever is played in the middle.
+export const Hands=({cards,f})=><span className="demo handsDemo" aria-hidden="true">{Object.entries(cards).map(([k,id])=>{const c=f.at[k];return <b key={k} className={(c?c[2]||'':'gone')} style={c&&{transform:`translate(${c[0]*100}%,${c[1]*100}%)`}}><span className="cTurn"><Face id={id} color={k[0]==='m'?'w':'b'}/><Back/></span></b>})}{f.no&&<em style={{left:'40%',top:'38%'}}>✕</em>}</span>
+export const Clocks=({f})=><span className="demo clocksDemo" aria-hidden="true">{['1:24','0:51'].map((t,i)=><strong key={i} className={f.used?'veiled':''}>{f.used?'?:??':t}</strong>)}</span>
+export const Stage=({film,f})=>film.coins?<Coins f={f} one={film.one}/>:film.cards?<Hands cards={film.cards} f={f}/>:film.clocks?<Clocks f={f}/>:<Board men={film.men} f={f}/>
 // Two cards are picked, one after the other. Then the scene itself.
-const pick=at=>[{at,lift:0,ms:900},{at,lift:1,ms:750},{at,lift:2,ms:800}]
+const pick=(at,n=2)=>Array.from({length:n+1},(_,i)=>({at,lift:i,ms:i?750:900}))
 const leaps=[[1,0],[3,0],[0,1],[4,1],[0,3],[4,3],[1,4],[3,4]],lines=[[2,0],[2,1],[2,3],[2,4],[0,2],[1,2],[3,2],[4,2]],slants=[[0,0],[1,1],[3,3],[4,4],[4,0],[3,1],[1,3],[0,4]]
-const walk=(from,marks,to)=>({men:{a:[null,'w']},frames:[...pick({a:from}),{at:{a:from},lift:2,used:true,marks,ms:1300},{at:{a:to},used:true,marks,ms:900},{at:{a:to},used:true,ms:1300}]})
-const hero=(type,film)=>({...film,men:{a:[type,'w']}})
+const marks={n:leaps,r:lines,b:slants},goal={n:[3,0],r:[2,0],b:[4,0]}
+const show=(n,type,from,lit,to)=>({men:{a:[type,'w']},frames:[...pick({a:from},n),{at:{a:from},lift:n,used:true,marks:lit,ms:1300},{at:{a:to},used:true,marks:lit,ms:900},{at:{a:to},used:true,ms:1300}]})
+// One piece borrowing the steps of another, after n cards.
+export const borrow=(n,type,like)=>show(n,type,[2,2],marks[like],goal[like])
+// A single card and what it does.
+const solo=(men,at,...rest)=>({men,frames:[...pick(at,1),...rest.map(f=>({used:true,ms:1000,...f}))]})
+const swapCards=(cards,at,...rest)=>({cards,frames:[...pick(at,1),...rest.map(f=>({used:true,ms:1000,...f}))]})
+const hers={h1:[.5,.1,'back'],h2:[2.5,.1,'back']}
 export const films={
- rookLeap:hero('r',walk([2,2],leaps,[3,0])),rookSlant:hero('r',walk([2,2],slants,[4,0])),bishopLeap:hero('b',walk([2,2],leaps,[4,1])),
- knightLine:hero('n',walk([2,2],lines,[2,0])),kingLeap:hero('k',walk([2,2],leaps,[1,0])),pawnRush:hero('p',walk([2,4],[[2,0]],[2,0])),
+ pawnRush:show(2,'p',[2,4],[[2,0]],[2,0]),
  private:(()=>{const G=[[0,1],[4,3]],s={a:[0,4],b:[4,0]},x={gates:G,own:true,hole:[[2,2]],used:true};return {men:{a:['r','w'],b:['r','b']},frames:[...pick(s),{at:s,...x,ms:1000},{at:{a:[0,1],b:[4,0]},...x},{at:{a:[4,3],b:[4,0]},...x,warp:'a',ms:900},{at:{a:[4,3],b:[0,0]},...x},{at:{a:[4,3],b:[0,1]},...x,no:[0,1],shake:'b',ms:1700}]}})(),
  guard:(()=>{const s={k:[2,4],q:[1,4],r:[2,0]},t={k:[1,4],q:[2,4],r:[2,0]};return {men:{k:['k','w'],q:['q','w'],r:['r','b']},frames:[...pick(s),{at:s,used:true,marks:[[2,1],[2,2],[2,3],[2,4]],ms:900},{at:t,used:true,ms:900},{at:t,used:true,armor:'q',ms:900},{at:{...t,r:[2,3]},used:true,armor:'q'},{at:{...t,r:[2,3]},used:true,armor:'q',shake:'r',no:[2,3],ms:1500}]}})(),
  fortress:(()=>{const s={r:[1,3],n:[3,1]},x={ice:'n',armor:'r',used:true};return {men:{r:['r','w'],n:['q','b']},frames:[...pick(s),{at:s,...x,ms:900},{at:s,...x,turn:1,shake:'n',ms:1200},{at:s,...x,turn:2,shake:'n',ms:1500},{at:s,used:true,ms:1000}]}})(),
- coin:{coins:true,frames:[...pick({}),{at:{},used:true,toss:true,ms:1000},{at:{},used:true,done:true,ms:2400}]}
+ coin:{coins:true,frames:[...pick({}),{at:{},used:true,toss:true,ms:1000},{at:{},used:true,done:true,ms:2400}]},
+ 0:borrow(1,'r','b'),2:borrow(1,'r','n'),3:borrow(1,'b','r'),4:borrow(1,'n','b'),5:borrow(1,'b','n'),6:borrow(1,'q','n'),17:show(1,'p',[2,4],[[2,2]],[2,2]),
+ 14:show(1,'k',[2,2],[...lines,...slants],[4,0]),
+ 1:solo({a:['p','w'],b:['p','b']},{a:[2,2],b:[3,2]},{at:{a:[2,2],b:[3,2]},marks:[[3,1]]},{at:{a:[3,1]},ms:1500}),
+ 7:(()=>{const s={a:[1,3],b:[3,1]},m={a:[1,1],b:[3,3]};return {men:{a:['r','w'],b:['q','b']},frames:[{at:s,lift:0},{at:{...s,a:m.a},lift:0},{at:m,lift:0},{at:m,lift:1},{at:s,used:true,tag:'↺',ms:1700}]}})(),
+ 8:solo({k:['k','w'],n:['n','w'],b:['b','w']},{k:[0,3],n:[1,3],b:[2,3]},{at:{k:[0,3],n:[1,3],b:[2,3]},marks:[[3,3]]},{at:{k:[3,3],n:[1,3],b:[2,3]},ms:1600}),
+ 9:{clocks:true,frames:[...pick({},1),{at:{},used:true,ms:2400}]},
+ 11:solo({k:['k','w'],r:['r','w']},{k:[0,3],r:[4,3]},{at:{k:[0,3],r:[4,3]},marks:[[2,3]]},{at:{k:[2,3],r:[1,3]},ms:1700}),
+ 12:(()=>{const s={k:[2,4],p:[0,3],r:[2,0]},t={...s,p:[0,2]};return solo({k:['k','w'],p:['p','w'],r:['r','b']},s,{at:s,gold:'k'},{at:t,gold:'k'},{at:{...t,r:[2,3]},gold:'k'},{at:{...t,r:[2,3]},gold:'k',shake:'r',no:[2,3],ms:1500})})(),
+ 13:{coins:true,one:true,frames:[...pick({},1),{at:{},used:true,toss:true,side:'heads',ms:1000},{at:{},used:true,done:true,side:'heads',tag:'2×',ms:1500},{at:{},lift:0,ms:700},{at:{},lift:1,ms:600},{at:{},used:true,toss:true,side:'tails',ms:1000},{at:{},used:true,done:true,side:'tails',tag:'✕',ms:1500}]},
+ 15:swapCards({h1:3,h2:5,m1:2},{...hers,m1:[.5,1.8]},{at:{...hers,h2:[1.5,.95,'back'],m1:[.5,1.8]},ms:800},{at:{h1:hers.h1,h2:[2.5,1.8],m1:[.5,1.8]},ms:1700}),
+ 16:swapCards({h1:3,h2:5},hers,{at:{h1:hers.h1,h2:[1.5,.95]}},{at:{h1:hers.h1,h2:[1.5,.95,'ash']},ms:1300}),
+ 18:swapCards({h1:2,h2:5,m1:18,m2:2},{h1:[1.5,.95],h2:hers.h2,m1:[1.5,1.8]},{at:{h1:[1.5,.95],h2:hers.h2,m1:[1.5,1.8,'ash']}},{at:{h2:hers.h2,m2:[1.5,1.8]},ms:1700}),
+ 22:swapCards({h1:3,h2:5},hers,{at:{h1:hers.h1,h2:[2.5,.1,'back cursed']}},{at:{h1:hers.h1,h2:[1.5,.95]}},{at:{h1:hers.h1,h2:[1.5,.95]},no:true},{at:{h1:hers.h1,h2:[1.5,.95,'ash']},no:true,ms:1300}),
+ 24:{cards:{h1:3,h2:5,m1:24},frames:[{at:{...hers,m1:[1.5,1.8]},lift:0},{at:{h1:hers.h1,h2:[1.5,.75],m1:[1.5,1.8]},lift:0},{at:{h1:hers.h1,h2:[1.5,.75],m1:[1.5,1.8]},lift:1},{at:{h1:hers.h1,h2:[1.3,.75],m1:[1.8,1.1]},used:true,no:true},{at:{h1:hers.h1,h2:[1.3,.75,'ash'],m1:[1.8,1.1,'ash']},used:true,ms:1300}]},
+ 19:(()=>{const s={n:[3,1],r:[1,3]};return solo({n:['q','b'],r:['r','w']},s,{at:s,ice:'n'},{at:s,ice:'n',shake:'n',ms:1300},{at:s})})(),
+ 20:solo({r:['r','w'],n:['n','b']},{r:[1,4],n:[1,1]},{at:{r:[1,4],n:[1,1]},marks:[[1,1]]},{at:{r:[1,1]},ms:700},{at:{r:[1,4]},ms:1500}),
+ 21:solo({r:['r','w'],n:['n','w']},{r:[0,4],n:[3,1]},{at:{r:[0,4],n:[3,1]},marks:[[0,4],[3,1]]},{at:{r:[3,1],n:[0,4]},ms:1600}),
+ 23:solo({p:['p','w'],r:['r','b']},{p:[1,3],r:[4,0]},{at:{p:[1,3],r:[4,0]},ghost:'p'},{at:{p:[1,2],r:[4,0]},ghost:'p'},{at:{p:[1,1],r:[4,0]},ghost:'p',ms:1400}),
+ 25:(()=>{const s={k:[2,4],q:[1,4],r:[2,0]};return solo({k:['k','w'],q:['q','w'],r:['r','b']},s,{at:s,marks:[[2,1],[2,2],[2,3],[2,4]]},{at:{k:[1,4],q:[2,4],r:[2,0]},ms:1600})})(),
+ 26:(()=>{const G=[[0,1],[4,3]],s={a:[0,4],b:[4,0]},x={gates:G};return solo({a:['r','w'],b:['b','b']},s,{at:s,...x},{at:{...s,a:G[0]},...x,ms:800},{at:{...s,a:G[1]},...x,warp:'a'},{at:{a:[2,3],b:[4,0]},...x},{at:{a:[2,3],b:G[1]},...x,ms:800},{at:{a:[2,3],b:G[0]},...x,warp:'b',ms:1500})})(),
+ 27:solo({r:['r','w'],n:['n','w']},{r:[1,4],n:[1,1]},{at:{r:[1,4],n:[1,1]},marks:[[1,1]]},{at:{r:[1,1]},ms:800},{at:{r:[1,1]},tag:'+2',ms:1600}),
+ 28:{men:{n:['n','b'],r:['r','w']},frames:[{at:{n:[3,1],r:[2,4]},lift:0},{at:{n:[1,0],r:[2,4]},lift:0},{at:{n:[1,0],r:[2,4]},lift:1},{at:{n:[1,0],r:[2,4]},lift:1,used:true,marks:[[1,2],[3,2],[0,3],[4,3]],ms:1300},{at:{n:[1,0],r:[3,2]},used:true,ms:1600}]},
+ 29:solo({r:['r','b']},{r:[2,0]},{at:{r:[2,0]},hole:[[2,2]]},{at:{r:[2,1]},hole:[[2,2]],ms:700},{at:{r:[2,1]},hole:[[2,2]],shake:'r',no:[2,2],ms:1600}),
+ 30:(()=>{const s={n:[2,4],r:[2,0]};return solo({n:['n','w'],r:['r','b']},s,{at:s,armor:'n'},{at:{n:[2,4],r:[2,3]},armor:'n'},{at:{n:[2,4],r:[2,3]},armor:'n',shake:'r',no:[2,3],ms:1600})})()
 }
