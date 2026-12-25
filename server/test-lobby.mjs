@@ -186,7 +186,7 @@ console.log('Rules over the server passed')
 }
 {const g=await call('w','create',{arcana:true,seconds:300});code=g.code;await call('b','join')
  const s=JSON.parse(row.state);s.arc.coins={w:100,b:100};row.state=JSON.stringify(s)
- assert.equal((await call('b','peek',{slot:11})).ok,true);assert.equal((await call('w','poll')).gaze,11);assert((await call('b','peek',{slot:7})).error)
+ assert.equal((await call('b','peek',{slot:11})).ok,true);assert.equal((await call('w','poll')).gaze,11);assert((await call('b','peek',{slot:7})).error);assert.equal((await call('b','peek',{slot:30})).ok,true);assert.equal((await call('w','poll')).gaze,30);assert((await call('b','peek',{slot:29})).error)
  const m=await call('w','move',{ply:0,move:{from:'e2',to:'e4'}});assert(!m.error,m.error);assert(m.clock.w<=300000)
  console.log('Dealer and bribe over the server passed')
 }

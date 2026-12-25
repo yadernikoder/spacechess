@@ -99,7 +99,7 @@ export default function Bot({open,stage}){
    const shown=s.arc.sold?.n||0;if(shown>watched.current){watched.current=shown;await rest(GAVEL);if(!live||s.end)return}
    if(turn()==='w'){
     const trade=barter({...s.arc,hands:{...s.arc.hands,b:s.arc.hands.b.map(real)}},'b')
-    if(trade&&s.arc.preget){await rest(rand(900,1600));if(live&&!s.end&&turn()==='w')act('b',trade);return}
+    if(trade&&s.arc.preget){await rest(rand(500,1100));glance(30);await rest(rand(500,800));if(live&&!s.end&&turn()==='w')act('b',trade);glance(-1);return}
     const tired=Date.now()+rand(14000,26000);let bored=false
     while(live){
      // Sometimes he looks something up.
@@ -107,7 +107,7 @@ export default function Bot({open,stage}){
      if(!live)return
      await rest(rand(900,2600));const n=s.arc.hands.b.length
      if(live&&!bored&&Date.now()>tired){bored=true;feel(Math.random()<.5?4:3)}
-     glance(n&&Math.random()<.45?Math.floor(rand(0,n)):-1)
+     glance(Math.random()<.12?30:n&&Math.random()<.45?Math.floor(rand(0,n)):-1)
     }
     return
    }
@@ -126,7 +126,7 @@ export default function Bot({open,stage}){
     const again=brisk.current
     await rest(again?800:s.arc.last||s.arc.cast?1700:600)
     brisk.current=false
-    for(let i=again?1:1+Math.floor(rand(0,3));i>0&&live;i--){const n=s.arc.hands.b.length;glance(n?Math.floor(rand(0,n)):-1);await rest(rand(300,650))}
+    for(let i=again?1:1+Math.floor(rand(0,3));i>0&&live;i--){const n=s.arc.hands.b.length;glance(Math.random()<.12?30:n?Math.floor(rand(0,n)):-1);await rest(rand(300,650))}
     // Now and then he picks up a card only to put it back.
     if(live&&!again&&s.arc.hands.b.length&&Math.random()<.3){glance(10+Math.floor(rand(0,s.arc.hands.b.length)));await rest(rand(900,1500));glance(-1);await rest(350)}
    }

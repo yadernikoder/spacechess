@@ -5,6 +5,7 @@ import {GLOVES} from './looks'
 // and a gesture is a list of moments: where the hand is, how it is turned and how the fingers lie.
 const radii={index:[16,15,13.500,11.500],middle:[16.500,15.500,14,12],ring:[16,15,13.500,11.500],pinky:[14.500,13,12,10],thumb:[21,18,15.500,13]}
 const pose=(index,middle,ring,pinky,thumb,grip)=>({index,middle,ring,pinky,thumb,grip})
+const palmed=(...f)=>({...pose(...f,[-58,-182]),palm:true})
 export const poses={
  open:pose([[-33,-98],[-45,-140],[-51,-169],[-54,-192]],[[-11,-105],[-14,-153],[-15,-186],[-14,-211]],[[13,-102],[21,-146],[26,-176],[29,-199]],[[34,-90],[50,-122],[60,-144],[67,-162]],[[-30,-40],[-67,-66],[-90,-92],[-104,-116]],[-80,-160]),
  pinch:pose([[-33,-98],[-62,-134],[-84,-150],[-101,-146]],[[-11,-105],[-25,-148],[-48,-168],[-70,-166]],[[13,-102],[14,-142],[-3,-162],[-22,-164]],[[34,-90],[43,-122],[36,-142],[21,-150]],[[-30,-40],[-70,-60],[-97,-86],[-106,-116]],[-130,-146]),
@@ -20,7 +21,11 @@ export const poses={
  drum1:pose([[-33,-98],[-43,-141],[-50,-170],[-54,-192]],[[-11,-105],[-13,-135],[-14,-155],[-15,-170]],[[13,-102],[21,-146],[26,-175],[29,-198]],[[34,-90],[50,-124],[61,-146],[67,-164]],[[-30,-40],[-67,-58],[-92,-78],[-110,-96]],[0,-140]),
  drum2:pose([[-33,-98],[-43,-141],[-50,-170],[-54,-192]],[[-11,-105],[-13,-153],[-14,-186],[-15,-211]],[[13,-102],[21,-129],[26,-147],[29,-161]],[[34,-90],[50,-124],[61,-146],[67,-164]],[[-30,-40],[-67,-58],[-92,-78],[-110,-96]],[0,-140]),
  drum3:pose([[-33,-98],[-43,-141],[-50,-170],[-54,-192]],[[-11,-105],[-13,-153],[-14,-186],[-15,-211]],[[13,-102],[21,-146],[26,-175],[29,-198]],[[34,-90],[50,-111],[61,-125],[67,-135]],[[-30,-40],[-67,-58],[-92,-78],[-110,-96]],[0,-140]),
- snap:pose([[-33,-98],[-66,-136],[-92,-160],[-113,-178]],[[-11,-105],[-30,-128],[-44,-108],[-42,-84]],[[13,-102],[4,-128],[-14,-122],[-22,-102]],[[34,-90],[36,-117],[22,-130],[5,-126]],[[-30,-40],[-74,-54],[-106,-68],[-132,-84]],[-96,-142])
+ // A finger snap is seen from the palm: thumb and middle finger squeeze, slip, and the finger slams into the palm.
+ squeeze:palmed([[56,-114],[46,-172],[8,-201],[-36,-199]],[[34,-112],[16,-160],[-26,-184],[-62,-192]],[[8,-108],[-30,-140],[-47,-108],[-45,-58]],[[-14,-108],[-60,-138],[-76,-106],[-73,-68]],[[16,-36],[2,-86],[-29,-130],[-57,-164]]),
+ tense:palmed([[56,-114],[50,-170],[14,-203],[-30,-206]],[[34,-112],[22,-160],[-18,-187],[-55,-200]],[[8,-108],[-30,-138],[-46,-104],[-41,-52]],[[-14,-108],[-60,-136],[-75,-104],[-70,-64]],[[16,-36],[4,-88],[-23,-135],[-49,-172]]),
+ snapped:palmed([[56,-114],[44,-168],[12,-184],[-20,-160]],[[34,-112],[2,-146],[-14,-104],[-14,-48]],[[8,-108],[-30,-136],[-42,-98],[-33,-38]],[[-14,-108],[-58,-134],[-70,-102],[-62,-58]],[[16,-36],[36,-88],[60,-138],[84,-196]]),
+ snap:palmed([[56,-114],[42,-170],[10,-187],[-22,-164]],[[34,-112],[1,-150],[-14,-110],[-15,-56]],[[8,-108],[-30,-138],[-42,-100],[-32,-42]],[[-14,-108],[-58,-135],[-70,-104],[-62,-62]],[[16,-36],[31,-88],[50,-140],[66,-202]])
 }
 const fingers=['pinky','ring','middle','index','thumb'],INK='#0a0418'
 const W=460,H=700,OX=250,OY=300
@@ -42,6 +47,8 @@ const palm=new Path2D('M-46 -92Q-34 -114 -12 -113Q14 -118 32 -104Q50 -98 53 -72Q
 const star=(x,y,r)=>`M${x} ${y-r}Q${x+r*.16} ${y-r*.16} ${x+r} ${y}Q${x+r*.16} ${y+r*.16} ${x} ${y+r}Q${x-r*.16} ${y+r*.16} ${x-r} ${y}Q${x-r*.16} ${y-r*.16} ${x} ${y-r}Z`
 // A hand without a glove, for the film.
 const BARE=['#ffdcbc','#eeb184','#c98258','#fff3e4']
+const inner=new Path2D('M-46 8Q-64 -16 -62 -62Q-60 -104 -30 -118Q18 -140 58 -138Q80 -128 72 -98Q52 -62 49 -22Q45 19 4 21Q-32 23 -46 8Z')
+const swipes=[new Path2D('M-66 -176Q-22 -246 72 -226Q0 -222 -50 -160Z'),new Path2D('M-76 -196Q-104 -120 -34 -44Q-74 -118 -50 -190Z')]
 export function paint(g,p,prop,skin){
  const bare=skin==='bare',[light,dark,shade,shiny,,,,trim]=bare?BARE:GLOVES[skin]||GLOVES['']
  g.clearRect(0,0,W,H);g.save();g.translate(OX,OY);g.lineJoin=g.lineCap='round'
@@ -62,6 +69,17 @@ export function paint(g,p,prop,skin){
   const [c,d]=[pts[2],pts[3]],l=Math.hypot(d[0]-c[0],d[1]-c[1])||1,ux=(d[0]-c[0])/l,uy=(d[1]-c[1])/l,r=rs[3]
   if(bare){const nail=new Path2D();nail.ellipse(d[0]+ux*3,d[1]+uy*3,r*.62,r*.8,Math.atan2(uy,ux)+Math.PI/2,0,7);fill(nail,'#ffe9dc');line(nail,2.500,shade)}
   else{const band=new Path2D(),bx=c[0]+(d[0]-c[0])*.42,by=c[1]+(d[1]-c[1])*.42,q=rs[2]*.92;band.moveTo(bx-uy*q,by+ux*q);band.lineTo(bx+uy*q,by-ux*q);line(band,8,INK);line(band,4,trim)}
+ }
+ if(p.palm){
+  // The two fast ones leave a streak behind.
+  if(p.smear>0){g.globalAlpha=p.smear*.75;for(const q of swipes){fill(q,shiny);line(q,3,light)}g.globalAlpha=1}
+  line(inner,12);fill(inner,glove);g.save();g.clip(inner);fill(new Path2D('M90 -150V60H-20Q40 30 40 -30Q42 -90 60 -150Z'),shade);g.restore()
+  const joint=f=>{const [a,b]=p[f],q=radii[f];g.save();const near=new Path2D();near.arc(a[0],a[1],q[0]+4,0,7);g.clip(near);fill(tube(new Path2D(),[a,b],q),glove);g.restore()}
+  finger('index');joint('index');finger('pinky');finger('ring');finger('middle');joint('middle')
+  finger('thumb')
+  // The ball of the thumb runs into the palm.
+  const [t,u]=p.thumb,ball=new Path2D();ball.ellipse(t[0]+6,t[1]+14,29,41,.12,0,7);g.save();g.clip(inner);fill(ball,glove);line(new Path2D(`M${t[0]-24} ${t[1]-14}Q${t[0]-32} ${t[1]+22} ${t[0]-10} ${t[1]+48}`),4,shade);g.restore();joint('thumb')
+  line(new Path2D('M-46 -36Q-38 -18 -30 -2'),4,shiny);g.restore();return
  }
  for(const f of fingers)finger(f)
  line(palm,12);for(const f of fingers.slice(0,4)){const pts=p[f],rs=radii[f];g.save();const near=new Path2D();near.arc(pts[0][0],pts[0][1],rs[0]+3,0,7);g.clip(near);fill(tube(new Path2D(),pts.slice(0,2),rs),glove);g.restore()}
@@ -89,20 +107,21 @@ export default function Hands({api,skins}){
   }
   const seats={near:make(near.current,false),far:make(far.current,true)}
   const home=(s,at)=>()=>{const p=at?.()||{x:innerWidth/2,y:innerHeight/2};return s.turned?{x:mix(p.x,innerWidth*.58,.3),y:-150}:{x:mix(p.x,innerWidth*.62,.35)+60,y:innerHeight+190}}
+  const off=k=>poses[k.pose].palm?k.pose:'open'
   // Gestures that touch are joined, with a trip off the table wherever there is time for one.
   function plan(s){
    const keys=[]
    s.acts.sort((a,b)=>a[0].t-b[0].t).forEach((act,i,all)=>{
     const before=keys.at(-1)
     if(!before||act[0].t-before.t>ENTER+LEAVE+150){
-     if(before)keys.push({...before,t:before.t+LEAVE,at:home(s,before.at),pose:'open',prop:null,act:null})
+     if(before)keys.push({...before,t:before.t+LEAVE,at:home(s,before.at),pose:off(before),prop:null,act:null})
      keys.push({...act[0],t:act[0].t-ENTER,at:home(s,act[0].at),act:null})
     }
     const next=all[i+1]?.[0].t??Infinity
     keys.push(...act.filter((k,j)=>!j||k.t<next-60))
    })
    const end=keys.at(-1)
-   if(end)keys.push({...end,t:end.t+LEAVE,at:home(s,end.at),pose:'open',prop:null,act:null})
+   if(end)keys.push({...end,t:end.t+LEAVE,at:home(s,end.at),pose:off(end),prop:null,act:null})
    s.keys=keys
   }
   function draw(s,now){
@@ -114,12 +133,15 @@ export default function Hands({api,skins}){
    const k=ease(Math.min(1,(now-a.t)/Math.max(1,b.t-a.t))),pa=a.at()||a.seen||s.spot,pb=b.at()||b.seen||pa
    if(!pa||!pb)return true
    a.seen=pa;b.seen=pb
-   const spot=s.spot={x:mix(pa.x,pb.x,k),y:mix(pa.y,pb.y,k)},shape=blend(poses[a.pose],poses[b.pose],b.sharp?Math.min(1,k*2.500):k)
+   const spot=s.spot={x:mix(pa.x,pb.x,k),y:mix(pa.y,pb.y,k)},A=poses[a.pose],B=poses[b.pose],turning=!A.palm!==!B.palm,shape=turning?{...(k<.5?A:B)}:blend(A,B,k)
+   if(!turning)shape.palm=A.palm
+   // A streak grows with the slip and is gone a moment later.
+   shape.smear=b.sharp?k:a.sharp?1-(now-a.t)/130:0
    const size=Math.max(.42,Math.min(.78,innerHeight/1150,innerWidth/900))*(s.turned?.86:1),base=s.turned?Math.PI:0,face=q=>q.turn??base+(q.rot??-.34),from=face(a),swing=Math.atan2(Math.sin(face(b)-from),Math.cos(face(b)-from)),turn=from+swing*k
    const [gx,gy]=shape.grip,c=Math.cos(turn)*size,n=Math.sin(turn)*size
    paint(s.g,shape,a.prop,wear.current?.[s.turned?'far':'near'])
    s.el.style.visibility='visible'
-   s.el.style.transform=`translate(${spot.x-(gx*c-gy*n)}px,${spot.y-(gx*n+gy*c)}px) rotate(${turn}rad) scale(${size}) translate(${-OX}px,${-OY}px)`
+   s.el.style.transform=`translate(${spot.x-(gx*c-gy*n)}px,${spot.y-(gx*n+gy*c)}px) rotate(${turn}rad) scale(${size*(turning?Math.max(.08,Math.abs(Math.cos(k*Math.PI))):1)},${size}) translate(${-OX}px,${-OY}px)`
    return true
   }
   const tick=now=>{frame=0;const a=draw(seats.near,now),b=draw(seats.far,now);if(a||b)frame=requestAnimationFrame(tick)}

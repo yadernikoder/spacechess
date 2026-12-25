@@ -37,7 +37,7 @@ export async function handleGame(db,id,body){
  // Only the position in the hand is shared, never the card. Rows expire with the login limits.
  const gazeKey=c=>'peek:'+code+':'+c
  if(action==='peek'){
- if(!s.arc||s.end||!Number.isInteger(body.slot)||body.slot<-1||body.slot>21||body.slot>4&&body.slot<10||body.slot>14&&body.slot<20)return error('Nothing to look at')
+ if(!s.arc||s.end||!Number.isInteger(body.slot)||body.slot<-1||body.slot>21&&body.slot!==30||body.slot>4&&body.slot<10||body.slot>14&&body.slot<20)return error('Nothing to look at')
  await db.prepare('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires').bind(gazeKey(side),body.slot,Date.now()+20000).run()
  return Response.json({ok:true})
  }

@@ -56,6 +56,8 @@
 .aDeck{position:absolute;right:1vw;bottom:calc(var(--card)*.22);width:calc(var(--card)*.72);height:calc(var(--card)*1.008);rotate:9deg}
 .foeDeck{position:absolute;z-index:0;left:calc(50% - var(--card)*2.150);top:calc(var(--card)*.24);width:calc(var(--rc)*.92);height:calc(var(--rc)*1.288);rotate:-9deg;filter:drop-shadow(0 8px 10px #0008)}
 .foeDeck .cBack{transform:none;backface-visibility:visible}.foeDeck .cBack:nth-child(1){translate:-6px 6px}.foeDeck .cBack:nth-child(2){translate:-3px 3px}
+.aDeck,.foeDeck{transition:scale .22s cubic-bezier(.3,1.6,.5,1),rotate .22s}.aDeck{transform-origin:70% 90%;pointer-events:auto}.foeDeck{pointer-events:auto}.foeDeck.up{scale:1.32;rotate:-3deg}.foeDeck.up .cBack{border-color:#fff0cd;box-shadow:0 0 16px #ffcf7dcc}
+@media(hover:hover){.aDeck:hover{scale:1.22;rotate:4deg;z-index:30}.foeDeck:hover{scale:1.32;rotate:-3deg}}
 .aDeck .cBack{transform:none;backface-visibility:visible}.aDeck .cBack:nth-child(1){translate:7px 7px}.aDeck .cBack:nth-child(2){translate:3.5px 3.5px}
 
 .cast{position:fixed;left:0;top:0;width:var(--card);height:calc(var(--card)*1.4);z-index:50;pointer-events:none;perspective:900px}
