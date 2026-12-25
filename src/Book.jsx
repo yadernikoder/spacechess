@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {ChevronLeft,ChevronRight,X} from 'lucide-react'
-import {COMBOS,DOUBLE,FISH,deck,isSpell} from './cards.mjs'
+import {DOUBLE,FISH,deck,isSpell} from './cards.mjs'
 import {Face,hues} from './Card'
 import {calm} from './spells'
 import {sfx} from './sfx'
@@ -12,18 +12,18 @@ const split=(list,n)=>Array.from({length:Math.ceil(list.length/n)},(_,i)=>list.s
 const men={p:'pawn',r:'rook',n:'knight',b:'bishop',q:'queen',k:'king'},step=(a,b)=>deck[a][2]===deck[b][1]&&deck[a][2]!=='p'
 const walk=ids=>ids[0]===DOUBLE?'A pawn moves '+ids.length*2+' squares ahead.':'Move a '+men[deck[ids[0]][1]]+' like a '+men[deck[ids.at(-1)][2]]+'.'
 const links=order.filter(id=>!isSpell(id)&&deck[id][1]!=='&'&&deck[id][2]&&id!==DOUBLE),pairs=links.flatMap(a=>links.filter(b=>step(a,b)).map(b=>[a,b]))
-const chains=[...pairs,...pairs.flatMap(p=>links.filter(c=>!p.includes(c)&&step(p[1],c)).map(c=>[...p,c]))].filter(ids=>deck[ids[0]][1]!==deck[ids.at(-1)][2]&&!COMBOS.some(c=>c.chain&&c.ids.join()===ids.join())).map(ids=>({ids,chain:true,text:walk(ids)}))
+const chains=[...pairs,[DOUBLE,DOUBLE],...pairs.flatMap(p=>links.filter(c=>!p.includes(c)&&step(p[1],c)).map(c=>[...p,c]))].filter(ids=>(ids[0]===DOUBLE||deck[ids[0]][1]!==deck[ids.at(-1)][2])).map(ids=>({ids,text:walk(ids)}))
 const books={
  cards:{title:'Arcana',label:'Book of cards',pages:split(order,4)},
- combos:{title:'Combos',label:'Book of combos',pages:[...split(COMBOS.map(c=>c.chain?{...c,text:walk(c.ids)+' '+c.text}:c),2),...split(chains,3)]}
+ combos:{title:'Combos',label:'Book of combos',pages:split(chains,3)}
 }
 const TURN=720
 const Moon=()=><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#e6bf86"><circle cx="60" cy="60" r="50" strokeWidth="2.5"/><circle cx="60" cy="60" r="42" strokeDasharray="2 6"/>{Array.from({length:16},(_,i)=><path key={i} d={i%2?'M60 14V5':'M60 16V-2'} strokeWidth="2" transform={'rotate('+i*22.5+' 60 60)'}/>)}</g><path d="M70 30A32 32 0 1 0 90 76A27 27 0 0 1 70 30" fill="#f3d5a4"/><path d="M82 38L85 47L94 50L85 53L82 62L79 53L70 50L79 47Z" fill="#fff"/></svg>
 const Links=()=><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#9fc4ee"><circle cx="60" cy="60" r="50" strokeWidth="2.5"/><circle cx="60" cy="60" r="42" strokeDasharray="2 6"/>{Array.from({length:16},(_,i)=><path key={i} d={i%2?'M60 14V5':'M60 16V-2'} strokeWidth="2" transform={'rotate('+i*22.5+' 60 60)'}/>)}</g>{[[-17,42,'#5a86c8'],[0,60,'#8fb6ea'],[17,78,'#e4f0ff']].map(([r,x,c])=><g key={x} transform={`rotate(${r} 60 92)`}><rect x="46" y="38" width="28" height="42" rx="4" fill={c} stroke="#14244a" strokeWidth="3"/><path d="M60 49L63 56L70 59L63 62L60 69L57 62L50 59L57 56Z" fill="#14244a"/></g>)}</svg>
 function Page({pages,n,look}){
  if(!pages[n])return <div className="tomePage"/>
- if(pages[n][0].ids)return <div className="tomePage"><div className={'tomeRows'+(pages[n][0].name?' named':'')}>{pages[n].map(c=><button key={c.ids.join()} className="tomeCard" onClick={look}>{c.name&&<strong>{c.name}</strong>}
-  <span className="tomeSet">{c.ids.map((id,i)=><Fragment key={i}>{i>0&&<i aria-label={c.chain?'then':'and'}>{c.chain?'›':'+'}</i>}<span><Face id={id} color="w"/></span></Fragment>)}</span><p>{c.text}</p></button>)}</div><small>{n+1}</small></div>
+ if(pages[n][0].ids)return <div className="tomePage"><div className="tomeRows">{pages[n].map(c=><button key={c.ids.join()} className="tomeCard" onClick={look}>
+  <span className="tomeSet">{c.ids.map((id,i)=><Fragment key={i}>{i>0&&<i aria-label="then">›</i>}<span><Face id={id} color="w"/></span></Fragment>)}</span><p>{c.text}</p></button>)}</div><small>{n+1}</small></div>
  return <div className="tomePage"><div className="tomeGrid">{pages[n].map(id=><button key={id} className="tomeCard" style={{'--hue':hues[id]}} onClick={look}><span><Face id={id} color="w"/></span><p>{deck[id][3]}</p></button>)}</div><small>{n+1}</small></div>
 }
 const Cover=({kind})=><div className={'tomeCover '+kind}>{kind==='cards'?<Moon/>:<Links/>}<b>{books[kind].title}</b></div>

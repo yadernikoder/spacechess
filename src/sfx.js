@@ -63,7 +63,6 @@ export function voice(kind){
   if(kind===21)[294,440,587,740].forEach((f,i)=>note('triangle',f,f,i*.078,.36,.16))
   if(kind===22)[294,220,146,73].forEach((f,i)=>note('triangle',f,f,i*.078,.36,.2))
   if(kind===23){note('sawtooth',300,120,0,.5,.12);note('sawtooth',220,90,.12,.6,.12)}
-  if(kind===24)[523,659,784,1047,1319].forEach((f,i)=>{note('triangle',f,f,i*.085,.6,.15);note('sine',f*2,f*2,i*.085+.02,.35,.05)})
   if(kind===5)[523,659,784,1047].forEach((f,i)=>note('triangle',f,f,i*.07,.5,.13))
  }catch{}
 }

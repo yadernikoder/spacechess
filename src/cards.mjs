@@ -234,21 +234,6 @@ const things={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen'}
 export const betText=b=>({twice:'Check him twice',snap:'Capture with check',clean:'Capture without losing a piece',three:'Capture 3 pieces',mate:'Checkmate him',promo:'Promote a pawn',check:'Check him',take:'Capture a '+things[b.arg],two:'Capture 2 pieces',cards:'Play 3 cards',safe:'Don’t lose a piece',king:'Move your king twice',march:'Get a pawn to row '+b.arg,castle:'Castle'})[b.kind]
 export const betGoal=b=>['two','king','twice'].includes(b.kind)?2:['cards','three'].includes(b.kind)?3:1
 export const betPays=b=>b.pays||2
-// Cards that do something extra together: a chain in one move, in that order, or cards played in the same turn, in any order.
-export const COMBOS=[
- {name:'Full Spectrum',ids:[0,5,4],chain:true,text:'Draw 2 cards.'},
- {name:'Royal Flush',ids:[14,6,4],chain:true,text:'Get 100 bishoops.'},
- {name:'Siege Engine',ids:[2,4,5],chain:true,text:'Burn a random card in your enemy’s hand.'},
- {name:'Night Flight',ids:[4,3],chain:true,text:'Move again.'},
- {name:'Long March',ids:[17,17],chain:true,text:'Draw a card.'},
- {name:'Heist',ids:[15,16],text:'Take 25 bishoops from your enemy.'},
- {name:'Event Horizon',ids:[26,29],text:'Your portal and your black hole last 3 turns longer.'},
- {name:'Haunted House',ids:[23,22],text:'Your ghost stays 3 turns longer.'},
- {name:'Ice Fortress',ids:[19,30],text:'The ice and the armor both last one turn longer.'},
- {name:'Identity Theft',ids:[18,28],text:'Steal a random card from your enemy.'},
- {name:'Double or Nothing',ids:[13,17],text:'Get 40 bishoops.'},
- {name:'Secret Service',ids:[12,25],text:'Get 50 bishoops.'}
-]
 // Which figure a square seems to hold while the board is muddled. The same seed always gives the same picture.
 export const guise=(seed,square,type)=>{
  let h=seed*2654435761+square.charCodeAt(0)*7919+square.charCodeAt(1)*104729

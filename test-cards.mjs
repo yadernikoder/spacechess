@@ -135,7 +135,7 @@ console.log('Coin passed')
  assert.equal(to('6k1/8/8/n7/P7/8/8/6K1 w - - 0 1',[DOUBLE]).length,0);assert.equal(to('4r1k1/8/8/8/4P3/8/8/4K3 w - - 0 1',[DOUBLE]).length,1)
  assert.deepEqual(to('6k1/3p4/8/8/8/8/8/6K1 b - - 0 1',[DOUBLE,DOUBLE]),['d7d3'])
  assert.equal(to(start,[DOUBLE,1]).length,0);assert.deepEqual(extensions([DOUBLE,1,DOUBLE,5],[0]),[2])
- s=table(null,[DOUBLE,DOUBLE],[]);assert.equal(go(s,'w','e2','e6',[0,1]),undefined);assert.equal(s.arc.hands.w.length,1)
+ s=table(null,[DOUBLE,DOUBLE],[]);assert.equal(go(s,'w','e2','e6',[0,1]),undefined);assert.equal(s.arc.hands.w.length,0)
  s=table(null,[YOINK],[3]);assert.equal(playArc(s,'w',{use:0}),undefined);assert.deepEqual(s.arc.hands,{w:[3],b:[]});assert.equal(s.arc.cast.card,3);assert.equal(load(s.arc.fen).turn(),'w')
  assert(playArc(table(null,[YOINK],[]),'w',{use:0}),'nothing to steal')
  s=table(null,[SABOTAGE,YOINK],[1,2,3]);s.arc.open=true
@@ -480,27 +480,3 @@ console.log('Random starts passed')
  const r=table('r3k3/8/8/8/8/8/8/R3K3 w Qq - 0 1');r.arc.portals=[{squares:['a4','a8'],side:'w',left:3}];ok(go(r,'w','a1','a4'));assert(!load(r.arc.fen).getCastlingRights('b').q)
  console.log('Portal captures passed')
 }
-{// Combos
- const ok=e=>assert.equal(e,undefined),{COMBOS}=await import('./src/cards.mjs'),{situation,options}=await import('./src/cards.mjs'),n=k=>COMBOS.findIndex(c=>c.name===k)
- const F='6k1/pppppppp/8/8/8/8/8/R1BQK1N1 w - - 0 1'
- const start=(names,w,b=[6,6],fen=F)=>{const t=table(fen,w,b);t.arc.coins={w:0,b:40};return t},chain=(t,slots,from,to)=>{ok(playArc(t,'w',{slots,move:{from,to}}))},is=(t,k)=>assert.equal(COMBOS[t.arc.combo?.k]?.name,k)
- let t=start(0,[0,5,4]);chain(t,[0,1,2],'a1','b2');is(t,'Full Spectrum');assert.equal(t.arc.hands.w.length,2)
- t=start(0,[14,6,4]);chain(t,[0,1,2],'e1','f2');is(t,'Royal Flush');assert.equal(t.arc.coins.w,100)
- t=start(0,[2,4,5]);chain(t,[0,1,2],'a1','b3');is(t,'Siege Engine');assert.equal(t.arc.hands.b.length,2,'one burned, one drawn')
- t=start(0,[4,3]);chain(t,[0,1],'g1','g3');is(t,'Night Flight');assert.equal(load(t.arc.fen).turn(),'w');assert(t.arc.bonus);assert.equal(t.moves.length%2,0);ok(go(t,'w','g3','h5'));assert.equal(load(t.arc.fen).turn(),'b')
- t=start(0,[17,17],[6],'6k1/8/8/8/8/8/4P3/4K3 w - - 0 1');chain(t,[0,1],'e2','e6');is(t,'Long March');assert.equal(t.arc.hands.w.length,1)
- t=start(0,[4,5],[6],'6k1/8/8/8/8/8/8/4K1N1 w - - 0 1');assert(playArc(t,'w',{slots:[0,1],move:{from:'g1',to:'f3'}}),'a chain back to itself leads nowhere')
- t=start(0,[16,15],[6,6,6]);ok(playArc(t,'w',{use:0}));assert(!t.arc.combo);ok(playArc(t,'w',{use:0}));is(t,'Heist');assert.equal(t.arc.coins.w,25);assert.equal(t.arc.coins.b,15);const seen=t.arc.combo.n;t.arc.hands.w=[15];ok(playArc(t,'w',{use:0}));assert.equal(t.arc.combo.n,seen,'once a turn')
- t=start(0,[26,29]);ok(playArc(t,'w',{use:0,squares:['e4','e5']}));ok(playArc(t,'w',{use:0,square:'d4'}));is(t,'Event Horizon');assert.equal(t.arc.portals[0].left,6);assert.equal(t.arc.holes[0].left,6)
- t=start(0,[22,23],[6],'6k1/8/8/8/8/8/4P3/4K3 w - - 0 1');ok(playArc(t,'w',{use:0}));ok(playArc(t,'w',{use:0,square:'e2'}));is(t,'Haunted House');assert.equal(t.arc.ghost.left,6);assert(publicArc(t,'w').combo);assert(!publicArc(t,'b').combo,'he may not know')
- t=start(0,[30,19],[]);ok(playArc(t,'w',{use:0,square:'d1'}));ok(playArc(t,'w',{use:0,square:'a7'}));is(t,'Ice Fortress')
- t.arc.discard=false;ok(go(t,'w','g1','h3'));t.arc.discard=false;assert(go(t,'b','a7','a6'));ok(go(t,'b','b7','b6'));assert(t.arc.armor);t.arc.discard=false;ok(go(t,'w','h3','g1'));t.arc.discard=false;assert(go(t,'b','a7','a6'),'still frozen');ok(go(t,'b','b6','b5'));assert(!t.arc.armor);t.arc.discard=false;ok(go(t,'w','g1','h3'));t.arc.discard=false;ok(go(t,'b','a7','a6'))
- t=start(0,[18,28],[6,6]);t.arc.played={b:3};t.arc.trace={b:'n'};ok(playArc(t,'w',{use:0}));const copy=options(at0(t),[28],{echo:'n'}).filter(m=>m.from==='d1')[0];ok(playArc(t,'w',{slots:[t.arc.hands.w.indexOf(28)],move:{from:copy.from,to:copy.to}}));is(t,'Identity Theft');assert(t.arc.hands.w.includes(6))
- for(;;){t=start(0,[13,17],[6],'6k1/8/8/8/8/8/4P3/4K3 w - - 0 1');ok(playArc(t,'w',{use:0}));if(t.arc.extra)break}
- chain(t,[0],'e2','e4');is(t,'Double or Nothing');assert.equal(t.arc.coins.w,40)
- t=start(0,[12,25],[6],'4r1k1/8/8/8/8/8/8/3QK3 w - - 0 1');ok(playArc(t,'w',{use:0}));ok(playArc(t,'w',{slots:[0],move:{from:'e1',to:'d1'}}));is(t,'Secret Service');assert.equal(t.arc.coins.w,50)
- // Nope takes the reward back
- t=start(0,[14,6,4],[24]);chain(t,[0,1,2],'e1','f2');assert.equal(t.arc.coins.w,100);ok(playArc(t,'b',{use:t.arc.hands.b.indexOf(24)}));assert.equal(t.arc.coins.w,0);assert(!t.arc.run?.length)
- console.log('Combos passed')
-}
-function at0(t){return load(t.arc.fen)}

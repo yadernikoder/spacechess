@@ -24,7 +24,7 @@ import Fuse from './Fuse'
 import Coin,{LAUNCH,FLIGHT} from './Coin'
 import {attach,burst,calm,dust,ring,setTether} from './spells'
 import {preload,setSound,sfx,hush,voice} from './sfx'
-import {COMBOS,deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,look,aimed,aims,secret} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,look,aimed,aims,secret} from './cards.mjs'
 
 const Sky=memo(Scenery)
 const names={w:'White',b:'Black',r:'rook',n:'knight',p:'pawn',q:'queen',k:'king'}
@@ -567,21 +567,6 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   },calm()?0:lead+TRAVEL+250)
   return ()=>clearTimeout(t)
  },[newsN,owner])
- // Two or three cards that did something extra together get their own moment.
- const comboN=position.combo?.n||0,seenCombo=useRef(comboN),[feat,praise]=useState(null)
- useEffect(()=>{
-  if(comboN<=seenCombo.current)return
-  seenCombo.current=comboN
-  const c=COMBOS[position.combo.k]
-  // On a shared screen a secret combo would tell the other player too much.
-  if(!arc&&c.ids.some(secret))return
-  const t=setTimeout(()=>{
-   sfx('coins',90);voice(24);praise({...c,key:++counter.current,color:position.combo.color})
-   const x=innerWidth/2,y=innerHeight*.36;burst(x,y,'#ffd866',90,560);ring(x,y,'#ffd866',innerWidth*.3,0,.7)
-  },calm()?0:c.chain?lead+TRAVEL+150:FLY+760)
-  return ()=>clearTimeout(t)
- },[comboN])
- useEffect(()=>{if(!feat)return;const t=setTimeout(()=>praise(null),2500);return ()=>clearTimeout(t)},[feat])
  const canBribe=lively&&!busy&&position.bribePrice!=null&&rivals>0&&position.coins>=position.bribePrice
  const pay=slot=>{snoop(false);sfx('coins');if(arc)send('move',{bribe:slot});else localMove({bribe:slot},owner)}
  pay.each=true
@@ -805,7 +790,6 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  </div>
  {casts.map(({key,...c})=><Cast key={key} {...c} done={()=>conjure(list=>list.filter(v=>v.key!==key))}/>)}
  {snatched&&<Snatch {...snatched} key={snatched.key} done={()=>grabbed(null)}/>}
- {feat&&<div className="feat" key={feat.key} role="status"><div>{feat.ids.map((id,i)=><span key={i} style={{'--i':i-(feat.ids.length-1)/2}}><Face id={id} color={feat.color}/></span>)}</div><strong>{feat.name}</strong><p>{feat.text}</p></div>}
  {shout&&<div className={'shout '+shout.tone} key={shout.key} style={{left:shout.at.x,top:shout.at.y}} aria-hidden="true">{shout.text}</div>}
  {reads&&<Book close={()=>read(false)}/>}
  {stats&&<Stats close={()=>openStats(false)}/>}
