@@ -190,7 +190,13 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    })
    state.kick()
   }
-  api.current={quake,at,locate:(s,h)=>{const p=locate(s,h);p.size=Math.abs(p.size);return p}}
+  // Where the piece in motion is on screen right now, for the hand that carries it.
+  const grip=()=>{
+   const m=state.mover;if(!m)return null
+   const r=canvas.getBoundingClientRect(),v=new T.Vector3(m.position.x,m.position.y+.75,m.position.z).project(camera)
+   return {x:r.left+(v.x+1)*r.width/2,y:r.top+(1-v.y)*r.height/2}
+  }
+  api.current={quake,at,grip,locate:(s,h)=>{const p=locate(s,h);p.size=Math.abs(p.size);return p}}
   const click=e=>{const s=at(e.clientX,e.clientY);if(s)handler.current(s)}
   const hover=e=>{
    const s=e.type==='pointermove'?at(e.clientX,e.clientY):null
@@ -224,6 +230,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    const obj=put(p,s)
    if((last?.back?last.from:last?.exit||last?.to)===s)mover=obj
   }
+  state.mover=mover
   const opening=first.current
   first.current=false
   const trash=[]
@@ -262,7 +269,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    state.anims.push(now=>{const t=clamp((now-start)/840);spark.color.set(0x8ff0ff);spark.position.set(0,3,0);spark.intensity=Math.sin(t*Math.PI)*40;if(t===1)return false})
   }else if(!calm()&&!opening&&mover){
    const [x,z]=coords(last.from),[tx,tz]=coords(last.to),to=new T.Vector3(tx,0,tz),start=performance.now()+lead
-   const color=new T.Color(glow||'#ffd58a'),cast=lead>0
+   const color=new T.Color(glow||'#ffd58a'),cast=!!glow
    const tower=last.rook&&figures.children.find(f=>f.name===last.rook.to)
    const partner=tower?last.rook:last.swap?{from:last.to,to:last.from}:null,follower=tower||last.swap&&figures.children.find(f=>f.name===last.from)
    if(follower){

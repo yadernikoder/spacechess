@@ -12,6 +12,7 @@ import Decree from './Decree'
 import {Money,RuleTag,Coin as Bishoop} from './Rules'
 import {tally,bump} from './tallies'
 import Snatch from './Snatch'
+import Hands from './Hands'
 import Fuse from './Fuse'
 import Coin,{LAUNCH,FLIGHT} from './Coin'
 import {attach,burst,calm,dust,ring,setTether} from './spells'
@@ -21,10 +22,10 @@ import {deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,
 const Sky=memo(Scenery)
 const names={w:'White',b:'Black',r:'rook',n:'knight',p:'pawn',q:'queen',k:'king'}
 const pieces={...names,b:'bishop'}
-const STAGGER=170,still=()=>{}
+const STAGGER=170,REACH=210,still=()=>{}
 const centre=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
 
-function Held({card,index,count,color,order,disabled,discard,marked,alert,trade,wait,fresh,origin,choose,drag,read,turn,look}){
+function Held({card,index,count,color,order,disabled,discard,marked,alert,trade,wait,fresh,origin,carry,choose,drag,read,turn,look}){
  const ref=useRef(),turned=useRef(false)
  if(read)turned.current=true
  const offset=index-(count-1)/2
@@ -40,6 +41,7 @@ function Held({card,index,count,color,order,disabled,discard,marked,alert,trade,
    // Fading the card itself would flatten its two sides, so its holder hides it until it is dealt.
    el.parentElement.animate([{opacity:0},{opacity:0}],{duration:1,delay,fill:'backwards'})
    sfx('draw',delay+40,.94+index*.05)
+   carry(el,delay)
   }else el.animate([{transform:'translateY(130%) rotate(8deg)'},{transform:'translateY(-7%)',offset:.72},{transform:'none'}],{duration:400,delay,fill:'backwards',easing:'ease-out'})
  },[])
  function lean(e){
@@ -156,7 +158,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const banned=position.rule?.id===BAN&&!end?position.rule.piece:null
  const undone=!last&&cast?.undone?.length?cast.undone:null
  const nopeReady=!!state.nope&&!end&&!busy&&!tossing&&(!arc||room.ready)
- const lead=(played.length||undone)&&!calm()?FLY+Math.max(0,played.length-1)*STAGGER+540:0
+ const lead=(played.length||undone)&&!calm()?FLY+Math.max(0,played.length-1)*STAGGER+540:last&&!calm()?REACH:0
  const hue=slots.length?hues[hand[slots.at(-1)]]:null
 
  const launch=useRef({}),castSeen=useRef(castN)
@@ -185,6 +187,30 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   return el?{...centre(el),tilt:180,scale:el.offsetWidth/(document.querySelector('.aDeck')?.offsetWidth/.72||150)}:{x:innerWidth/2+(i-(played.length-1)/2)*90,y:-170,tilt:180}
  }
  useEffect(()=>{preload();const off=attach(layer.current);return ()=>{off();hush()}},[])
+ // Whose hands do the work. On one shared device it is always the pair at the bottom.
+ const hands=useRef(),seat=color=>arc&&color!==room.side?'far':'near'
+ const gesture=(color,moments)=>hands.current?.(seat(color),moments)
+ const snapAt=(color,p,t=FLY)=>{
+  const w=document.querySelector('.aDeck')?.offsetWidth/.72||150,far=seat(color)==='far',at=()=>({x:p.x+(far?-1:1)*w*.62,y:p.y+(far?-.5:.12)*w})
+  return [{t:t-150,at,pose:'press'},{t:t-20,at,pose:'press'},{t:t+45,at,pose:'snap',sharp:true,act:()=>{voice(16);const q=at();burst(q.x-(far?-20:20),q.y,'#fff3b8',14,190)}},{t:t+190,at,pose:'snap'}]
+ }
+ const lifted=()=>{
+  const el=document.querySelector('.flatBoard :is(.aWarp,.aFling)')||document.querySelector(`.flatBoard [data-sq=${last?.to}]>.aLand`)
+  if(el){const r=el.getBoundingClientRect();return {x:r.left+r.width*(seat(last.color)==='far'?.5:.95),y:r.top+r.height*.45}}
+  return table.current?.grip?.()
+ }
+ const carrying=useRef(null)
+ // Several cards dealt at once are one gesture: the hand goes with the last of them.
+ function carry(el,delay){
+  const c=carrying.current
+  if(c){c.end=Math.max(c.end,delay);if(delay>=c.end)c.el=el;c.start=Math.min(c.start,delay);return}
+  carrying.current={el,start:delay,end:delay}
+  queueMicrotask(()=>{
+   const {el,start,end}=carrying.current,at=()=>{if(!el.isConnected)return null;const r=el.getBoundingClientRect();return {x:r.left+r.width*.7,y:r.top+r.height*.34}}
+   carrying.current=null
+   gesture(owner,[{t:start-20,at,pose:'pinch'},{t:end+590,at,pose:'pinch'},{t:end+730,at,pose:'open'}])
+  })
+ }
  const seenCast=useRef(castN),[shout,yell]=useState(null)
  const seen=useRef(ply),counter=useRef(0)
  useLayoutEffect(()=>{
@@ -195,6 +221,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(jump&&!last&&seenCast.current===castN&&cast?.id!==COIN)note(l=>[...l.slice(-40),{color:board.turn()==='w'?'b':'w',ids:[],ply,unseen:true}])
   seenCast.current=castN
   if(!jump||!last)return
+  const lift=calm()?0:lead,down=lift+(flat?430:TRAVEL)*(last.back?2:1)
   if(arc&&last.color===room.side&&played.length)tally(played)
   note(l=>[...l.slice(-40),{...last,ids:played,ply}])
   const own=launch.current.cards;launch.current={}
@@ -203,6 +230,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
    conjure(played.map((id,i)=>({key:++counter.current,id,color:last.color,to,down:!own&&!enemyHand,delay:i*STAGGER,shift:(i-(played.length-1)/2)*.62,
     from:own?.[i]||theirs(i)})))
   }
+  if(played.length){const p=spot(last.from,.6),h=(document.querySelector('.aDeck')?.offsetWidth/.72||150)*1.4;gesture(last.color,snapAt(last.color,{x:p.x,y:Math.max(h*.62,p.y-h*.36)}))}
+  gesture(last.color,[{t:lift-40,at:lifted,pose:'pinch'},{t:down,at:lifted,pose:'pinch'},{t:down+130,at:lifted,pose:'open'}])
   played.forEach((_,i)=>sfx('burn',lead?FLY+i*STAGGER:0,1+i*.08))
   const land=calm()?0:lead+(flat?430:TRAVEL),hit=!!last.defender
   sfx(hit?'capture':'move',Math.max(0,land-20))
@@ -225,6 +254,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(!d||position.discard)return
   dropped.current=null
   sfx('burn',120)
+  if(d.at)gesture(d.color,snapAt(d.color,{x:d.at.x,y:Math.max(120,d.at.y-innerHeight*.16)}))
   if(!calm())conjure(c=>[...c,{key:++counter.current,id:d.id,color:d.color,from:d.at}])
  },[position.discard])
  // Where every card on the table was a moment ago, so a stolen one can start from its old place.
@@ -264,11 +294,13 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(cast.fizz){
    const from=own||theirs(0),spotted={x:innerWidth/2,y:innerHeight*.42,size:a.size}
    if(!calm())conjure(c=>[...c,{key:++counter.current,id:cast.card,color:cast.color,to:spotted,down:!own,from}])
+   gesture(cast.color,snapAt(cast.color,spotted))
    sfx('burn',calm()?0:FLY)
    const t=setTimeout(()=>{voice(10);yell({key:++counter.current,text:'FAKE!',at:spotted,tone:'fake'});burst(spotted.x,spotted.y,'#ffd0a0',40,300)},calm()?0:FLY+260)
    return ()=>clearTimeout(t)
   }
   if(!calm())conjure(c=>[...c,{key:++counter.current,id:cast.id,color:cast.color,to,down:!own&&!enemyHand,from:own||theirs(0)}])
+  gesture(cast.color,snapAt(cast.color,to))
   sfx('burn',calm()?0:FLY)
   if(taken){
    const steal=cast.id===YOINK,when=calm()?0:FLY+430,victim=cast.color==='w'?'b':'w'
@@ -278,6 +310,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
     else if(foreign){const back=document.querySelector('.aPic');grabbed({key:++counter.current,id:cast.card,color:victim,from:taken,to:{...(back?centre(back):{x:innerWidth/2,y:40}),scale:.3},delay:when,shown:true})}
    }
    if(!steal)sfx('burn',when+120,.9)
+   else if(foreign){const at=()=>{const el=document.querySelector('.snatch');return el?centre(el):{x:taken.x,y:taken.y}};gesture(cast.color,[{t:when-60,at,pose:'pinch'},{t:when+620,at,pose:'pinch'},{t:when+760,at,pose:'open'}])}
    write()
    const t=setTimeout(()=>{if(steal){voice(6);sfx('draw')}},when)
    return ()=>clearTimeout(t)
@@ -285,6 +318,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   if(flip){
    const quiet=calm(),middle={x:to.x,y:to.y,size:a.size}
    sfx('coin',quiet?0:LAUNCH);if(!quiet)sfx('coin',LAUNCH+FLIGHT*.94,.72)
+   const thumb=()=>({x:middle.x,y:middle.y+12})
+   gesture(cast.color,[{t:LAUNCH-110,at:thumb,pose:'coin',prop:'coin'},{t:LAUNCH-15,at:()=>({x:middle.x,y:middle.y+24}),pose:'coin',prop:'coin'},{t:LAUNCH+45,at:()=>({x:middle.x,y:middle.y+2}),pose:'flick',sharp:true,act:()=>voice(17)},{t:LAUNCH+260,at:thumb,pose:'flick'}])
    toss({key:++counter.current,at:middle,side:cast.coin})
    const t=setTimeout(()=>{write();voice(cast.coin==='heads'?5:2);if(!quiet)table.current?.quake?.(.35)},quiet?0:LAUNCH+FLIGHT)
    return ()=>clearTimeout(t)
@@ -299,6 +334,18 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   },wait)
   return ()=>clearTimeout(t)
  },[castN])
+ // The enemy draws too: a card back pinched between his fingers, tucked into his fan.
+ const theirsCount=useRef(rivals),theirsPly=useRef(ply)
+ useLayoutEffect(()=>{
+  const more=rivals>theirsCount.current,moved=ply!==theirsPly.current
+  theirsCount.current=rivals;theirsPly.current=ply
+  if(!arc||!more||calm())return
+  const all=document.querySelectorAll('.aBacks>*'),el=all[enemyHand?0:all.length-1],start=moved&&last?lead+TRAVEL:120
+  if(!el)return
+  const at=()=>el.isConnected?centre(el):null
+  el.animate([{opacity:0},{opacity:0}],{duration:start+240,fill:'backwards'})
+  hands.current?.('far',[{t:start,at:()=>{const p=at();return p&&{x:p.x+innerWidth*.16,y:p.y-30}},pose:'pinch',prop:'card'},{t:start+240,at,pose:'pinch',prop:'card'},{t:start+350,at,pose:'open'}])
+ },[rivals,ply])
  // Emotes arrive as a number that changes each time; its last digit says which one.
  const [feelings,feel]=useState({}),heard=useRef(room?.emote??0),moodAt=useRef(0)
  const react=(color,kind)=>{
@@ -590,7 +637,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  <div className={'aHand'+(phase==='wait'||end?' resting':'')}>
  <div className="aFan" key={owner}>{!end&&cards.map((c,i)=>{
  const order=slots.indexOf(i)
- return <Held key={c.uid} card={c} index={i} count={cards.length} color={owner} order={order} discard={phase==='discard'} marked={full&&!trading&&marked===i} alert={c.id===NOPE&&nopeReady&&!trading} trade={trading&&!across} wait={stolen||copied?FLY+430-i*130:wait} fresh={!dealt.current.has(c.uid)} origin={stolen&&i===cards.length-1?places.current.theirs[cast.slot]:copied&&i===cards.length-1?{x:innerWidth/2,y:innerHeight*.4}:null}
+ return <Held key={c.uid} card={c} index={i} count={cards.length} color={owner} order={order} discard={phase==='discard'} marked={full&&!trading&&marked===i} alert={c.id===NOPE&&nopeReady&&!trading} trade={trading&&!across} wait={stolen||copied?FLY+430-i*130:wait} fresh={!dealt.current.has(c.uid)} carry={carry} origin={stolen&&i===cards.length-1?places.current.theirs[cast.slot]:copied&&i===cards.length-1?{x:innerWidth/2,y:innerHeight*.4}:null}
   disabled={!(trading&&!across)&&!(c.id===NOPE&&nopeReady)&&(busy||!!deal||phase==='wait'||phase==='play'&&order<0&&!available.includes(i))} choose={choose} drag={drag} turn={turn} read={reading===c.uid} look={peek||still}/>})}</div>
  <div className="aDeck"><Back/><Back/><Back/>{!end&&<button className={'reroll'+(trading?' on':'')} aria-label={'Reroll a card for '+position.price+' bishoops'} aria-pressed={trading} disabled={!canTrade} onClick={()=>{sfx('flip',0,1.2);arm([]);pick('');trade(!trading)}}><RotateCw/><Bishoop/>{position.price}</button>}</div>
  {due&&!end&&mover===owner&&<Fuse due={due}/>}
@@ -604,6 +651,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  {stats&&<Stats close={()=>openStats(false)}/>}
  {decree&&<Decree key={decree.key} offer={decree.offer} hand={decree.hand} home={chair} effect={herald} answer={yes=>{answered.current=decree.key;answer(yes)}} done={()=>present(null)}/>}
  {coin&&<Coin key={coin.key} at={coin.at} side={coin.side} done={()=>toss(null)}/>}
+ <Hands api={hands}/>
  <canvas className="spells" ref={layer} aria-hidden="true"/>
  </div>
 }
