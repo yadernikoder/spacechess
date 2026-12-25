@@ -9,7 +9,6 @@ import Auction,{Sold} from './Auction'
 import {emotesOwned,useWear,GLOVES,Inks,backVars,pieceVars,worn,Brook} from './looks'
 import Stunts,{BURN_TIME,EmoteArt,LASER,LAST,POINT,REST,SLAM,SNAPS,THINK,emoteName} from './Emotes'
 import {EMOTES} from './skins.mjs'
-import Victory from './Victory'
 import {say} from './lang'
 import {Visit,Volumes} from './Hub'
 import {Sword} from './Locker'
@@ -461,16 +460,6 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
  const express=color=>kind=>{if(coolOf(color))return;if(kind===POINT){arm([]);pick('');aimAt(color)}else perform(color,kind)}
  useEffect(()=>{if(!pointing)return;const k=e=>{if(e.key==='Escape')aimAt(null)};addEventListener('keydown',k);return ()=>removeEventListener('keydown',k)},[pointing])
  useEffect(()=>{if(end)aimAt(null)},[end])
- // The winner gets a film of his own. On one device whoever won gets it.
- const champion=/^(White|Black) wins/.test(end||'')?end[0]==='W'?'w':'b':null,[feature,premiere]=useState(null),starring=champion&&(!arc||champion===room.side)&&!calm()&&localStorage.movies!=='off'
- const over=useRef(!!end)
- useEffect(()=>{
-  if(!end||over.current)return
-  over.current=true
-  if(!starring)return
-  const star=c=>({name:room?.players?.[c]?.name||say(names[c]),pic:room?.players?.[c]?.pic??(c==='w'?'0':'9')}),t=setTimeout(()=>premiere({winner:star(champion),loser:star(champion==='w'?'b':'w'),moves:log.filter(m=>m.to).map(m=>m.to)}),lead+TRAVEL+1100)
-  return ()=>clearTimeout(t)
- },[!!end])
  const finished=useRef(!!end)
  useEffect(()=>{
   if(!end||finished.current)return
@@ -916,8 +905,8 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
  {unveiling&&<Sold sold={raw.sold} seats={seating(owner)}/>}
  {stall&&stock.current&&stock.current.lot==null&&<Market key={stall.n} market={stock.current} ends={lastEnds.current} leaving={stall.leaving} busy={busy} buyer={buyer} choose={serve} buy={deal3} burn={burnWare} leave={leaveShop} spots={wares}
   seats={[owner,rival].map(c=>({color:c,name:who(c),mine:!arc||c===owner,coins:c===owner?position.coins:arc?position.foeCoins:raw.coins?.[c]||0,hand:c===owner?hand:arc?null:raw.hands[c].map(look),banned:!!under(c===owner?position.rule:arc?null:raw.rule?.[c],CHESS)}))}/>}
- <Guard quiet><Memes on={!!(room||game).ratings} last={last} ply={ply} fen={position.fen} plain={!pits&&!state.portal&&!state.shield&&!ctx.trapped} end={starring?null:end} lead={lead+(last?.ids?.length?250:0)} spot={spot} stage={stage} report={(n,g)=>grade(v=>({...v,[n]:g}))}/></Guard>
- <Stunts api={stunts}/>{feature&&<Victory {...feature} close={()=>premiere(null)}/>}<Hands api={hands} skins={{near:skins[arc?room.side:owner].glove,far:skins[arc?(room.side==='w'?'b':'w'):owner].glove}}/>
+ <Guard quiet><Memes on={!!(room||game).ratings} last={last} ply={ply} fen={position.fen} plain={!pits&&!state.portal&&!state.shield&&!ctx.trapped} end={end} lead={lead+(last?.ids?.length?250:0)} spot={spot} stage={stage} report={(n,g)=>grade(v=>({...v,[n]:g}))}/></Guard>
+ <Stunts api={stunts}/><Hands api={hands} skins={{near:skins[arc?room.side:owner].glove,far:skins[arc?(room.side==='w'?'b':'w'):owner].glove}}/>
  <canvas className="spells" ref={layer} aria-hidden="true"/>
  </div>
 }

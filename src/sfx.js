@@ -50,29 +50,6 @@ export function beam(len){
   return ()=>{try{out.gain.cancelScheduledValues(ac.currentTime);out.gain.setTargetAtTime(.0001,ac.currentTime,.03)}catch{}}
  }catch{}
 }
-// The winner's tune: drums, a growling bass and a bell line in D minor. Stops the moment it is asked to.
-export function anthem(cuts,beat){
- const v=loudness('voices')*.5;if(!on||!v)return
- try{
-  ac??=new AudioContext();ac.resume()
-  const t0=ac.currentTime+.05,out=ac.createGain(),squash=ac.createDynamicsCompressor();out.gain.value=v;out.connect(squash);squash.connect(ac.destination)
-  const end=cuts.at(-1),nodes=[],hz=n=>440*2**((n-69)/12)
-  const play=(type,f,at,len,vol,cut,to)=>{const o=ac.createOscillator(),g=ac.createGain(),l=ac.createBiquadFilter();o.type=type;o.frequency.setValueAtTime(f,t0+at);if(to)o.frequency.exponentialRampToValueAtTime(to,t0+at+len);l.type='lowpass';l.frequency.setValueAtTime(cut,t0+at);l.frequency.exponentialRampToValueAtTime(Math.max(120,cut*.3),t0+at+len);g.gain.setValueAtTime(.0001,t0+at);g.gain.exponentialRampToValueAtTime(vol,t0+at+.008);g.gain.exponentialRampToValueAtTime(.0001,t0+at+len);o.connect(l);l.connect(g);g.connect(out);o.start(t0+at);o.stop(t0+at+len+.02);nodes.push(o)}
-  const buf=ac.createBuffer(1,ac.sampleRate*.5,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
-  const hiss=(at,len,vol,freq)=>{const b=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();b.buffer=buf;f.type='highpass';f.frequency.value=freq;g.gain.setValueAtTime(vol,t0+at);g.gain.exponentialRampToValueAtTime(.0001,t0+at+len);b.connect(f);f.connect(g);g.connect(out);b.start(t0+at);b.stop(t0+at+len);nodes.push(b)}
-  const roots=[38,38,34,36,38,41,34,33,38,38],bells=[74,77,81,79,77,74,72,69]
-  for(let n=0;n*beat<end-.3;n++){
-   const at=n*beat,root=roots[Math.floor(n/4)%roots.length],quiet=n>=26&&n<30
-   if(!quiet){play('sine',150,at,.26,1,900,42);if(n%2)hiss(at,.17,.55,1500);for(const h of [0,.5])hiss(at+h*beat,.045,.17,7000)}
-   if(!quiet)for(const [h,up] of [[0,0],[.25,0],[.5,12],[.75,0]]){play('sawtooth',hz(root+up),at+h*beat,beat*.24,.34,900);play('square',hz(root+up-12),at+h*beat,beat*.24,.2,420)}
-   else play('triangle',hz(root+12),at,beat*.95,.34,900)
-   if(n>=8)play('triangle',hz(bells[(n*3+(n>>3))%8]),at+(n%4===3?beat/2:0),beat*1.400,.17,3600)
-  }
-  for(const c of cuts.slice(1,-1)){play('sine',90,c,.7,.9,500,30);hiss(c,.5,.4,2500)}
-  for(const n of [50,57,62,65])play('sawtooth',hz(n),end-1.100,1,.16,1500)
-  return ()=>{try{out.gain.cancelScheduledValues(ac.currentTime);out.gain.setTargetAtTime(.0001,ac.currentTime,.05);setTimeout(()=>nodes.forEach(n=>{try{n.stop()}catch{}}),300)}catch{}}
- }catch{}
-}
 let ac
 // Short made-up noises for the emotes, so no extra files are needed.
 // These have a real recording by now.

@@ -22,7 +22,6 @@ import {Piece,Sky,Castle} from './art'
 const Background=memo(Sky),Evaluation=memo(Meter)
 import {guide} from '../analyze.js'
 import {Finale} from './finale'
-import Victory from './Victory'
 const quiet=new Set(["Good","Best","Slight Inaccuracy","Bad"])
 const colors=Object.fromEntries(Object.entries(guide).map(([k,v])=>[k,v[0]]))
 const marks=Object.fromEntries(Object.entries(guide).map(([k,v])=>[k,v[1]]))
@@ -78,17 +77,7 @@ export default function Game({account,elo,username,signOut,send}){
  options.current={movies:analyze&&movies,audio,live,all,cursor}
  let turn=chess.turn(),previous=hist.at(-1),result=useMemo(()=>pos===n&&room.end|| (chess.isCheckmate()?(turn==='w'?'Black':'White')+' wins by checkmate':chess.isStalemate()?'Draw by stalemate':chess.isThreefoldRepetition()?'Draw by repetition':chess.isInsufficientMaterial()?'Draw by insufficient material':chess.isDraw()?'Draw by fifty-move rule':''),[chess,room.end,pos,n])
  const [burst,explode]=state(null)
- const [ending,finish]=state(null),[feature,premiere]=state(null)
- // Winning online ends with the winner's film. A game that was already over when it was opened stays quiet.
- const won=!!result&&!!room.code&&!room.arc&&result.startsWith(room.side==='w'?'White wins':'Black wins')&&localStorage.movies!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches,fought=useRef('')
- effect(()=>{if(room.code&&room.ready&&!result)fought.current=room.code},[room.code,room.ready,!!result])
- effect(()=>{
-  if(!won||fought.current!==room.code)return
-  fought.current=''
-  const foe=room.side==='w'?'b':'w',star=c=>({name:room.players?.[c]?.name||'?',pic:room.players?.[c]?.pic??'0'})
-  const t=setTimeout(()=>{stopClip();stopClip('board');stopClip('blast');play(null);explode(null);finish(null);premiere({winner:star(room.side),loser:star(foe),moves})},/checkmate/.test(result)?2700:900)
-  return()=>clearTimeout(t)
- },[won])
+ const [ending,finish]=state(null)
  function finale(loser){
  endIntro();play(null);show('');say('');pick('')
  const animated=movies&&!matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -102,7 +91,7 @@ export default function Game({account,elo,username,signOut,send}){
  if(!burst)return
  const blast=setTimeout(()=>{if(options.current.audio)clip('blast','blast')},320)
  const bell=setTimeout(()=>{if(options.current.audio)clip('end','board')},1130)
- const t=setTimeout(()=>{explode(null);if(!won)cine('CHECKMATE!',burst.p,'#ffdb89',burst.result)},2820)
+ const t=setTimeout(()=>{explode(null);cine('CHECKMATE!',burst.p,'#ffdb89',burst.result)},2820)
  return()=>{clearTimeout(blast);clearTimeout(bell);clearTimeout(t);stopClip('blast')}
  },[burst])
  const [profile,saveProfile]=state({name:'Knight',pic:'0',elo:1200}),[seconds,limit]=state(0),[now,tick]=state(0),[,refresh]=state(0),[duel,faceoff]=state(null),[intro,introSet]=state(null)
@@ -267,7 +256,7 @@ export default function Game({account,elo,username,signOut,send}){
  if(introOn&&duration>500)beginDuel(pair,duration)
  }
  },[ready,room.code])
- effect(()=>{if(room.end?.endsWith('by resignation')&&!won)finale(room.end.startsWith('White')?'b':'w');else if(room.end){endIntro();play(null);show('');if(options.current.audio)clip('end','board')}},[room.end])
+ effect(()=>{if(room.end?.endsWith('by resignation'))finale(room.end.startsWith('White')?'b':'w');else if(room.end){endIntro();play(null);show('');if(options.current.audio)clip('end','board')}},[room.end])
  // Tells the opponent which card position is under the pointer, a few times a second at most.
  const glance=useRef({slot:-1,sent:-1,timer:0,off:false})
  function peek(slot,again){
@@ -348,7 +337,6 @@ export default function Game({account,elo,username,signOut,send}){
  <button className="pref" aria-pressed={introOn} onClick={()=>{localStorage.duel=introOn?'off':'on';introSet(!introOn)}}>Opening standoff<span>{introOn?'On':'Off'}</span></button>
  <button className="pref" onClick={()=>{localStorage.arcView=localStorage.arcView==='flat'?'3d':'flat';refresh(n=>n+1)}}>Arcana board<span>{localStorage.arcView==='flat'?'2D':'3D'}</span></button>
  <button onClick={()=>{openHub('');beginDuel(pair)}}>Preview standoff</button>
- <button onClick={()=>{openHub('');premiere({winner:{name:profile.name,pic:profile.pic},loser:{name:'Night Rider',pic:'9'},moves:[]})}}>Preview win</button>
 {analyze&&movies&&<button onClick={()=>{openHub('');show('cinema')}}><Swords/>Cutscene theater</button>}<button onClick={()=>{openHub('');show('ratings')}}><Info/>Move ratings</button><button className="signout" onClick={signOut}>Log out · {username}</button></>} close={()=>openHub('')}/>}
  {guest&&<Visit load={()=>send({action:'card',code:room.code,side:guest})} close={()=>meet(null)}/>}
  {modal==='stats'&&<Stats close={()=>show('')}/>}
@@ -364,7 +352,6 @@ export default function Game({account,elo,username,signOut,send}){
  <><p>{modal==='resign'?(online?'Your friend wins this game.':(turn==='w'?'White':'Black')+' resigns and the other side wins.'):online?'Return to local play.':'This will replace your current game.'}</p><button className="primary" disabled={busy} onClick={()=>{show('');if(modal==='resign'&&!online){pick('');set({...room,clock:time?{...time,[turn]:remaining,start:0}:null,end:(turn==='w'?'Black':'White')+' wins by resignation'})}else if(modal==='resign')request(modal);else reset()}}>Confirm</button></>}
  </article></div>}
  {startIn>0&&!duel&&<div className="toast count">Starts in {Math.ceil(startIn/1000)}</div>}
- {feature&&<Victory {...feature} close={()=>premiere(null)}/>}
  {ending&&<Finale ending={ending} close={()=>finish(null)}/>}
  {duel&&<Duel pair={duel.players} close={endIntro}/>}
  {analyze&&scene?.grade?null:scene&&time?.start&&!result?<button className="reaction" style={{color:scene.color}} onClick={()=>{stopClip();play(null)}}>{scene.text} · {scene.tag}</button>:scene&&<Scene key={scene.id} scene={scene} close={()=>{stopClip();play(null)}}/>}</>
