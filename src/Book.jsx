@@ -28,7 +28,7 @@ const combos=[
  {ids:[PORTAL,HOLE],film:films.private,text:'Your enemy can’t use the portal.'},
  {ids:[GOLDEN,PRESIDENT],film:films.guard,text:'The piece that swaps with your king gets plot armor.'},
  {ids:[FROZEN,ARMOR],film:films.fortress,text:'The ice and the armor hold for 2 of his turns, not 1.'},
- {ids:[COIN,DOUBLE],film:films.coin,text:'3 out of 4 flips are heads.'},
+ {ids:[COIN,DOUBLE],film:films.coin,text:'It always lands on heads.'},
  {ids:[DOUBLE,DOUBLE],film:films.pawnRush,then:true,text:'Your pawn runs 4 squares.'},
  ...chains.sort((a,b)=>rank(a)-rank(b)).map(ids=>({ids,then:true,film:borrow(ids.length,deck[ids[0]][1],deck[ids.at(-1)][2]),text:tell(ids)}))
 ]

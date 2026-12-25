@@ -547,7 +547,7 @@ function act(s,side,body){
   if(both(PORTAL,HOLE)){const gate=a.portals?.find(p=>p.side===side);if(gate)gate.own=true}
   if(both(FROZEN,ARMOR)){if(a.ice)a.ice.hold=1;if(a.armor?.side===side)a.armor.hold=1}
   if(id===COIN){
-   a.cast.coin=Math.random()<(boost!=null?.75:.5)?'heads':'tails'
+   a.cast.coin=boost!=null||Math.random()<.5?'heads':'tails'
    if(a.cast.coin==='heads')a.extra=true
    else{
     a.history=[...a.history,{fen:a.fen}].slice(-16)
