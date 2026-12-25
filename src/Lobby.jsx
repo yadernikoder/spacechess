@@ -16,7 +16,7 @@ export default function Lobby({seconds,busy,create,local,replacing,error}){
  {arcana&&<><h3><Layers/>04 · Hands</h3>
  <button className="hostToggle" role="switch" aria-checked={open} onClick={()=>{if(open)early(false);reveal(!open)}}>See each other’s cards<span/></button>
  <button className="hostToggle" role="switch" aria-checked={preget} onClick={()=>{if(!preget)reveal(true);early(!preget)}}>Preget<span/></button></>}
- {arcana&&<button className="hostLocal bookOpen" type="button" onClick={()=>read(true)}><BookOpen/>Cards</button>}
+ {arcana&&<button className="hostLocal bookOpen" type="button" onClick={()=>read(true)}><BookOpen/>Books</button>}
  {reads&&<Book close={()=>read(false)}/>}
  {arcana&&(evaluation||ratings)&&<p>Arcana compares material after standard replies. Hidden cards are excluded.</p>}
  {replacing&&<p>Creating this lobby replaces the local game.</p>}

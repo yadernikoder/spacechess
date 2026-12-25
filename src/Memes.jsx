@@ -65,7 +65,7 @@ export default function Memes({on,last,ply,fen,plain,end,lead,spot,stage,report}
   if(!end){
    if(last.promotion)big('LEVEL UP!','#f3a7ff','Promotion')
    else if(last.rook||piece.type==='k'&&!last.ids?.length&&!last.swap&&Math.abs(last.from.charCodeAt(0)-last.to.charCodeAt(0))===2)big('FORTRESS MODE','#afa2ff','Castling','up')
-   else if(last.victim&&!last.ids?.length)big('WHERE DID IT GO?','#94ebfc','En passant','up')
+   else if(last.victim&&!last.exit&&!last.ids?.length)big('WHERE DID IT GO?','#94ebfc','En passant','up')
    else if(last.defender?.type==='q'&&last.defender.color!==last.color)big('QUEEN DOWN!','#ff9eca','Royal capture','up')
   }
   // The engine knows nothing of holes, portals or free moves, so those turns stay unrated.

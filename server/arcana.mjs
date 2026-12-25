@@ -1,5 +1,5 @@
 import {Chess} from '../chess.js'
-import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,look,isFake,disguise,secret,aimed,aims,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,FRIENDLY,askPrice,VISIT,HAGGLE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
+import {COMBOS,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,look,isFake,disguise,secret,aimed,aims,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,FRIENDLY,askPrice,VISIT,HAGGLE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
 // With preget every card is drawn at the end of one's own turn instead, in the open, so both start with three.
@@ -43,7 +43,7 @@ export function publicArc(s,side){
  // The enemy's cards leave the server only when the host chose open hands. Secrets never do.
  const mine=a.rule?.[side],his=a.rule?.[foeOf(side)]
  return {...context(a,side),rev:a.rev||0,coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.rolls),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),last:last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
-  market:a.market&&{...a.market,ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bribePrice:a.open?undefined:rollPrice(a.bribes?.[side]),bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],drawn:a.drawn?.side===side&&!a.market?a.drawn.id:undefined,
+  market:a.market&&{...a.market,ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bribePrice:a.open?undefined:rollPrice(a.bribes?.[side]),bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],combo:a.combo&&(a.combo.color===side||!COMBOS[a.combo.k].ids.some(secret))?a.combo:undefined,drawn:a.drawn?.side===side&&!a.market?a.drawn.id:undefined,
   rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color}:cast,ply:s.moves.length}
 }
 const full={w:'White',b:'Black'}
@@ -166,6 +166,28 @@ function bonus(a,side){
  if(a.rule?.[side]?.id===CHESS||a.hands[side].length>=5)earn(a,side,CASH)
  else a.hands[side]=draw(a.hands[side],undefined,a.timed)
 }
+// Cards that work together. A chain counts at once and only as written, other pairs as soon as both were played in the same turn.
+function combine(a,side,ids){
+ const foe=foeOf(side),had=a.run||[]
+ a.run=[...had,...ids]
+ for(const [k,c] of COMBOS.entries()){
+  if(c.chain?c.ids.join()!==ids.join():!c.ids.every(id=>a.run.includes(id))||c.ids.every(id=>had.includes(id)))continue
+  const rob=()=>a.hands[foe].length?a.hands[foe].splice(Math.floor(Math.random()*a.hands[foe].length),1)[0]:null
+  if(k===0){bonus(a,side);bonus(a,side)}
+  if(k===1)earn(a,side,100)
+  if(k===2)rob()
+  if(k===3){if(a.extra||a.bonus)continue;a.extra=true}
+  if(k===4)bonus(a,side)
+  if(k===5){const n=Math.min(25,a.coins?.[foe]||0);if(n){earn(a,foe,-n);earn(a,side,n)}}
+  if(k===6)for(const list of [a.portals,a.holes]){const mine=list?.find(p=>p.side===side);if(mine)mine.left+=3}
+  if(k===7&&a.ghost?.side===side)a.ghost.left+=3
+  if(k===8){if(a.ice?.side===foe)a.ice.hold=1;if(a.armor?.side===side)a.armor.hold=1}
+  if(k===9){const card=rob();if(card!=null&&a.hands[side].length<5)a.hands[side].push(card)}
+  if(k===10)earn(a,side,40)
+  if(k===11)earn(a,side,50)
+  a.combo={n:(a.combo?.n||0)+1,k,color:side}
+ }
+}
 function answer(s,side,yes){
  const a=s.arc,deal=a.offer?.[side]
  if(!deal)return 'No rule to answer'
@@ -216,7 +238,7 @@ function take(a,side,discard){
  }
  return draw(hand,discard,a.timed)
 }
-const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portals','armor','trace','skips','drawn','burner','bets','bribes']
+const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portals','armor','trace','skips','drawn','run','burner','bets','bribes']
 const snap=a=>structuredClone(Object.fromEntries(kept.map(k=>[k,a[k]])))
 // Nope: back to the moment before the enemy's card. His card is spent, and it is his turn again.
 function nope(s,side,slot){
@@ -238,12 +260,13 @@ function nope(s,side,slot){
 function handOver(s,side,next){
  const a=s.arc,opponent=side==='w'?'b':'w'
  a.fen=next.fen()
+ delete a.run
  if(a.drawn?.side===side)settleDrawn(a,side,-1)
  delete a.extra;delete a.bonus
  if(a.shield&&a.shield!==side)delete a.shield
  if(a.veil?.side===side&&--a.veil.left<=0)delete a.veil
- if(a.ice?.side===side)delete a.ice
- if(a.armor&&a.armor.side!==side)delete a.armor
+ if(a.ice?.side===side&&!(a.ice.hold-->0))delete a.ice
+ if(a.armor&&a.armor.side!==side&&!(a.armor.hold-->0))delete a.armor
  if(a.portals)a.portals=a.portals.filter(p=>p.side===side||--p.left>0)
  if(a.holes)a.holes=a.holes.filter(h=>h.side===side||--h.left>0)
  // Bets: out of time is lost, unless the promise was to keep everything until now.
@@ -400,6 +423,7 @@ function act(s,side,body){
    delete a.shield;delete a.extra;delete a.ice;delete a.ghost;delete a.holes;delete a.portals;delete a.armor
    finish(s,at(a))
   }
+  combine(a,side,[id])
   if(id===COIN){
    a.cast.coin=Math.random()<.5?'heads':'tails'
    if(a.cast.coin==='heads')a.extra=true
@@ -435,7 +459,7 @@ function act(s,side,body){
  acted()
  if(ids.length){a.undo={color:side,id:ids.at(-1),slots,arc:snap(a)};a.played={...a.played,[side]:ids.at(-1)}}
  const next=resolve(board,m)
- a.last={from:m.from,to:m.to,exit:m.exit,mask:m.mask,friendly:m.friendly,victim:m.victim||(!m.rook&&!m.swap&&!board.get(m.to)&&board.get(m.from).type==='p'&&m.from[0]!==m.to[0]?m.to[0]+m.from[1]:undefined),back:m.bounce,swap:m.swap,defender:m.swap?undefined:board.get(m.victim||m.to)||(board.get(m.from).type==='p'&&m.from[0]!==m.to[0]?board.get(m.to[0]+m.from[1]):undefined),promotion:m.promotion,rook:m.rook,color:side,id:ids[0]??null,ids}
+ a.last={from:m.from,to:m.to,exit:m.exit,mask:m.mask,friendly:m.friendly,victim:m.victim||(m.exit&&board.get(m.exit)?m.exit:undefined)||(!m.rook&&!m.swap&&!board.get(m.to)&&board.get(m.from).type==='p'&&m.from[0]!==m.to[0]?m.to[0]+m.from[1]:undefined),back:m.bounce,swap:m.swap,defender:m.swap?undefined:board.get(m.victim||m.to)||(m.exit&&board.get(m.exit))||(board.get(m.from).type==='p'&&m.from[0]!==m.to[0]?board.get(m.to[0]+m.from[1]):undefined),promotion:m.promotion,rook:m.rook,color:side,id:ids[0]??null,ids}
  a.history=[...a.history,{fen:a.fen,from:m.from,to:m.to}].slice(-16)
  if(s.ratings&&!choices.some(x=>x.swap||x.bounce||x.friendly||x.exit)&&!now.free&&!choices.some(x=>x.crown)){
   const loss=Math.max(...choices.map(x=>score(board,x)))-score(board,m)
@@ -478,6 +502,7 @@ function act(s,side,body){
  const cold=a.ice&&next.get(a.ice.square)
  if(a.ice&&cold?.color!==a.ice.side)delete a.ice
  if(m.crown){s.end=full[side]+' wins by eating the king';return}
+ if(ids.length)combine(a,side,ids)
  if(a.extra){
   // Heads: the same side goes again, if it still has a move to make.
   delete a.extra;a.bonus=true;a.rolls=0

@@ -8,7 +8,7 @@ export const levels={
  3:{name:'Dragon',pic:'3',depth:15,ms:900,looks:18,slack:0,daring:0}
 }
 const count=board=>board.board().flat().reduce((n,p)=>p&&p.type!=='k'?n+worth[p.type]*(p.color===board.turn()?1:-1):n,0)
-const gain=(board,m)=>{if(m.swap)return 0;if(m.friendly)return 60-worth[m.captured];const p=board.get(m.victim||m.to);return (p?worth[p.type]:0)+(m.promotion?worth[m.promotion]-100:0)}
+const gain=(board,m)=>{if(m.swap)return 0;if(m.friendly)return 60-worth[m.captured];const p=board.get(m.victim||m.to)||m.exit&&board.get(m.exit);return (p?worth[p.type]:0)+(m.promotion?worth[m.promotion]-100:0)}
 // Used when Stockfish cannot load or the position is not legal chess: material after the best reply.
 function rough(board){
  const replies=board.moves({verbose:true}),base=count(board)
