@@ -1,5 +1,5 @@
 import {Chess} from '../chess.js'
-import {initial,publicArc,playArc,expire} from './arcana.mjs'
+import {initial,publicArc,playArc,expire,actor} from './arcana.mjs'
 import {COIN,TOSS} from '../src/cards.mjs'
 export async function handleGame(db,id,body){
  const {action,code,ply,move,cheats,casual,profile,seconds}=body
@@ -16,7 +16,7 @@ export async function handleGame(db,id,body){
  const clock=ms?{w:ms,b:ms,start:0}:null
  const players={w:await player()}
  const flags={evaluation:body.evaluation===true||cheats===true,ratings:body.ratings===true||(body.ratings==null&&(cheats===true||casual===true))}
- const arc=body.arcana===true?initial(!!clock,body.open===true):null
+ const arc=body.arcana===true?initial(!!clock,body.open===true,body.preget===true):null
  const code=crypto.randomUUID().slice(0,8).toUpperCase()
  await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({...flags,arc,signed:true,w:key,clock,players,ids:{w:id},moves:[],cheats:cheats===true,casual:casual===true&&cheats!==true})).run()
  return Response.json({...flags,arc:arc?publicArc({arc,moves:[]},'w'):null,code,clock,players,side:'w',moves:[],ready:false,cheats:cheats===true,casual:casual===true&&cheats!==true})
@@ -44,16 +44,17 @@ export async function handleGame(db,id,body){
  return Response.json({ok:true})
  }
  const now=Date.now(),t=s.clock
- let turn=s.moves.length%2?'b':'w',elapsed=t?.start?Math.max(0,now-t.start):0
+ const waited=()=>s.arc?actor(s.arc):s.moves.length%2?'b':'w'
+ let turn=waited(),elapsed=t?.start?Math.max(0,now-t.start):0
  // Either player's request is enough to notice that a Bullet turn has run out.
  if(s.arc&&s.b&&!s.end&&!(t?.start&&elapsed>=t[turn])&&expire(s,now)){
  if(t?.start){t[turn]=Math.max(0,t[turn]-elapsed);t.start=s.end?0:now}
- turn=s.moves.length%2?'b':'w';elapsed=0;changed=true
+ turn=waited();elapsed=0;changed=true
  }
  const timeout=t?.start&&elapsed>=t[turn]&&!s.end
  if(timeout||action==='move'||action==='resign'){
  if(!s.b||s.end||(!timeout&&s.moves.length!==ply))return error('Game changed. Try again.')
- const c=new Chess()
+ const c=new Chess(),same=()=>s.moves.length===ply&&(!s.arc||waited()===turn)
  if(!s.arc)for(const m of s.moves)c.move(m)
  if(c.isGameOver())return error('Game finished')
  if(t){t[turn]=Math.max(0,t[turn]-elapsed);if(!timeout&&action==='move'&&now<t.start)return error('Wait for the countdown')}
@@ -63,13 +64,13 @@ export async function handleGame(db,id,body){
  if(s.arc){
  const problem=playArc(s,side,body)
  if(problem)return error(problem)
- if(t&&s.moves.length===ply)t[turn]+=elapsed
+ if(t&&same())t[turn]+=elapsed
  }else{
  if(c.turn()!==side)return error('Wait for your turn')
  if(!move||typeof move!=='object'||!move.from||!move.to)return error('Invalid move')
  try{s.moves.push(c.move(move).san)}catch{return error('Invalid move')}}
  }
- if(t&&(s.end||!s.arc||s.moves.length!==ply))t.start=s.end||c.isGameOver()?0:now
+ if(t&&(s.end||!s.arc||!same()))t.start=s.end||c.isGameOver()?0:now
  if(t?.start&&s.arc&&action==='move'&&body.use!=null&&s.arc.cast?.id===COIN)t.start+=TOSS
  if(!s.arc&&(s.end||c.isGameOver())&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){
  const actual=s.end?(s.end.startsWith('White')?1:0):c.isCheckmate()?(c.turn()==='w'?0:1):0.5

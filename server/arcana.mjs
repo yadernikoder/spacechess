@@ -2,9 +2,10 @@ import {Chess} from '../chess.js'
 import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,look,isFake,disguise,secret,aimed,aims,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,FRIENDLY} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
-export function initial(timed=false,open=false){
+// With preget every card is drawn at the end of one's own turn instead, in the open, so both start with three.
+export function initial(timed=false,open=false,preget=false){
  const deal=n=>{let hand=[];while(hand.length<n)hand=draw(hand,undefined,timed);return hand}
- return {open,fen:new Chess().fen(),hands:{w:deal(3),b:deal(2)},discard:false,timed,history:[]}
+ return {open:open||preget,...(preget?{preget}:{}),fen:new Chess().fen(),hands:{w:deal(3),b:deal(preget?3:2)},discard:false,timed,history:[]}
 }
 // Walks back over the enemy's last turn and the turn before it, whatever the coin made of them.
 function rewind(a){
@@ -16,6 +17,10 @@ function rewind(a){
  return {list,undone}
 }
 const foeOf=side=>side==='w'?'b':'w',turnOf=a=>a.fen.split(' ')[1]
+// Whoever is being waited for: usually the side to move, but with preget a full hand is settled right after the move.
+export const actor=a=>a.burner||turnOf(a)
+// Preget moves rerolling to the enemy's turn, before he answers.
+export const mayRoll=(a,side)=>a.preget?a.burner?side===a.burner:side!==turnOf(a)&&!!a.moved?.[side]:side===turnOf(a)
 // The board as it stands, holes included.
 const at=(a,fen=a.fen)=>load(fen,a.holes?.map(h=>h.square))
 // The table as one side may know it. A ghost pawn is simply missing from the enemy's board.
@@ -33,14 +38,14 @@ export function publicArc(s,side){
  const a=s.arc,foe=a.hands[foeOf(side)],{last,discard,cast}=a,hidden=cast&&cast.color!==side&&secret(cast.id)&&!cast.bump&&!cast.fizz
  // The enemy's cards leave the server only when the host chose open hands. Secrets never do.
  const mine=a.rule?.[side],his=a.rule?.[foeOf(side)]
- return {...context(a,side),rev:a.rev||0,coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.rolls),skipPrice:rollPrice(a.skips?.[side]),dueIn:a.due&&(turnOf(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),last:last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
+ return {...context(a,side),rev:a.rev||0,coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.rolls),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),last:last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
   rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color}:cast,ply:s.moves.length}
 }
 const full={w:'White',b:'Black'}
 function finish(s,board){
  const side=board.turn(),hand=s.arc.hands[side].map(look)
  if(board.isInsufficientMaterial()||board.isDrawByFiftyMoves()){s.end='Draw';return}
- if(s.arc.discard)return
+ if(s.arc.discard&&!s.arc.burner)return
  const now=situation(board,hand,context(s.arc))
  if(options(board,null,now).length||canPlay(board,hand,[],now,true))return
  // Ice alone may never end a game: it cracks when nothing else can move.
@@ -101,7 +106,7 @@ function take(a,side,discard){
  }
  return draw(hand,discard,a.timed)
 }
-const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portal','armor','trace','skips']
+const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portal','armor','trace','skips','burner']
 const snap=a=>structuredClone(Object.fromEntries(kept.map(k=>[k,a[k]])))
 // Nope: back to the moment before the enemy's card. His card is spent, and it is his turn again.
 function nope(s,side,slot){
@@ -138,29 +143,39 @@ function handOver(s,side,next){
  const turns=a.moved[opponent]
  if(turns&&turns%SPAN===0&&a.offered?.[opponent]!==turns){a.offered={...a.offered,[opponent]:turns};a.offer={...a.offer,[opponent]:propose(a,opponent)}}
  if(a.ghost&&a.ghost.side!==side&&--a.ghost.left<=0)delete a.ghost
- a.discard=a.hands[opponent].length===5
- if(!a.discard)a.hands[opponent]=take(a,opponent)
+ const drawer=a.preget?side:opponent
+ a.discard=a.hands[drawer].length===5
+ if(!a.discard)a.hands[drawer]=take(a,drawer)
+ else if(a.preget)a.burner=side
  finish(s,at(a))
+ if(s.end&&a.burner){delete a.burner;a.discard=false}
 }
 export function playArc(s,side,body){
- const a=s.arc,was=turnOf(a)+s.moves.length,rules=a.rule
+ const a=s.arc,was=actor(a)+s.moves.length,rules=a.rule
  const error=act(s,side,body)
  if(error)return error
  a.rev=(a.rev||0)+1
- if(was!==turnOf(a)+s.moves.length||rules!==a.rule)wind(s)
+ if(was!==actor(a)+s.moves.length||rules!==a.rule)wind(s)
  if(a.due&&body.use!=null&&a.cast?.id===COIN)a.due+=TOSS
 }
 // The Bullet rule: a fresh fifteen seconds for every move of the player who took it.
 function wind(s){
  const a=s.arc
- if(!s.end&&a.rule?.[turnOf(a)]?.id===BULLET)a.due=Date.now()+HURRY
+ if(!s.end&&a.rule?.[actor(a)]?.id===BULLET)a.due=Date.now()+HURRY
  else delete a.due
 }
 // Called by whoever keeps time. The small grace covers the trip over the network.
 export function expire(s,now=Date.now()){
  const a=s.arc
  if(s.end||!a?.due||now<a.due+800)return false
- const side=turnOf(a)
+ const side=actor(a)
+ if(a.burner){
+  // The move was made in time, the choice of card was not.
+  a.hands[side]=take(a,side,0);a.discard=false;delete a.burner
+  a.cast={n:(a.cast?.n||0)+1,id:-2,color:side};a.rev=(a.rev||0)+1
+  wind(s)
+  return true
+ }
  if(a.undo&&a.undo.color!==side)delete a.undo
  a.history=[...(a.history||[]),{fen:a.fen}].slice(-16)
  a.last=null;a.cast={n:(a.cast?.n||0)+1,id:-2,color:side}
@@ -173,17 +188,20 @@ export function expire(s,now=Date.now()){
 function act(s,side,body){
  const a=s.arc,held=a.hands[side],hand=held.map(look),board=at(a)
  if(body.use!=null&&held[body.use]===NOPE)return nope(s,side,body.use)
- if(side!==board.turn())return 'Wait for your turn'
- const seal=()=>{if(a.undo&&a.undo.color!==side)delete a.undo}
+ const seal=()=>{if(a.undo&&a.undo.color!==side&&side===board.turn())delete a.undo}
+ if(body.reroll!=null){
+  if(!mayRoll(a,side))return 'Too late to reroll'
+  const error=reroll(a,side,body.reroll);if(!error)seal();return error
+ }
+ if(side!==actor(a))return 'Wait for your turn'
  if(body.rule!=null){const error=answer(s,side,body.rule===true);if(!error)seal();return error}
- if(body.reroll!=null){const error=reroll(a,side,body.reroll);if(!error)seal();return error}
  if(a.discard&&body.skip===true){
   // Paying keeps all five cards. Nothing is drawn, and the next time costs more.
   const price=rollPrice(a.skips?.[side])
   if((a.coins?.[side]||0)<price)return 'Not enough bishoops'
   earn(a,side,-price)
   a.skips={...a.skips,[side]:(a.skips?.[side]||0)+1}
-  a.discard=false
+  a.discard=false;delete a.burner
   finish(s,board)
   return
  }
@@ -191,7 +209,7 @@ function act(s,side,body){
   const i=body.discard
   if(!Number.isInteger(i)||i<0||i>=hand.length)return 'Sacrifice a card'
   a.hands[side]=take(a,side,i)
-  a.discard=false
+  a.discard=false;delete a.burner
   finish(s,board)
   return
  }

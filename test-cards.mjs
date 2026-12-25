@@ -343,3 +343,38 @@ console.log('Random starts passed')
  s.arc.discard=true;assert.equal(playArc(s,'w',{skip:true}),'Not enough bishoops');assert(s.arc.discard);assert.equal(playArc(s,'w',{discard:0}),undefined);assert.equal(s.arc.hands.w.length,5)
  console.log('Skip passed')
 }
+
+{// Preget: the card comes right after one's own move, in the open
+ const {REDO,NOPE,BULLET,COIN}=await import('./src/cards.mjs'),{expire,actor}=await import('./server/arcana.mjs'),ok=r=>assert.equal(r,undefined)
+ const fresh=(w,b)=>{const s={arc:{...initial(false,false,true),hands:{w,b}},moves:[]};return s}
+ let s={arc:initial(false,false,true),moves:[]};assert.equal(s.arc.hands.b.length,3);assert(publicArc(s,'b').seen.length===3)
+ ok(go(s,'w','e2','e4'));assert.equal(s.arc.hands.w.length,4);assert.equal(s.arc.hands.b.length,3);assert.deepEqual(publicArc(s,'b').seen,s.arc.hands.w)
+ // Reroll while the enemy thinks, never on one's own turn
+ s.arc.coins={w:100,b:100};assert(publicArc(s,'w').rolls&&!publicArc(s,'b').rolls);assert(playArc(s,'b',{reroll:0}));const held=[...s.arc.hands.w],fen=s.arc.fen;ok(playArc(s,'w',{reroll:0}));assert.notEqual(s.arc.hands.w[0],held[0]);assert.equal(s.arc.coins.w,80);assert.equal(s.arc.fen,fen);assert.equal(s.moves.length,1)
+ ok(go(s,'b','e7','e5'));assert.equal(s.arc.hands.b.length,4);assert(playArc(s,'w',{reroll:0}),'locked once he has moved');ok(playArc(s,'b',{reroll:0}))
+ // A full hand is settled before the enemy may answer
+ s=fresh([1,2,3,4,5],[1,2]);ok(go(s,'w','e2','e4'));assert.equal(s.arc.burner,'w');assert.equal(actor(s.arc),'w');assert.equal(go(s,'b','e7','e5'),'Wait for your turn');assert(playArc(s,'b',{discard:0}));assert(go(s,'w','d2','d4'))
+ ok(playArc(s,'w',{discard:0}));assert.equal(s.arc.hands.w.length,5);assert(!s.arc.burner);ok(go(s,'b','e7','e5'));assert.equal(s.arc.hands.b.length,3);assert(!s.arc.discard,'nothing to burn at the start of a turn')
+ s.arc.coins={w:20,b:0};ok(go(s,'w','d2','d4'));ok(playArc(s,'w',{skip:true}));assert.equal(s.arc.hands.w.length,5);assert.equal(actor(s.arc),'b')
+ // Nope while he is still choosing
+ s=fresh([1,2,3,4,5],[NOPE]);s.arc.hands.w=[1,2,3,4,5];s.arc.undo={color:'w',id:1,slots:[0],arc:structuredClone({...s.arc})};ok(go(s,'w','e2','e4'));ok(playArc(s,'b',{use:0}));assert.equal(actor(s.arc),'w');assert(!s.arc.burner);assert.equal(s.arc.hands.w.length,4)
+ // Bullet also covers the choice
+ s=fresh([1,2,3,4,5],[1]);s.arc.rule={w:{id:BULLET,left:5}};ok(go(s,'w','e2','e4'));assert(s.arc.due);assert(expire(s,s.arc.due+900));assert.equal(s.arc.hands.w.length,5);assert.equal(actor(s.arc),'b');assert(!s.arc.due);assert.equal(s.moves.length,1)
+ // Random games with everything
+ let burns=0,rolls=0,skips=0,ends=0
+ for(let g=0;g<14;g++){const t={arc:initial(true,false,true),moves:[]};let n=0
+  while(!t.end&&n++<220){const a=t.arc,side=actor(a),foe=side==='w'?'b':'w',me=publicArc(t,side),any=l=>l[Math.random()*l.length|0]
+   assert.equal(t.moves.length%2?'b':'w',load(a.fen).turn(),'parity');assert(a.hands.w.length<6&&a.hands.b.length<6);assert.equal(!!a.discard,!!a.burner)
+   if(a.due&&Math.random()<.2){assert(expire(t,a.due+1000));continue}
+   if(!a.burner&&publicArc(t,foe).rolls&&a.coins?.[foe]>=me.price&&a.hands[foe].length&&Math.random()<.3){ok(playArc(t,foe,{reroll:0}));rolls++;continue}
+   if(me.offer&&!a.burner){ok(playArc(t,side,{rule:Math.random()<.8}));continue}
+   if(a.burner){burns++;if(me.coins>=me.skipPrice&&Math.random()<.5){skips++;ok(playArc(t,side,{skip:true}))}else ok(playArc(t,side,{discard:0}));continue}
+   const board=load(me.fen,me.pits),ctx=situation(board,me.hand,me),spells=me.hand.map((_,i)=>i).filter(i=>deck[me.hand[i]][1]==='*'&&canPlay(board,me.hand,[i],ctx)),plays=[]
+   if(options(board,null,ctx).length)plays.push([]);me.hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&options(board,[id],ctx).length)plays.push([i])})
+   if(spells.length&&(Math.random()<.3||!plays.length)){const C=await import('./src/cards.mjs'),i=any(spells),l=C.aims(board,me.hand[i],ctx).sort(()=>Math.random()-.5);ok(playArc(t,side,{use:i,pick:0,square:l[0],squares:l.slice(0,2)}));continue}
+   if(!plays.length)break
+   const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>me.hand[i]):null,ctx));ok(playArc(t,side,{slots,move:m}))}
+  if(t.end)ends++}
+ assert(burns&&rolls)
+ console.log('Preget passed',{burns,rolls,skips,ends})
+}

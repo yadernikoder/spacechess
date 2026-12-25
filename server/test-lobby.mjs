@@ -11,7 +11,7 @@ const db={prepare(query){return {bind(...args){return {
 async function call(id,action,extra={}){
  const res=await handleGame(db,id,{code,action,...extra}),out=await res.json()
  // Real games deal at random. The checks below need known hands.
- if(action==='create'&&extra.arcana){const s=JSON.parse(row.state);assert.equal(s.arc.hands.w.length,3);assert.equal(s.arc.hands.b.length,2);s.arc.hands={w:[0,1,5],b:[0,1]};row.state=JSON.stringify(s)}
+ if(action==='create'&&extra.arcana){const s=JSON.parse(row.state);assert.equal(s.arc.hands.w.length,3);assert.equal(s.arc.hands.b.length,extra.preget?3:2);if(!extra.preget)s.arc.hands={w:[0,1,5],b:[0,1]};row.state=JSON.stringify(s)}
  return out
 }
 for(const evaluation of [false,true])for(const ratings of [false,true]){
@@ -156,4 +156,17 @@ console.log('Rules over the server passed')
  }
  Date.now=real
  console.log('Bullet over the server passed')
+}
+
+{// Preget over the server: the clock belongs to whoever is being waited for
+ const real=Date.now;let ahead=0;Date.now=()=>real()+ahead
+ const g=await call('w','create',{arcana:true,seconds:300,preget:true});assert(g.arc.open);assert(g.arc.preget);code=g.code;const j=await call('b','join');assert.equal(j.arc.seen.length,3)
+ const s=JSON.parse(row.state);s.arc.hands.w=[0,1,2,3,4];s.arc.coins={w:100,b:0};row.state=JSON.stringify(s)
+ ahead+=10000;const m=await call('w','move',{ply:0,move:{from:'e2',to:'e4'}});assert.equal(m.arc.burner,'w');assert(m.clock.w<=290000)
+ assert((await call('b','move',{ply:1,move:{from:'e7',to:'e5'}})).error)
+ ahead+=20000;const d=await call('w','move',{ply:1,discard:0});assert(!d.error,d.error);assert(!d.arc.burner);assert(d.clock.w<=270000&&d.clock.w>265000);assert.equal(d.clock.b,300000)
+ ahead+=5000;const r=await call('w','move',{ply:1,reroll:0});assert(!r.error,r.error);assert.equal(r.clock.b,300000);assert.equal(r.clock.start,d.clock.start);assert.equal(r.arc.coins,80)
+ const k=await call('b','move',{ply:1,move:{from:'e7',to:'e5'}});assert(!k.error,k.error);assert(k.clock.b<=295000);assert((await call('w','move',{ply:2,reroll:0})).error)
+ Date.now=real
+ console.log('Preget over the server passed')
 }
