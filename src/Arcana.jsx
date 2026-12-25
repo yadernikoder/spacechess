@@ -357,7 +357,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
    if(!steal)sfx('burn',when+120,.9)
    else if(foreign){const at=()=>{const el=document.querySelector('.snatch');return el?centre(el):{x:taken.x,y:taken.y}};gesture(cast.color,[{t:when-60,at,pose:'pinch'},{t:when+620,at,pose:'pinch'},{t:when+760,at,pose:'open'}])}
    write()
-   const t=setTimeout(()=>{if(steal){voice(6);sfx('draw')}},when)
+   const t=setTimeout(()=>{if(steal){sfx('yoink');sfx('draw')}},when)
    return ()=>clearTimeout(t)
   }
   if(flip){
@@ -593,7 +593,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
    if(!c.sold||was.cards[i].sold||c.sold===owner)return
    // He got there first.
    const p=wares.current[i];sfx('coins');if(!p)return
-   burst(p.x,p.y,'#ffcf4a',34,280);voice(6)
+   burst(p.x,p.y,'#ffcf4a',34,280);sfx('yoink')
    const home=document.querySelector('.aBacks'),to=()=>home?centre(home):{x:innerWidth/2,y:80}
    hands.current?.('far',[{t:0,at:()=>p,pose:'pinch',prop:'card'},{t:420,at:to,pose:'pinch',prop:'card'},{t:540,at:to,pose:'open'}])
   })

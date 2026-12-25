@@ -19,7 +19,7 @@ export default function Auction({market,ends,seats,buyer,busy,bid,leave,choose})
  },[])
  useEffect(()=>{set(least)},[buyer,high])
  const raises=market.times.w+market.times.b,heard=useRef(raises)
- useEffect(()=>{if(raises>heard.current){voice(18);sfx('coins',60,1+Math.min(.5,high/200))}heard.current=raises},[raises])
+ useEffect(()=>{if(raises>heard.current){sfx('coins',0,1+Math.min(.5,high/200))}heard.current=raises},[raises])
  const step=n=>{sfx('click',0,1+(sum+n)/200);set(v=>Math.max(least,Math.min(top,v+n)))}
  return <div className="bazaar auction" ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Auction"><div className="bazaarIn">
   <Dealer/><div className="cloth"><Patience ends={ends}/>
@@ -36,7 +36,7 @@ export default function Auction({market,ends,seats,buyer,busy,bid,leave,choose})
 }
 // Going, going, gone.
 export function Sold({sold,seats}){
- useEffect(()=>{voice(18);sfx('coins',1350);const t=setTimeout(()=>voice(sold.winner?20:22),1300);return ()=>clearTimeout(t)},[])
+ useEffect(()=>{sfx('gavel',120);sfx('coins',1350);const t=setTimeout(()=>voice(sold.winner?20:22),1300);return ()=>clearTimeout(t)},[])
  return <div className="bazaar auction soldShow" role="status"><div className="bazaarIn"><Dealer/><div className="cloth"><div className={'lot'+(sold.winner?'':' kept')}><Face id={sold.id} color={sold.winner||'w'}/></div>
   <div className="envelopes">{seats.map(p=><div key={p.color} className={'envelope'+(p.color===sold.winner?' won':'')}><strong>{p.name}</strong><span><Money n={sold.bids[p.color]}/></span>{p.color===sold.winner&&<em>SOLD</em>}</div>)}</div></div></div></div>
 }
