@@ -71,6 +71,23 @@ export function extensions(hand,slots){
  const only=slots.length===1?hand[slots[0]]:null
  return hand.flatMap((id,i)=>!slots.includes(i)&&(!slots.length||only===COIN&&id===DOUBLE||only===DOUBLE&&id===COIN||tail&&deck[id][1]===tail&&(tail!=='p'||id===DOUBLE))?[i]:[])
 }
+// Which cards in the hand make a combo with the ones already picked (or with the single one being looked at).
+export const TWINS=[[PORTAL,HOLE],[FROZEN,ARMOR],[GOLDEN,PRESIDENT]]
+export function partners(hand,base){
+ if(!base.length)return []
+ const leads=slots=>{
+  const ids=slots.map(i=>hand[i])
+  if(loaded(ids)||ids.every(id=>id===DOUBLE))return true
+  if(ids.includes(COIN)||deck[ids[0]][1]==='&')return false
+  return deck[ids[0]][1]!==deck[ids.at(-1)][2]||extensions(hand,slots).some(i=>leads([...slots,i]))
+ }
+ const out=new Set(loaded(base.map(i=>hand[i]))?[]:extensions(hand,base).filter(i=>leads([...base,i])))
+ if(base.length===1)hand.forEach((id,k)=>{
+  if(k===base[0])return
+  if(extensions(hand,[k]).includes(base[0])&&leads([k,base[0]])||TWINS.some(t=>t.includes(id)&&t.includes(hand[base[0]])&&id!==hand[base[0]]))out.add(k)
+ })
+ return [...out]
+}
 // Squares an aimed spell may be cast on.
 export function aims(board,id,ctx={}){
  const color=board.turn()

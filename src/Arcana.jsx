@@ -27,7 +27,7 @@ import Fuse from './Fuse'
 import Coin,{LAUNCH,FLIGHT} from './Coin'
 import {attach,burst,calm,dust,ring,setTether} from './spells'
 import {preload,setSound,sfx,hush,voice} from './sfx'
-import {loaded,deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,reaches,PEEK,look,aimed,aims,secret} from './cards.mjs'
+import {partners,TWINS,loaded,deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,reaches,PEEK,look,aimed,aims,secret} from './cards.mjs'
 
 const Sky=memo(Scenery)
 const names={w:'White',b:'Black',r:'rook',n:'knight',p:'pawn',q:'queen',k:'king'}
@@ -35,7 +35,7 @@ const pieces={...names,b:'bishop'}
 const STAGGER=170,REACH=210,still=()=>{}
 const centre=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
 
-function Held({card,index,count,color,order,disabled,discard,marked,alert,trade,wait,fresh,origin,carry,spied,choose,drag,read,turn,look}){
+function Held({mate,card,index,count,color,order,disabled,discard,marked,alert,trade,wait,fresh,origin,carry,spied,choose,drag,read,turn,look}){
  const ref=useRef(),turned=useRef(false)
  if(read)turned.current=true
  const offset=index-(count-1)/2
@@ -58,7 +58,7 @@ function Held({card,index,count,color,order,disabled,discard,marked,alert,trade,
   const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,s=e.currentTarget.style
   s.setProperty('--ry',(x-.5)*26+'deg');s.setProperty('--rx',(.5-y)*20+'deg');s.setProperty('--mx',x*100+'%');s.setProperty('--my',y*100+'%')
  }
- return <div className={'slot'+(read?' read':'')+(spied?' spied':'')} onPointerEnter={e=>{if(e.pointerType==='mouse'){flick(index);look(index)}}} onPointerLeave={()=>look(-1)} onContextMenu={e=>{e.preventDefault();turn(card.uid)}} style={{'--t':offset*5.5+'deg','--d':`calc(var(--card)*${(offset*offset*.028).toFixed(3)})`,'--hue':hues[card.id],zIndex:order>=0?20+order:undefined}}>
+ return <div className={'slot'+(mate?' mate':'')+(read?' read':'')+(spied?' spied':'')} onPointerEnter={e=>{if(e.pointerType==='mouse'){flick(index);look(index)}}} onPointerLeave={()=>look(-1)} onContextMenu={e=>{e.preventDefault();turn(card.uid)}} style={{'--t':offset*5.5+'deg','--d':`calc(var(--card)*${(offset*offset*.028).toFixed(3)})`,'--hue':hues[card.id],zIndex:order>=0?20+order:undefined}}>
  <button ref={ref} className={'card'+(alert?' alert':trade?' trade':discard?' doom'+(marked?' marked':''):'')} data-card={index} aria-label={label(card.id)+(read?'. '+deck[card.id][3]:'')} aria-pressed={order>=0||!!marked} aria-disabled={disabled}
   onKeyDown={e=>{if(e.key==='f'||e.key==='F')turn(card.uid)}} onFocus={()=>look(index)} onBlur={()=>look(-1)}
   onPointerMove={lean} onPointerDown={e=>drag(e,index,card.uid,disabled)} onClick={()=>{if(!disabled)choose(index)}}>
@@ -635,6 +635,11 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   peek?.(browsing,true);const t=setInterval(()=>peek?.(browsing,true),8000)
   return ()=>{clearInterval(t);peek?.(-1,true)}
  },[browsing])
+ // Combo partners light up: of the picked cards, of the one under the pointer, or of the one just played this turn.
+ const [hovered,hover]=useState(-1),justPlayed=useRef({n:castN,ply:-1})
+ if(justPlayed.current.n!==castN)justPlayed.current={n:castN,ply}
+ const fresh=justPlayed.current.ply===ply&&cast?.color===owner&&!cast.fizz&&!cast.bump?TWINS.find(t=>t.includes(cast.id))?.find(id=>id!==cast.id):null
+ const mates=end?[]:[...partners(hand,slots.length?slots:hovered>=0&&hovered<hand.length?[hovered]:[]),...(fresh!=null?hand.flatMap((id,i)=>id===fresh?[i]:[]):[])]
  const glanceAt=i=>{if(!reads&&raisedAt.current<0)peek?.(i)}
  useEffect(()=>{
   if(!arc)return
@@ -826,8 +831,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  <div className={'aHand'+(phase==='wait'||end?' resting':'')}>
  <div className="aFan" key={owner}>{!end&&cards.map((c,i)=>{
  const order=slots.indexOf(i)
- return <Held key={c.uid} card={c} index={i} count={cards.length} color={owner} order={order} discard={phase==='discard'} marked={full&&marked===i} alert={c.id===NOPE&&nopeReady} wait={stolen||copied?FLY+430-i*130:wait} fresh={!dealt.current.has(c.uid)} carry={carry} spied={spied===i} origin={bought.current?.id===c.id&&!dealt.current.has(c.uid)?bought.current:stolen&&i===cards.length-1?places.current.theirs[cast.slot]:copied&&i===cards.length-1?{x:innerWidth/2,y:innerHeight*.4}:null}
-  disabled={!(c.id===NOPE&&nopeReady)&&(busy||!!deal||phase==='wait'||phase==='play'&&order<0&&!available.includes(i))} choose={choose} drag={drag} turn={turn} read={reading===c.uid} look={arc?glanceAt:still}/>})}</div>
+ return <Held mate={mates.includes(i)&&order<0} key={c.uid} card={c} index={i} count={cards.length} color={owner} order={order} discard={phase==='discard'} marked={full&&marked===i} alert={c.id===NOPE&&nopeReady} wait={stolen||copied?FLY+430-i*130:wait} fresh={!dealt.current.has(c.uid)} carry={carry} spied={spied===i} origin={bought.current?.id===c.id&&!dealt.current.has(c.uid)?bought.current:stolen&&i===cards.length-1?places.current.theirs[cast.slot]:copied&&i===cards.length-1?{x:innerWidth/2,y:innerHeight*.4}:null}
+  disabled={!(c.id===NOPE&&nopeReady)&&(busy||!!deal||phase==='wait'||phase==='play'&&order<0&&!available.includes(i))} choose={choose} drag={drag} turn={turn} read={reading===c.uid} look={n=>{hover(n);(arc?glanceAt:still)(n)}}/>})}</div>
  <div className="aDeck"><Back/><Back/><Back/>{!end&&<button className="reroll" aria-label={'Reroll a card for '+position.price+' bishoops'} disabled={!canTrade} onClick={payRoll}><RotateCw/><Bishoop/>{position.price}</button>}</div>
  {due&&!end&&mover===owner&&<Fuse due={due}/>}
  {full&&<div className="aFull" role="status"><strong>Hand full</strong><div className="fullModes">
