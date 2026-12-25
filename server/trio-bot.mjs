@@ -1,0 +1,51 @@
+// The computer at a table of three. It is shown only what a player in its chair would see.
+import {view,play} from './trio.mjs'
+import {plain,moves,resolve,eaten,attacked,table,canPlay,usable,aims,trapped,kingOf,depth} from '../src/trio.mjs'
+import {deck,extensions,isSpell,GOLDEN,COIN,YOINK,SABOTAGE,PEEK,FAKE,MIRROR,FROZEN,GHOST,ARMOR,REBORN,HOLE,PORTAL,TIMER,NOPE} from '../src/cards.mjs'
+const worth={p:1,n:3,b:3.2,r:5,q:9,k:40},any=l=>l[Math.floor(Math.random()*l.length)]
+// What he stands to win with a move, and what he leaves hanging.
+function judge(v,side,m,c){
+ const bd=v.board,lost=eaten(bd,m),after=resolve(bd,m),land=m.bounce?m.from:m.exit||m.to,king=kingOf(after,side)
+ let score=m.crown?100:0
+ for(const s of lost)score+=worth[bd[s][1]]*(bd[s][0]===side?-1:1)
+ if(m.promotion)score+=worth[m.promotion]-1
+ let worst=0
+ for(const s in after)if(after[s][0]===side&&after[s][1]!=='k'&&attacked(after,c.walls,s,c.foes)){
+  const kept=attacked(after,c.walls,s,[side]),price=worth[after[s][1]]*(kept?.55:.95);if(price>worst)worst=price
+ }
+ score-=worst
+ if(king&&attacked(after,c.walls,king,c.foes))score-=60
+ for(const f of c.foes){const k=kingOf(after,f);if(k&&attacked(after,c.walls,k,[side]))score+=.45}
+ if(bd[m.from][1]==='p')score+=depth(side,land)*.05+(depth(side,m.from)===2?.1:0);else if(bd[m.from][1]!=='k'&&depth(side,m.from)===1)score+=.25
+ return score+Math.random()*.35
+}
+function spell(v,side,hand){
+ const has=id=>{const i=hand.indexOf(id);return i>=0&&canPlay(v,side,hand,[i])?i:-1},foes=v.alive.filter(f=>f!==side&&v.hands[f]>0),mark=()=>{const f=any(foes);return {side:f,slot:Math.floor(Math.random()*v.hands[f])}},c=table(v,side),price=s=>worth[v.board[s][1]]
+ if(has(GOLDEN)>=0&&trapped(v,side))return {use:has(GOLDEN)}
+ if(has(ARMOR)>=0){const s=aims(v,side,ARMOR).filter(s=>price(s)>=3&&attacked(v.board,c.walls,s,c.foes)).sort((x,y)=>price(y)-price(x))[0];if(s)return {use:has(ARMOR),square:s}}
+ if(Math.random()>.4)return null
+ for(const id of [MIRROR,TIMER])if(has(id)>=0)return {use:has(id)}
+ for(const id of [YOINK,SABOTAGE,PEEK,FAKE])if(has(id)>=0)return {use:has(id),pick:mark()}
+ if(has(FROZEN)>=0)return {use:has(FROZEN),square:aims(v,side,FROZEN).sort((x,y)=>price(y)-price(x))[0]}
+ if(has(GHOST)>=0)return {use:has(GHOST),square:aims(v,side,GHOST).sort((x,y)=>depth(side,y)-depth(side,x))[0]}
+ if(has(REBORN)>=0)return {use:has(REBORN),square:aims(v,side,REBORN)[0]}
+ if(has(HOLE)>=0&&Math.random()<.5)return {use:has(HOLE),square:any(aims(v,side,HOLE))}
+ if(has(PORTAL)>=0&&Math.random()<.5){const x=any(aims(v,side,PORTAL)),y=any(aims(v,side,PORTAL,x));if(y)return {use:has(PORTAL),squares:[x,y]}}
+ if(has(COIN)>=0&&!v.check.includes(side)&&Math.random()<.4)return {use:has(COIN)}
+ return null
+}
+// One step of his turn: a card, a trade or a move.
+export function act(a,side){
+ const v=view(a,side),hand=v.hand,c=table(v,side)
+ const nope=hand.indexOf(NOPE);if(nope>=0&&usable(v,side,NOPE)&&Math.random()<.45&&!play(a,side,{use:nope}))return
+ if(v.full&&Math.random()<.5&&!play(a,side,{discard:Math.floor(Math.random()*hand.length)}))return
+ if(!v.encore){const s=spell(v,side,hand);if(s&&!play(a,side,s))return}
+ const list=plain(v,side,c).map(m=>({slots:[],m,score:judge(v,side,m,c)}))
+ if(!v.encore){
+  const walk=slots=>{for(const i of extensions(hand,slots)){if(isSpell(hand[i]))continue;const next=[...slots,i];for(const m of moves(v,side,next.map(k=>hand[k])))list.push({slots:next,m,score:judge(v,side,m,c)-next.length*.6});if(next.length<2)walk(next)}}
+  walk([])
+ }
+ list.sort((x,y)=>y.score-x.score)
+ for(const o of list.slice(0,6))if(!play(a,side,{slots:o.slots,move:{from:o.m.from,to:o.m.to,promotion:o.m.promotion}}))return
+ for(const m of plain(a,side))if(!play(a,side,{slots:[],move:{from:m.from,to:m.to,promotion:m.promotion}}))return
+}

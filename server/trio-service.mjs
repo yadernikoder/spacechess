@@ -1,5 +1,6 @@
 // Lobbies for three. Same accounts and the same tables as everywhere else, but a server of its own.
 import {initial,play,view,eliminate} from './trio.mjs'
+import {act} from './trio-bot.mjs'
 import {SIDES} from '../src/trio.mjs'
 import {COIN,TOSS} from '../src/cards.mjs'
 import {parse} from '../src/skins.mjs'
@@ -10,7 +11,7 @@ export async function serve(db,req){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return fail('JSON POST required')
  if(Number(req.headers.get('content-length'))>36000)return fail('Request too large',413)
  const body=await req.json().catch(()=>null)
- if(!body||!['create','join','poll','move','resign','peek'].includes(body.action))return fail('Invalid request')
+ if(!body||!['create','join','poll','move','resign','peek','bot'].includes(body.action))return fail('Invalid request')
  const now=Date.now(),sql=(q,...args)=>db.prepare(q).bind(...args)
  const person=await sql('select id from sessions join accounts on player=id where digest=? and expires>?',await hash(req.headers.get('x-game-session')||''),now).first()
  if(!person)return fail('Please log in again.',401)
@@ -32,12 +33,21 @@ export async function serve(db,req){
  if(!row)return error('Lobby not found')
  const s=JSON.parse(row.state);if(!s.trio)return error('Lobby not found')
  let side=SIDES.find(c=>s.ids[c]===id),changed=false
+ // As soon as every chair is taken, the cards are dealt.
+ function begin(){if(SIDES.every(c=>s.ids[c])){s.a=initial(!!s.clock);if(s.clock)s.clock.start=now+3000}}
  if(action==='join'&&!side){
   side=SIDES.find(c=>!s.ids[c]);if(!side)return error('Lobby full')
   s.ids[side]=id;s.players[side]=await player();changed=true
-  if(SIDES.every(c=>s.ids[c])){s.a=initial(!!s.clock);if(s.clock)s.clock.start=now+3000}
+  begin()
  }
  if(!side)return error(s.a?'Lobby full':'Join the lobby first')
+ // One chair may go to the computer, as long as the game has not begun.
+ if(action==='bot'){
+  if(s.a)return error('Game changed. Try again.')
+  const seat=SIDES.find(c=>s.ids[c]==='bot')
+  if(body.on===false){if(seat){delete s.ids[seat];delete s.players[seat];changed=true}}
+  else if(!seat){const free=SIDES.findLast(c=>!s.ids[c]);if(free){s.ids[free]='bot';s.players[free]={name:'Bot',pic:'9',wear:{},bot:true};changed=true;begin()}}
+ }
  const a=s.a,t=s.clock
  // Where the pointer is over a hand. Only the place is shared, never the card.
  if(action==='peek'){
@@ -61,11 +71,23 @@ export async function serve(db,req){
    changed=true
   }
  }else if(action==='move'||action==='resign')return error(a?'Game finished':'Waiting for players')
+ // The computer takes its time, and whoever asks next finds its move made.
+ if(a&&!a.end&&s.ids[a.turn]==='bot'){
+  const c=a.turn,rushed=t&&t[c]<15000,wait=()=>s.think={n:a.n,ply:a.ply,at:now+(rushed?500:1300+Math.random()*1500)+(a.last?.ids?.length?900:0)+(a.cast?.id===COIN&&a.cast.n===a.n?TOSS:0)}
+  if(s.think?.n!==a.n||s.think.ply!==a.ply){wait();if(t?.start>now)s.think.at+=t.start-now;changed=true}
+  else if(now>=s.think.at){
+   const ply=a.ply;act(a,c);changed=true
+   if(t?.start&&(a.turn!==c||a.ply!==ply)){t[c]=Math.max(1,t[c]-Math.max(0,now-t.start));t.start=a.end?0:now}
+   if(t?.start&&a.cast?.id===COIN&&a.cast.color===c&&a.cast.n===a.n)t.start+=TOSS
+   if(a.end&&t)t.start=0
+   if(!a.end&&a.turn===c)wait()
+  }
+ }
  if(changed){
   const r=await sql('update games set state=?,rev=rev+1 where code=? and rev=?',JSON.stringify(s),code,row.rev).run()
   if(!r.meta.changes)return error('Game changed. Try again.')
  }
  const gaze={}
- if(a&&!a.end)for(const c of SIDES)if(c!==side)gaze[c]=await sql('select attempts from limits where bucket=? and expires>?','peek:'+code+':'+c,now).first('attempts')??-1
+ if(a&&!a.end)for(const c of SIDES)if(c!==side)gaze[c]=s.ids[c]==='bot'?(k=>k<a.hands[c].length?k:-1)(Math.floor(now/1100)*7%11):await sql('select attempts from limits where bucket=? and expires>?','peek:'+code+':'+c,now).first('attempts')??-1
  return answer(s,side,code,gaze)
 }

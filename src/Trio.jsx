@@ -1,5 +1,5 @@
 import {memo,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {Volume2,VolumeX,Box,Grid3x3,BookOpen,Flag,Flame,Link2} from 'lucide-react'
+import {Volume2,VolumeX,Box,Grid3x3,BookOpen,Flag,Flame,Link2,Bot,X} from 'lucide-react'
 import {Piece,Sky as Scenery} from './art'
 import {Face as Portrait,format} from './round'
 import {Face,Back,hues} from './Card'
@@ -42,7 +42,7 @@ export default function Trio({code,start,send,profile,audio,toggleAudio,leave}){
  function take(r,sent){
   if(r.error){say(r.error);return false}
   offset.current=r.now-(sent+Date.now())/2;localStorage['spacechess.trio.'+r.code]='yes'
-  const was=current.current;if(!was||was.v?.n!==r.v?.n||was.v?.ply!==r.v?.ply||Object.keys(r.players).length!==Object.keys(was.players).length||JSON.stringify(was.gaze)!==JSON.stringify(r.gaze)||was.v?.full!==r.v?.full||was.clock?.start!==r.clock?.start||!!was.v?.end!==!!r.v?.end)set(r)
+  const was=current.current;if(!was||was.v?.n!==r.v?.n||was.v?.ply!==r.v?.ply||SIDES.some(c=>r.players[c]?.name!==was.players[c]?.name)||JSON.stringify(was.gaze)!==JSON.stringify(r.gaze)||was.v?.full!==r.v?.full||was.clock?.start!==r.clock?.start||!!was.v?.end!==!!r.v?.end)set(r)
   return true
  }
  async function ask(action,extra){
@@ -148,7 +148,7 @@ export default function Trio({code,start,send,profile,audio,toggleAudio,leave}){
    {ready&&alive&&!v.end&&<button disabled={busy} onClick={()=>confirm('Resign this game?')&&ask('resign')}><Flag/>Resign</button>}</span></div>
   {ready&&SIDES.filter(c=>c!==side).map(c=><Foe key={c} c={c} at={SEATS[side][c]} player={room.players[c]} count={v.hands[c]} turn={!v.end&&v.turn===c} out={!v.alive.includes(c)} time={left(c)} gaze={room.gaze?.[c]??-1} pick={pickFoe(c)}/>)}
   <div className="tStage" ref={stage}>{ready&&(flat?<Flat {...{v,side,from,moves:list,ready:spots,tap}}/>:<TrioTable {...{v,side,from,moves:list,ready:spots,lead,tap,hue,landed}} api={table} fallback={()=>view(true)}/>)}
-   {!ready&&<div className="tWait">{SIDES.map(c=>{const p=room?.players?.[c];return <div key={c} style={{'--team':TINT[c]}} className={p?'in':''}><span>{p?<Portrait pic={p.pic}/>:<Man p={c+'k'}/>}</span><strong translate={p?'no':undefined}>{p?p.name:'Waiting…'}</strong></div>})}</div>}
+   {!ready&&<div className="tWait">{SIDES.map(c=>{const p=room?.players?.[c];return <div key={c} style={{'--team':TINT[c]}} className={p?'in':''}><span>{p?<Portrait pic={p.pic}/>:<Man p={c+'k'}/>}</span><strong translate={p?'no':undefined}>{p?p.name:'Waiting…'}</strong>{p?.bot?<button disabled={busy} onClick={()=>ask('bot',{on:false})}><X/>Remove</button>:!p&&room&&!SIDES.some(k=>room.players[k]?.bot)&&<button disabled={busy} onClick={()=>ask('bot',{on:true})}><Bot/>Add bot</button>}</div>})}</div>}
    {promote&&<div className="aPromote" onClick={()=>ask2(null)}>{promote.map(m=><button key={m.promotion} onClick={()=>{ask2(null);commit(m)}} aria-label={m.promotion}><Man p={side+m.promotion}/></button>)}</div>}
    {v.end&&<div className="aEnd" role="status"><strong style={v.end.winner?{color:TINT[v.end.winner]}:undefined}>{title}</strong><button className="primary" onClick={leave}>Leave</button></div>}</div>
   <div className="tTale"><h2 aria-live="polite" style={{color:v.end||!ready?undefined:TINT[v.turn]}}>{title}</h2>{msg&&<p role="status">{msg}</p>}
