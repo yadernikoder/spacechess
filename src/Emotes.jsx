@@ -15,22 +15,24 @@ export const emoteName={point:'Point',slam:'Table slam',think:'Think',juggle:'Ju
 function Juggling({skin,back}){
  const box=useRef()
  useLayoutEffect(()=>{
-  const cards=[...box.current.querySelectorAll('.jugCard')],gloves=[...box.current.querySelectorAll('.glove')],start=performance.now(),T=1240;let frame,tossed=-1
+  // One loop: thrown from the left hand, over the head, caught by the right and handed back underneath.
+  const cards=[...box.current.querySelectorAll('.jugCard')],gloves=[...box.current.querySelectorAll('.glove')],start=performance.now(),TAU=Math.PI*2,T=1750,N=cards.length,R=128,HX=96,CY=-Math.sqrt(R*R-HX*HX),THROW=Math.PI-Math.asin(-CY/R);let frame,tossed=-1
   const tick=now=>{
-   const t=Math.max(0,now-start),end=t>3900?Math.min(1,(t-3900)/500):0
+   const t=Math.max(0,now-start),end=t>3900?Math.min(1,(t-3900)/500):0,grow=Math.min(1,t/450),open=grow*(2-grow)*(1-end*end)
    cards.forEach((el,i)=>{
-    const u=(t/T+i/cards.length)%2,out=u<1,v=out?u:u-1,x=(out?v*2-1:1-v*2)*92,y=-Math.sin(v*Math.PI)*(out?210:176)*Math.min(1,t/420)*(1-end)
-    el.style.transform=`translate(${x*(1-end*.6)}px,${y+end*30}px) rotate(${(out?1:-1)*v*360+(i-1.5)*9*end}deg)`
+    // Slower at the top of the throw, quicker through the hands.
+    const w=THROW+(t/T-i/N)*TAU,a=w-.3*Math.cos(w),x=Math.cos(a)*R,y=CY+Math.sin(a)*R
+    el.style.transform=`translate(${x*open+(i-(N-1)/2)*11*(1-open)}px,${y*open+14*(1-open)}px) rotate(${(a*180/Math.PI+90)*open+(i-(N-1)/2)*10*(1-open)}deg)`
    })
-   gloves.forEach((el,i)=>{el.style.translate=`${Math.sin(t/T*4*Math.PI+i*Math.PI)*9}px ${Math.max(0,Math.sin(t/T*4*Math.PI+i*Math.PI))*17}px`})
-   const beat=Math.floor(t/(T/2));if(beat!==tossed&&t<3900){tossed=beat;sfx('draw',0,1.15+(beat%3)*.12)}
+   const s=(t/T*N)%1,flick=Math.sin(s*TAU)*open
+   gloves.forEach((el,i)=>{el.style.translate=i?`${-flick*7}px ${flick*13}px`:`${-flick*7}px ${-flick*15}px`})
+   const beat=Math.floor(t/T*N);if(beat!==tossed&&t<3900){tossed=beat;sfx('draw',0,1.15+(beat%3)*.12)}
    if(t<4500)frame=requestAnimationFrame(tick)
   }
   frame=requestAnimationFrame(tick);return ()=>cancelAnimationFrame(frame)
  },[])
- return <div className="juggle" ref={box} style={backVars(back)}><Glove name="open" skin={skin} turn={-14}/><Glove name="open" skin={skin} turn={14}/>{[0,1,2,3].map(i=><span key={i} className="jugCard"><Back/></span>)}</div>
+ return <div className="juggle" ref={box} style={backVars(back)}><Glove name="open" skin={skin} turn={-14}/><Glove name="open" skin={skin} turn={14}/>{[0,1,2,3,4].map(i=><span key={i} className="jugCard"><Back/></span>)}</div>
 }
-// Two beams from the eyes to wherever they are told to look.
 function Lasers({eyes,aim,near}){
  const ref=useRef()
  useLayoutEffect(()=>{
