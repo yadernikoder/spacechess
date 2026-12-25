@@ -71,7 +71,7 @@ export default function Memes({on,last,ply,fen,plain,end,lead,spot,stage,report}
   // The engine knows nothing of holes, portals or free moves, so those turns stay unrated.
   // Nor will it look at a king that could simply be taken.
   const w=worker.current,then=new Chess(old,{skipValidation:true}),foe=last.color==='w'?'b':'w',crown=then.board().flat().find(p=>p?.type==='k'&&p.color===foe)
-  if(!crown||then.turn()!==last.color||then.isAttacked(crown.square,last.color))return
+  if(!crown||/p/i.test(old.split(' ')[0].split('/')[0]+old.split(' ')[0].split('/')[7])||/p/i.test(fen.split(' ')[0].split('/')[0]+fen.split(' ')[0].split('/')[7])||then.turn()!==last.color||then.isAttacked(crown.square,last.color))return
   if(!w||!plain||last.exit||last.back)return
   const job={index:ply,fen:old,recaptured:undefined}
   if(!last.ids?.length&&!last.swap){

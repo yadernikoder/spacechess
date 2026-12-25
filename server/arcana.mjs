@@ -1,5 +1,5 @@
 import {Chess} from '../chess.js'
-import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,look,isFake,disguise,secret,aimed,aims,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,FRIENDLY,askPrice,VISIT,HAGGLE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
+import {draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,look,isFake,disguise,secret,aimed,aims,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
 // With preget every card is drawn at the end of one's own turn instead, in the open, so both start with three.
@@ -32,7 +32,7 @@ export function glimpse(a,side){
  return f.join(' ')
 }
 export const context=(a,side=a.fen.split(' ')[1])=>({rival:a.hands[foeOf(side)].length,shield:a.shield,past:rewind(a)?2:0,extra:!!a.extra,bonus:!!a.bonus,timed:!!a.timed,veil:a.veil,
- portal:a.portals?.length?a.portals.map(p=>p.squares):undefined,linked:!!a.portals?.some(p=>p.side===side),gates:a.portals?.length?a.portals:undefined,pits:a.holes?.length?a.holes.map(h=>h.square):undefined,dug:!!a.holes?.some(h=>h.side===side),armor:a.armor&&a.armor.side!==turnOf(a)?a.armor.square:undefined,shell:a.armor?.square,echo:a.trace?.[foeOf(side)],
+ portal:a.portals?.some(p=>!p.own||p.side===turnOf(a))?a.portals.filter(p=>!p.own||p.side===turnOf(a)).map(p=>p.squares):undefined,linked:!!a.portals?.some(p=>p.side===side),gates:a.portals?.length?a.portals:undefined,pits:a.holes?.length?a.holes.map(h=>h.square):undefined,dug:!!a.holes?.some(h=>h.side===side),armor:a.armor&&a.armor.side!==turnOf(a)?a.armor.square:undefined,shell:a.armor?.square,echo:a.trace?.[foeOf(side)],
  ice:a.ice?.side===a.fen.split(' ')[1]?a.ice.square:undefined,frost:a.ice?.square,chilled:!!a.ice,haunts:a.ghost?.side===side,ghost:a.ghost?.side===side?a.ghost:undefined,
  ban:a.rule?.[a.fen.split(' ')[1]]?.id===BAN&&a.fen.split(' ')[1]===side?a.rule[side].piece:undefined,nope:!!a.undo&&a.undo.color!==side,copy:a.played?.[foeOf(side)]})
 // Games that were under way when players could not yet have a pair each.
@@ -216,7 +216,7 @@ function take(a,side,discard){
  }
  return draw(hand,discard,a.timed)
 }
-const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portals','armor','trace','skips','drawn','burner','bets','bribes']
+const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','played','plant','discard','coins','rule','offer','rolls','moved','offered','holes','portals','armor','trace','skips','drawn','run','burner','bets','bribes']
 const snap=a=>structuredClone(Object.fromEntries(kept.map(k=>[k,a[k]])))
 // Nope: back to the moment before the enemy's card. His card is spent, and it is his turn again.
 function nope(s,side,slot){
@@ -238,12 +238,13 @@ function nope(s,side,slot){
 function handOver(s,side,next){
  const a=s.arc,opponent=side==='w'?'b':'w'
  a.fen=next.fen()
+ delete a.run
  if(a.drawn?.side===side)settleDrawn(a,side,-1)
  delete a.extra;delete a.bonus
  if(a.shield&&a.shield!==side)delete a.shield
  if(a.veil?.side===side&&--a.veil.left<=0)delete a.veil
- if(a.ice?.side===side)delete a.ice
- if(a.armor&&a.armor.side!==side)delete a.armor
+ if(a.ice?.side===side&&!(a.ice.hold-->0))delete a.ice
+ if(a.armor&&a.armor.side!==side&&!(a.armor.hold-->0))delete a.armor
  if(a.portals)a.portals=a.portals.filter(p=>p.side===side||--p.left>0)
  if(a.holes)a.holes=a.holes.filter(h=>h.side===side||--h.left>0)
  // Bets: out of time is lost, unless the promise was to keep everything until now.
@@ -314,6 +315,10 @@ function act(s,side,body){
  if(a.market)return haggle(s,side,body)
  if(body.place!=null)return settleDrawn(a,side,body.place)
  if(a.drawn?.side===side)return 'Place the card first'
+ if(body.use!=null&&held[body.use]===100+NOPE&&a.undo&&a.undo.color!==side){
+  held.splice(body.use,1);a.cast={n:(a.cast?.n||0)+1,id:FAKE,color:side,fizz:true,card:NOPE}
+  return
+ }
  if(body.use!=null&&held[body.use]===NOPE)return nope(s,side,body.use)
  const seal=()=>{if(a.undo&&a.undo.color!==side&&side===board.turn())delete a.undo}
  if(body.reroll!=null){
@@ -346,7 +351,7 @@ function act(s,side,body){
  a.history??=[]
  const now=situation(board,hand,context(a))
  const event=(id,more)=>{a.cast={n:(a.cast?.n||0)+1,id,color:side,...more}}
- const fake=[body.use,body.slot,...(Array.isArray(body.slots)?body.slots:[])].find(i=>isFake(held[i]))
+ const fake=[body.use,body.boost,body.slot,...(Array.isArray(body.slots)?body.slots:[])].find(i=>isFake(held[i]))
  if(fake!=null){
   event(FAKE,{fizz:true,card:hand[fake]})
   held.splice(fake,1)
@@ -373,14 +378,19 @@ function act(s,side,body){
   }
   const foe=a.hands[side==='w'?'b':'w'],pick=!grabs(id)?null:a.open?body.pick:Math.floor(Math.random()*foe.length)
   if(grabs(id)&&(!Number.isInteger(pick)||foe[pick]===undefined))return 'Choose a card'
+  const boost=body.boost
+  if(boost!=null&&(id!==COIN||boost===i||hand[boost]!==DOUBLE))return 'Invalid cards'
   acted()
-  a.undo={color:side,id,slots:[i],arc:snap(a)}
-  held.splice(i,1)
+  a.undo={color:side,id,slots:boost!=null?[i,boost]:[i],arc:snap(a)}
+  a.hands[side]=held.filter((_,k)=>k!==i&&k!==boost)
   event(id)
   deed(a,side,'cards')
   if(!secret(id)&&id!==MIRROR)a.played={...a.played,[side]:id}
-  if(id===MIRROR){a.cast.card=now.copy;held.push(now.copy)}
-  if(id===FAKE)a.plant={...a.plant,[foeOf(side)]:(a.plant?.[foeOf(side)]||0)+1}
+  if(id===MIRROR){a.cast.card=now.copy;a.hands[side].push(now.copy)}
+  if(id===FAKE){
+   const real=foe.flatMap((v,k)=>isFake(v)?[]:[k]),k=real[Math.floor(Math.random()*real.length)]
+   if(k!=null)foe[k]+=100
+  }
   if(id===FROZEN){a.ice={square:body.square,side:foeOf(side)};a.cast.square=body.square}
   if(id===GHOST){a.ghost={square:body.square,side,left:3};a.cast.square=body.square}
   if(id===ARMOR){a.armor={square:body.square,side};a.cast.square=body.square}
@@ -388,7 +398,7 @@ function act(s,side,body){
   if(id===PORTAL){a.portals=[...(a.portals||[]),{squares:[...body.squares],side,left:3}];Object.assign(a.cast,{square:body.squares[0],squares:[...body.squares]})}
   if(grabs(id)){
    const [card]=foe.splice(pick,1)
-   if(id===YOINK)held.push(card)
+   if(id===YOINK)a.hands[side].push(card)
    Object.assign(a.cast,{slot:pick,card:look(card)})
   }
   if(id===TIMER)a.veil={side:side==='w'?'b':'w',left:5}
@@ -400,8 +410,13 @@ function act(s,side,body){
    delete a.shield;delete a.extra;delete a.ice;delete a.ghost;delete a.holes;delete a.portals;delete a.armor
    finish(s,at(a))
   }
+  // Cards that work together when played in the same turn.
+  a.run=[...(a.run||[]),id]
+  const both=(x,y)=>[x,y].includes(id)&&a.run.includes(x)&&a.run.includes(y)
+  if(both(PORTAL,HOLE)){const gate=a.portals?.find(p=>p.side===side);if(gate)gate.own=true}
+  if(both(FROZEN,ARMOR)){if(a.ice)a.ice.hold=1;if(a.armor?.side===side)a.armor.hold=1}
   if(id===COIN){
-   a.cast.coin=Math.random()<.5?'heads':'tails'
+   a.cast.coin=Math.random()<(boost!=null?.75:.5)?'heads':'tails'
    if(a.cast.coin==='heads')a.extra=true
    else{
     a.history=[...a.history,{fen:a.fen}].slice(-16)
@@ -435,7 +450,9 @@ function act(s,side,body){
  acted()
  if(ids.length){a.undo={color:side,id:ids.at(-1),slots,arc:snap(a)};a.played={...a.played,[side]:ids.at(-1)}}
  const next=resolve(board,m)
- a.last={from:m.from,to:m.to,exit:m.exit,mask:m.mask,friendly:m.friendly,victim:m.victim||(m.exit&&board.get(m.exit)?m.exit:undefined)||(!m.rook&&!m.swap&&!board.get(m.to)&&board.get(m.from).type==='p'&&m.from[0]!==m.to[0]?m.to[0]+m.from[1]:undefined),back:m.bounce,swap:m.swap,defender:m.swap?undefined:board.get(m.victim||m.to)||(m.exit&&board.get(m.exit))||(board.get(m.from).type==='p'&&m.from[0]!==m.to[0]?board.get(m.to[0]+m.from[1]):undefined),promotion:m.promotion,rook:m.rook,color:side,id:ids[0]??null,ids}
+ // A trip through a portal can eat at the entrance and again at the exit.
+ const through=m.exit&&!m.push?board.get(m.exit)||undefined:undefined,first=m.captured||m.victim||board.get(m.to)
+ a.last={from:m.from,to:m.to,exit:m.exit,push:m.push,second:through&&first?through:undefined,mask:m.mask,friendly:m.friendly,victim:m.victim||(through&&!first?m.exit:undefined)||(!m.rook&&!m.swap&&!board.get(m.to)&&board.get(m.from).type==='p'&&m.from[0]!==m.to[0]?m.to[0]+m.from[1]:undefined),back:m.bounce,swap:m.swap,defender:m.swap?undefined:board.get(m.victim||m.to)||through||(board.get(m.from).type==='p'&&m.from[0]!==m.to[0]?board.get(m.to[0]+m.from[1]):undefined),promotion:m.promotion,rook:m.rook,color:side,id:ids[0]??null,ids}
  a.history=[...a.history,{fen:a.fen,from:m.from,to:m.to}].slice(-16)
  if(s.ratings&&!choices.some(x=>x.swap||x.bounce||x.friendly||x.exit)&&!now.free&&!choices.some(x=>x.crown)){
   const loss=Math.max(...choices.map(x=>score(board,x)))-score(board,m)
@@ -451,6 +468,7 @@ function act(s,side,body){
   const lost=a.last.defender,mover=board.get(m.from),mark=side==='w'?'b':'w'
   if(ids.length)deed(a,side,'cards',undefined,ids.length)
   if(lost&&lost.color!==side){deed(a,side,'take',lost.type);for(const kind of ['two','three','clean'])deed(a,side,kind)}
+  const also=a.last.second;if(also){deed(a,side,'take',also.type);for(const kind of ['two','three'])deed(a,side,kind);deed(a,also.color,'safe');if(a.bets?.[also.color]?.active?.kind==='clean')settle(a,also.color,false)}
   if(lost){deed(a,lost.color,'safe');if(a.bets?.[lost.color]?.active?.kind==='clean')settle(a,lost.color,false)}
   if(m.promotion)deed(a,side,'promo')
   if(mover.type==='k'&&!m.bounce)deed(a,side,'king')
@@ -462,13 +480,17 @@ function act(s,side,body){
    if(!next.moves().length)deed(a,side,'mate')
   }
  }
+ // Whoever was pushed back through the portal keeps what was on him.
+ if(m.push)for(const k of ['armor','ghost','ice'])if(a[k]?.square===m.exit)a[k].square=m.to
  // Armor belongs to the piece, so it travels along.
  if(a.armor?.side===side){
   if(m.friendly&&m.to===a.armor.square)delete a.armor
   else if(m.from===a.armor.square&&!m.bounce)a.armor.square=land
   else if(m.swap&&m.to===a.armor.square)a.armor.square=m.from
  }
- if(a.ghost?.side===side&&[m.from,m.to].includes(a.ghost.square)){
+ // The Golden King puts armor on the piece that steps in for him.
+ if(m.swap&&ids[0]===PRESIDENT&&a.run?.includes(GOLDEN))a.armor={square:m.from,side}
+ if(a.ghost?.side===side&&(m.from===a.ghost.square||m.to===a.ghost.square&&!m.push)){
   // A ghost may walk unseen. Anything louder gives it away.
   if(m.swap||m.bounce||a.last.defender||m.promotion)delete a.ghost
   else{a.ghost.square=land;a.last.veiled=true}

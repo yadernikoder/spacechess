@@ -119,7 +119,7 @@ console.log('Open hands passed')
  deal([15],[24,2]);const y=await call('w','move',{ply:0,use:0});assert.equal(y.arc.hand.length,1)
  const seen=await call('b','poll');assert.equal(seen.arc.nope,true);const slot=seen.arc.hand.indexOf(24)
  if(slot>=0){const r=await call('b','move',{ply:seen.arc.ply,use:slot});assert(!r.error);assert.equal(r.arc.cast.id,24);assert.deepEqual(r.arc.hand,[2]);assert(r.clock.w>59000)}
- deal([23,22],[]);let p=(await call('w','poll')).arc.ply
+ deal([23,22],[3]);let p=(await call('w','poll')).arc.ply
  assert((await call('w','move',{ply:p,use:0})).error);assert(!(await call('w','move',{ply:p,use:0,square:'e2'})).error)
  let b=JSON.stringify(await call('b','poll'));assert(!b.includes('"square"')&&b.includes('"id":-1'));assert(!JSON.parse(b).arc.fen.split(' ')[0].endsWith('PPPPPPPP/RNBQKBNR'))
  assert(!(await call('w','move',{ply:p,use:0})).error);b=JSON.stringify(await call('b','poll'));assert(!b.includes('plant'))

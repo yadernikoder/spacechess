@@ -286,3 +286,4 @@ button.aSeal .photo{border-radius:50%}
 .tomeRows{height:100%;display:grid;grid-template-rows:repeat(3,1fr);gap:1.6%}.tomeRows.named{grid-template-rows:repeat(2,1fr)}.tomeRows .tomeCard{width:100%;justify-content:center;padding:1% 2%;--card:calc(var(--pw)*.17)}.tomeRows.named .tomeCard{--card:calc(var(--pw)*.215)}
 .tomeRows .tomeCard>strong{font:700 calc(var(--pw)*.05)/1 Georgia;color:#7a1b38}.tomeCard .tomeSet{width:auto;height:auto;display:flex;align-items:center;gap:calc(var(--pw)*.016)}.tomeSet i{font:700 calc(var(--pw)*.06)/1 Georgia;color:#a4502f}
 .narrow .tomeRows .tomeCard{--card:calc(var(--pw)*.2)}.narrow .tomeRows.named .tomeCard{--card:calc(var(--pw)*.25)}.narrow .tomeRows .tomeCard>strong{font-size:calc(var(--pw)*.062)}
+.flatBoard .own{outline:2px dashed #fff9;outline-offset:-4px}

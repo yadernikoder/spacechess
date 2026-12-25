@@ -493,7 +493,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    }
   }
   gates?.split('|').forEach(pair=>{const [a,b,side]=pair.split(',');[a,b].forEach((s,i)=>{
-   const color=GATES[side][i],map=swirl([color,'#ffffff'],2)
+   const color=GATES[side[0]][i],map=swirl([color,'#ffffff'],2)
    pop(disc(.44,.012,{color:0x07061a,opacity:.92},s))
    const d=disc(.44,.02,{map,blending:T.AdditiveBlending},s);pop(d);turns.push(now=>{d.rotation.z=(i?1:-1)*now/420})
    pop(hoop(.44,.04,color,s,.03))

@@ -24,7 +24,7 @@ import Fuse from './Fuse'
 import Coin,{LAUNCH,FLIGHT} from './Coin'
 import {attach,burst,calm,dust,ring,setTether} from './spells'
 import {preload,setSound,sfx,hush,voice} from './sfx'
-import {deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,look,aimed,aims,secret} from './cards.mjs'
+import {loaded,deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,look,aimed,aims,secret} from './cards.mjs'
 
 const Sky=memo(Scenery)
 const names={w:'White',b:'Black',r:'rook',n:'knight',p:'pawn',q:'queen',k:'king'}
@@ -150,13 +150,13 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  // While the enemy thinks, his moves are his business: only the mover's options are worked out.
  const mine=phase==='play'
  const ctx=useMemo(()=>situation(board,mine?hand:[],state),[board,hand,mine,state.shield,state.past,!!veil,state.extra,state.bonus,state.rival,state.ice,state.chilled,state.haunts,state.nope,state.copy,state.ban,state.portal?.join(),state.linked,state.armor,state.shell,state.echo,state.dug])
- const spell=slots.length===1&&isSpell(hand[slots[0]])?slots[0]:null
+ const coined=loaded(slots.map(i=>hand[i])),spell=coined?slots.find(i=>hand[i]===COIN):slots.length===1&&isSpell(hand[slots[0]])?slots[0]:null
  const reach=spell!=null&&grabs(hand[spell])
  // An aimed spell lights up the pieces it can be cast on.
  const aiming=spell!=null&&aimed(hand[spell])
  const linking=aiming&&hand[spell]===PORTAL
  const moves=useMemo(()=>aiming?linking&&from?aims(board,PORTAL,ctx).filter(to=>to!==from).map(to=>({from,to})):aims(board,hand[spell],ctx).map(from=>({from,to:null})):spell!=null?[]:options(board,slots.length?slots.map(i=>hand[i]):null,ctx),[board,slots,hand,ctx,spell,aiming,linking&&from])
- const available=useMemo(()=>spell!=null?[]:extensions(hand,slots).filter(i=>canPlay(board,hand,[...slots,i],ctx)),[board,slots,hand,ctx,spell])
+ const available=useMemo(()=>spell!=null&&(coined||hand[spell]!==COIN)?[]:extensions(hand,slots).filter(i=>canPlay(board,hand,[...slots,i],ctx)),[board,slots,hand,ctx,spell])
  const played=last?.ids??(last?.id!=null?[last.id]:[])
  const end=arc?room.end:timedOut?names[other]+' wins on time':game.end
  // Pieces may only look wrong to the player who agreed to it, and never the one he has picked up.
@@ -170,8 +170,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const hue=slots.length?hues[hand[slots.at(-1)]]:null
 
  // A portal that closes behind a piece stays open until the piece is through.
- const open=Array.isArray(state.gates)?state.gates:[],[gates,keepGates]=useState(open),gateKey=open.map(g=>g.squares.join()+','+g.side).join('|'),shownGates=gates.map(g=>g.squares.join()+','+g.side).join('|')
- const gateAt=s=>{const g=gates.find(g=>g.squares.includes(s));return g?'aGate'+(g.squares[1]===s?' far':'')+(g.side==='b'?' dark':''):''}
+ const open=Array.isArray(state.gates)?state.gates:[],[gates,keepGates]=useState(open),gateKey=open.map(g=>g.squares.join()+','+g.side+(g.own?'!':'')).join('|'),shownGates=gates.map(g=>g.squares.join()+','+g.side).join('|')
+ const gateAt=s=>{const g=gates.find(g=>g.squares.includes(s));return g?'aGate'+(g.squares[1]===s?' far':'')+(g.side==='b'?' dark':'')+(g.own?' own':''):''}
  useEffect(()=>{
   if(gates.every(g=>gateKey.includes(g.squares.join()))){keepGates(open);return}
   const t=setTimeout(()=>keepGates(open),calm()?0:lead+TRAVEL+500)
@@ -457,7 +457,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  function release(chosen){
   if(reach&&enemyHand&&!Number.isInteger(chosen)||aiming&&!chosen)return
   launch.current={at:held(spell),spent:arc?spell:null}
-  const body={use:spell,...(reach&&enemyHand?{pick:chosen}:{}),...(linking?{squares:chosen}:aiming?{square:chosen}:{})}
+  const body={use:spell,...(coined?{boost:slots.find(i=>i!==spell)}:{}),...(reach&&enemyHand?{pick:chosen}:{}),...(linking?{squares:chosen}:aiming?{square:chosen}:{})}
   pick('')
   if(arc)return send('move',body)
   localMove(body)
@@ -765,7 +765,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const ready=!locked&&slots.length>0&&!from&&moves.some(m=>m.from===s)
  return <button key={s} data-sq={s} tabIndex={flat||!locked?0:-1} aria-label={s+(p?' '+names[p.color]+' '+pieces[p.type]:'')} disabled={locked} onClick={()=>tap(s)}
  className={[(i+(i>>3))%2?'aDark':'',mark2?.includes(s)?'aLast':'',position.pits?.includes(s)?'aHole':'',gateAt(s),s===state.shell?'aArmor':'',ready?'aReady':'',s===from?'aFrom':'',target?'aTarget':'',real?.type==='k'&&real.color===state.shield?'aGold':'',s===state.frost?'aIced':'',s===state.ghost?.square?'aGhost':'',banned&&real?.type===banned&&real.color===owner?'aBanned':'',real?.type==='k'&&real.color===side&&board.inCheck()?'aCheck':''].join(' ')}>
- {flat&&log.length>0&&last?.defender&&(last.victim||last.to)===s&&<span className="aFallen" key={'x'+ply}><Piece p={last.defender}/></span>}
+ {flat&&log.length>0&&last?.defender&&(last.victim||last.to)===s&&<span className="aFallen" key={'x'+ply}><Piece p={last.defender}/></span>}{flat&&log.length>0&&last?.second&&last.exit===s&&<span className="aFallen" key={'z'+ply}><Piece p={last.second}/></span>}
  {flat&&p&&<span className={warped?'aWarp':landing?flung?'aFling':'aLand':''} style={travel} key={s+(landing||warped?ply:'')}><Piece p={p}/>{landing&&veneer&&<i style={{color:hues[played.at(-1)]}}><Ghost type={veneer}/></i>}</span>}
  <small>{i%8===0?s[1]:''}{i>=56?s[0]:''}</small></button>
  })}</div>

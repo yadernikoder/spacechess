@@ -176,8 +176,8 @@ console.log('Random starts passed')
  s=table('4k3/7p/8/8/3N4/8/8/R3K3 w Q - 0 1',[SWAP],[]);ok(go(s,'w','a1','d4',[0]));assert.equal(load(s.arc.fen).get('d4').type,'r');assert.equal(load(s.arc.fen).get('a1').type,'n');assert.equal(s.arc.last.defender,undefined);assert.equal(load(s.arc.fen).getCastlingRights('w').q,false)
  assert(!list('r3k3/8/8/8/3N4/8/8/N3K3 w - - 0 1',SWAP).includes('zz'));assert(!list('3rk3/8/8/8/3N4/8/8/4K3 w - - 0 1',SWAP).includes('e1d4'))
  // Fake: drawn next, looks real, fizzles, and the owner is never told
- s=table(null,[FAKE],[]);ok(use(s,'w',FAKE));assert.equal(publicArc(s,'b').cast.id,-1);assert.equal(publicArc(s,'w').cast.id,FAKE);assert(!JSON.stringify(publicArc(s,'b')).includes('plant'))
- ok(go(s,'w','e2','e4'));assert(isFake(s.arc.hands.b[0]));const told=publicArc(s,'b').hand;assert(told[0]<100);const shown=told[0]
+ s=table(null,[FAKE],[3]);ok(use(s,'w',FAKE));assert.equal(publicArc(s,'b').cast.id,-1);assert.equal(publicArc(s,'w').cast.id,FAKE);assert(!JSON.stringify(publicArc(s,'b')).includes('plant'))
+ ok(go(s,'w','e2','e4'));s.arc.hands.b.length=1;assert(isFake(s.arc.hands.b[0]));const told=publicArc(s,'b').hand;assert(told[0]<100);const shown=told[0]
  ok(deck[shown][1]==='*'?playArc(s,'b',{use:0,pick:0}):go(s,'b','a8','a1',[0]));assert.deepEqual(s.arc.hands.b,[]);assert.equal(s.arc.cast.fizz,true);assert.equal(s.arc.cast.card,shown);assert.equal(load(s.arc.fen).turn(),'b');ok(go(s,'b','e7','e5'))
  s=table(null,[YOINK],[103]);ok(use(s,'w',YOINK));assert.deepEqual(s.arc.hands.w,[103]);assert.equal(s.arc.cast.card,3)
  // Ghost
@@ -294,7 +294,7 @@ console.log('Random starts passed')
  ok(go(s,'b','b7','b6'));clear(s);ok(go(s,'w','d2','d3'));clear(s);ok(go(s,'b','b6','c5'));assert.equal(at(s).get('e4').type,'p');assert.equal(at(s).get('e4').color,'b');assert(!at(s).get('c5'))
  assert(!lst('3r2k1/8/8/8/8/8/8/4K3 w - - 0 1',null,{portal:[['e2','d5']]}).some(m=>m.startsWith('e1e2')),'never out into check')
  assert(lst('4r1k1/8/8/8/8/8/8/4K3 w - - 0 1',null,{portal:[['e2','a5']]}).includes('e1e2>a5'),'but out of check is fine')
- assert(lst('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1',null,{portal:[['e3','a8']]}).includes('e2e3'),'pawns stay off the last rank')
+ assert(lst('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1',null,{portal:[['e3','a8']]}).filter(m=>m.startsWith('e2e3')).length===4,'a pawn out on the last row promotes')
  // Friendly Fire
  assert(lst(new Chess().fen(),FRIENDLY).includes('a1a2'));assert(!lst(new Chess().fen(),FRIENDLY).some(m=>m.endsWith('e1')))
  s=table(null,[FRIENDLY],[]);ok(go(s,'w','d1','d2',[0]));assert.equal(s.arc.hands.w.length,2);assert.equal(s.arc.last.defender.color,'w');assert.equal(at(s).get('d2').type,'q');assert.equal(at(s).turn(),'b')
@@ -473,10 +473,30 @@ console.log('Random starts passed')
 
 {// Portals: an enemy in the doorway is eaten, your own piece or a king blocks it
  const ok=e=>assert.equal(e,undefined),{options}=await import('./src/cards.mjs'),exits=(fen,portal)=>options(load(fen),null,{portal:[portal]}).filter(m=>m.exit).map(m=>m.from+m.to+'>'+m.exit)
- assert(exits('6k1/8/8/2n5/8/8/8/R5K1 w - - 0 1',['a4','c5']).includes('a1a4>c5'));assert(!exits('6k1/8/8/2N5/8/8/8/R5K1 w - - 0 1',['a4','c5']).length)
- assert(!exits('8/8/8/2k5/8/8/8/R5K1 w - - 0 1',['a4','c5']).length,'never onto a king');assert(!exits('6k1/8/8/2n5/n7/8/8/R5K1 w - - 0 1',['a4','c5']).length,'one meal a trip')
+ const trip=(fen,from,to,portal,more={})=>{const s=table(fen);s.arc.portals=[{squares:portal,side:'b',left:3}];Object.assign(s.arc,more);const side=load(fen).turn();ok(go(s,side,from,to));return Object.assign(s,{p:load(s.arc.fen)})},on=(x,q)=>{const v=x.p.get(q);return v?v.color+v.type:''}
+ assert(exits('6k1/8/8/2n5/8/8/8/R5K1 w - - 0 1',['a4','c5']).includes('a1a4>c5'))
+ let x=trip('6k1/8/8/2N5/8/8/8/R5K1 w - - 0 1','a1','a4',['a4','c5']);assert.equal(on(x,'c5'),'wr');assert.equal(on(x,'a4'),'wn','own pieces trade places');assert(!x.arc.last.defender)
+ x=trip('8/8/8/2k5/8/8/8/R5K1 w - - 0 1','a1','a4',['a4','c5']);assert.equal(on(x,'c5'),'wr');assert.equal(on(x,'a4'),'bk','a king is pushed, never eaten');assert(!x.end)
+ x=trip('6k1/8/8/2n5/b7/8/8/R5K1 w - - 0 1','a1','a4',['a4','c5']);assert.equal(on(x,'c5'),'wr');assert.equal(on(x,'a4'),'');assert.equal(x.arc.last.defender.type,'b');assert.equal(x.arc.last.second.type,'n')
+ x=trip('6k1/8/8/2n5/8/8/8/R5K1 w - - 0 1','a1','a4',['a4','c5'],{armor:{square:'c5',side:'b'}});assert.equal(on(x,'c5'),'wr');assert.equal(on(x,'a4'),'bn','armor is pushed')
+ x=trip('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1','e2','e4',['e4','b1']);assert.equal(on(x,'b1'),'wp');assert.equal(x.arc.fen.split(' ')[3],'-')
+ const up=options(load('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1'),null,{portal:[['e3','a8']]}).filter(m=>m.to==='e3');assert.deepEqual(up.map(m=>m.promotion).sort(),['b','n','q','r'])
+ x=table('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1');x.arc.portals=[{squares:['e3','a7'],side:'w',left:3}];x.arc.portals[0].squares=['e3','b8'];ok(playArc(x,'w',{slots:[],move:{from:'e2',to:'e3',promotion:'n'}}));assert.equal(load(x.arc.fen).get('b8').type,'n')
+ x=table('6k1/P7/8/8/8/8/8/4K3 w - - 0 1');x.arc.portals=[{squares:['a8','d4'],side:'w',left:3}];ok(playArc(x,'w',{slots:[],move:{from:'a7',to:'a8',promotion:'q'}}));assert.equal(load(x.arc.fen).get('d4').type,'q')
+ assert(!exits('2r3k1/8/8/2K5/8/8/8/R7 w - - 0 1',['a4','c3']).some(m=>m.startsWith('a1')),'still never into check')
  const s=table('6k1/8/8/2n5/8/8/8/R5K1 w - - 0 1');s.arc.portals=[{squares:['a4','c5'],side:'b',left:3}];ok(go(s,'w','a1','a4'))
  const p=load(s.arc.fen);assert.equal(p.get('c5').type,'r');assert(!p.get('a4'));assert.equal(s.arc.last.defender.type,'n');assert.equal(s.arc.last.victim,'c5');assert.equal(s.arc.last.exit,'c5')
  const r=table('r3k3/8/8/8/8/8/8/R3K3 w Qq - 0 1');r.arc.portals=[{squares:['a4','a8'],side:'w',left:3}];ok(go(r,'w','a1','a4'));assert(!load(r.arc.fen).getCastlingRights('b').q)
  console.log('Portal captures passed')
+}
+
+{// Pairs played in the same turn
+ const ok=e=>assert.equal(e,undefined),{options}=await import('./src/cards.mjs'),F='6k1/pppppppp/8/8/8/8/8/R1BQK1N1 w - - 0 1',step=(t,s,a,b)=>{t.arc.discard=false;return go(t,s,a,b)}
+ let t=table(F,[26,29],[]);ok(playArc(t,'w',{use:0,squares:['a4','a5']}));assert.deepEqual(publicArc(t,'w').portal,[['a4','a5']]);ok(playArc(t,'w',{use:0,square:'d4'}));ok(step(t,'w','g1','h3'));assert(!publicArc(t,'b').portal);ok(step(t,'b','b7','b6'));ok(step(t,'w','a1','a4'));assert.equal(load(t.arc.fen).get('a5').type,'r')
+ t=table(F,[30,19],[]);ok(playArc(t,'w',{use:0,square:'d1'}));ok(playArc(t,'w',{use:0,square:'a7'}));ok(step(t,'w','g1','h3'));assert(step(t,'b','a7','a6'));ok(step(t,'b','b7','b6'));assert(t.arc.armor);ok(step(t,'w','h3','g1'));assert(step(t,'b','a7','a6'));ok(step(t,'b','b6','b5'));assert(!t.arc.armor);ok(step(t,'w','g1','h3'));ok(step(t,'b','a7','a6'))
+ t=table('4r1k1/8/8/8/8/8/8/3QK3 w - - 0 1',[12,25],[]);ok(playArc(t,'w',{use:0}));ok(playArc(t,'w',{slots:[0],move:{from:'e1',to:'d1'}}));assert.equal(t.arc.armor.square,'e1');assert.equal(load(t.arc.fen).get('e1').type,'q')
+ let heads=0;for(let i=0;i<4000;i++){t=table(null,[17,3,13],[]);ok(playArc(t,'w',{use:2,boost:0}));assert.equal(t.arc.hands.w[0],3);heads+=t.arc.cast.coin==='heads'}assert(heads>2850&&heads<3150,heads);t=table(null,[13,3],[]);assert(playArc(t,'w',{use:0,boost:1}))
+ t=table(null,[22],[3]);ok(playArc(t,'w',{use:0}));assert.deepEqual(t.arc.hands.b,[103]);assert.deepEqual(publicArc(t,'b').hand,[3]);assert(playArc(table(null,[22],[]),'w',{use:0}))
+ t=table(null,[22,6],[24]);ok(playArc(t,'w',{use:0}));ok(playArc(t,'b',{use:0}));assert(t.arc.cast.fizz);assert(!t.arc.hands.b.length)
+ console.log('Pairs passed')
 }

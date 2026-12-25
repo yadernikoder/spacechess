@@ -24,7 +24,7 @@ export const deck=[
  ['Frozen','*',null,'Freeze an enemy piece. It can’t move on his next turn.'],
  ['Boomerang','&',null,'Capture with a piece. It flies back to where it started.'],
  ['Swap!','&',null,'Two of your pieces trade places.'],
- ['Fake Card','*',null,'The next card your enemy draws is a fake. It does nothing.'],
+ ['Fake Card','*',null,'A random card in your enemy’s hand becomes a fake. It burns when he plays it.'],
  ['Ghost Pawn','*',null,'Your enemy can’t see one of your pawns for 3 of his turns.'],
  ['Nope!','*',null,'Cancels the last card your enemy played. Works on his turn too.'],
  ['Get Down, Mr. President!','&',null,'When checked, your king swaps with a piece right next to him.'],
@@ -61,21 +61,24 @@ export function draw(hand,discard,timed){
  if(next.length<5)next.push(pool[Math.floor(Math.random()*pool.length)])
  return next
 }
+// Double on top of a coin makes it a loaded coin.
+export const loaded=ids=>ids.length===2&&ids.includes(COIN)&&ids.includes(DOUBLE)
 export function extensions(hand,slots){
  const tail=slots.length?deck[hand[slots.at(-1)]][2]:null
- return hand.flatMap((id,i)=>!slots.includes(i)&&(!slots.length||tail&&deck[id][1]===tail&&(tail!=='p'||id===DOUBLE))?[i]:[])
+ const only=slots.length===1?hand[slots[0]]:null
+ return hand.flatMap((id,i)=>!slots.includes(i)&&(!slots.length||only===COIN&&id===DOUBLE||only===DOUBLE&&id===COIN||tail&&deck[id][1]===tail&&(tail!=='p'||id===DOUBLE))?[i]:[])
 }
 // Squares an aimed spell may be cast on.
 export function aims(board,id,ctx={}){
  const color=board.turn()
- if(id===HOLE||id===PORTAL)return SQUARES.filter(s=>!solid(board,s)&&!ctx.portal?.some(p=>p.includes(s)))
+ if(id===HOLE||id===PORTAL)return SQUARES.filter(s=>!solid(board,s)&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
  if(id===ARMOR)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k').map(p=>p.square)
  return board.board().flat().filter(p=>p&&(id===GHOST?p.type==='p'&&p.color===color:p.type!=='k'&&p.color!==color)).map(p=>p.square)
 }
 function usable(board,id,ctx){
  if(id===NOPE)return !!ctx.nope
  if(id===MIRROR)return ctx.copy!=null
- if(id===FAKE)return true
+ if(id===FAKE)return ctx.rival>0
  if(id===FROZEN)return !ctx.chilled&&aims(board,id).length>0
  if(id===GHOST)return !ctx.haunts&&aims(board,id).length>0
  if(id===HOLE)return !ctx.dug
@@ -93,6 +96,7 @@ function usable(board,id,ctx){
 // extra (a second move is coming) and bonus (this is that move, which may not eat a king).
 export function canPlay(board,hand,slots=[],ctx={},rescue=false){
  const ids=slots.map(i=>hand[i])
+ if(loaded(ids))return usable(board,COIN,ctx)&&!rescue
  if(ids.length&&isSpell(ids[0]))return ids.length===1&&usable(board,ids[0],ctx)&&!(rescue&&![REDO,GOLDEN,NOPE].includes(ids[0]))
  if(ids.length&&options(board,ids,ctx).length)return true
  return extensions(hand,slots).some(i=>canPlay(board,hand,[...slots,i],ctx,rescue))
@@ -204,23 +208,28 @@ function mimic(board,mask){
 // Landing on one end of a portal carries the piece to the other, if that end is free.
 function warp(board,list,id,ctx){
  if(!ctx.portal)return list
- const twin=new Map(ctx.portal.flatMap(([a,b])=>[[a,b],[b,a]])),color=board.turn(),foe=color==='w'?'b':'w',home=royal(board,color)
+ const twin=new Map(ctx.portal.flatMap(([a,b])=>[[a,b],[b,a]])),color=board.turn(),foe=color==='w'?'b':'w'
+ // Every landing on a gate goes through. An enemy in the doorway is eaten. Whoever may not be eaten (your own piece,
+ // a king, a piece in armor) is pushed through the other way instead.
  const through=m=>{
   const out=twin.get(m.to)
-  if(!out||out===m.from||m.swap||m.bounce||m.crown||m.promotion||board.walls?.includes(out))return m
-  // An enemy in the doorway is eaten, unless this trip already ate someone. Your own piece or a king blocks it.
-  const there=board.get(out)
-  if(there&&(there.color===color||there.type==='k'||board.get(m.to)||m.captured||m.victim||out===ctx.armor))return m
-  if(board.get(m.from).type==='p'&&edge(out))return m
-  return {...m,exit:out}
+  if(!out||out===m.from||m.swap||m.bounce||m.crown||board.walls?.includes(out))return [m]
+  const there=board.get(out),trip={...m,exit:out}
+  if(there&&(there.color===color||there.type==='k'||out===ctx.armor))trip.push=true
+  // A pawn that comes out on the last row has made it.
+  if(board.get(m.from).type==='p'&&!m.promotion&&out[1]===(color==='w'?'8':'1'))return ['q','r','b','n'].map(promotion=>({...trip,promotion}))
+  return [trip]
  }
- const next=list.map(through)
+ const next=list.flatMap(through)
  // Coming out elsewhere can save a king that the plain move would have left in danger.
  if(id==null&&!ctx.free)for(const m of reckless(board)){
-  const w=through(m)
-  if(w.exit&&board.get(m.to)?.type!=='k'&&!next.some(l=>l.from===m.from&&l.to===m.to))next.push(w)
+  if(board.get(m.to)?.type!=='k'&&!next.some(l=>l.from===m.from&&l.to===m.to&&l.promotion===m.promotion))next.push(...through(m).filter(w=>w.exit&&!next.some(l=>l.from===w.from&&l.to===w.to&&l.promotion===w.promotion)))
  }
- return ctx.free?next:next.filter(m=>!m.exit||!resolve(board,m).isAttacked(m.from===home?m.exit:home,foe))
+ return ctx.free?next:next.filter(m=>{
+  if(!m.exit)return true
+  const after=resolve(board,m),king=royal(after,color)
+  return !king||!after.isAttacked(king,foe)
+ })
 }
 // Game rules, offered to each player after every five of his own turns.
 export const BAN=0,MUDDLE=1,CHESS=2,BULLET=3,HURRY=15000,PAY=[200,35,25,250],GIFT=[2,1,0,3],SPAN=5,CASH=10
@@ -321,8 +330,11 @@ export function passed(board,reset){
 export function resolve(board,m){
  const next=settle(board,m)
  if(!m.exit)return next
- next.put(next.remove(m.to),m.exit)
- return load(next.fen(),board.walls)
+ const walker=next.remove(m.to),other=next.remove(m.exit)
+ next.put({color:walker.color,type:m.promotion||walker.type},m.exit)
+ if(m.push&&other)next.put({color:other.color,type:other.type==='p'&&m.to[1]===(other.color==='w'?'8':'1')?'q':other.type},m.to)
+ const f=next.fen().split(' ');f[3]='-'
+ return load(f.join(' '),board.walls)
 }
 function settle(board,m){
  if(m.bold)return place(board,m)
