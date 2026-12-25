@@ -113,10 +113,11 @@ function Book({kind,from,close}){
  </div>,document.body)
 }
 // Both books lie side by side until one is picked up.
-export default function Shelf({close}){
+export default function Shelf({close,seen}){
  const [kind,open]=useState(null),box=useRef()
  useEffect(()=>{if(!kind)box.current?.focus()},[kind])
  useEffect(()=>{sfx('whoosh',40)},[])
+ useEffect(()=>{seen?.(kind)},[kind])
  useEffect(()=>{
   if(kind)return
   const key=e=>{if(e.key==='Escape'){e.stopImmediatePropagation();leave()}}

@@ -248,8 +248,9 @@ export default function Game({account,elo,username,signOut,send}){
  effect(()=>{if(room.end?.endsWith('by resignation'))finale(room.end.startsWith('White')?'b':'w');else if(room.end){endIntro();play(null);show('');if(options.current.audio)clip('end','board')}},[room.end])
  // Tells the opponent which card position is under the pointer, a few times a second at most.
  const glance=useRef({slot:-1,sent:-1,timer:0,off:false})
- function peek(slot){
+ function peek(slot,again){
  const g=glance.current
+ if(again)g.sent=null
  g.slot=slot
  if(g.timer||g.off)return
  g.timer=setTimeout(async()=>{

@@ -92,6 +92,9 @@ export default function Bot({open,stage}){
     if(trade&&s.arc.preget){await rest(rand(900,1600));if(live&&!s.end&&turn()==='w')act('b',trade);return}
     const tired=Date.now()+rand(14000,26000);let bored=false
     while(live){
+     // Sometimes he looks something up.
+     if(Math.random()<.09){glance(Math.random()<.5?20:21);await rest(rand(4200,7800));glance(-1)}
+     if(!live)return
      await rest(rand(900,2600));const n=s.arc.hands.b.length
      if(live&&!bored&&Date.now()>tired){bored=true;feel(7)}
      glance(n&&Math.random()<.45?Math.floor(rand(0,n)):-1)

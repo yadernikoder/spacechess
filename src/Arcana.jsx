@@ -78,11 +78,13 @@ function Feeling({mood}){
  const bits={1:['😂','HA','😂','HA','😂'],2:['💧','💦','💧','😰','💧'],3:['💥','👊','💢','💥','💢']}[mood.kind]
  return <span className="aFeel" key={mood.n} aria-hidden="true">{bits.map((b,i)=><i key={i} style={{'--x':(i-2)*42+'px','--y':(mood.kind===2?28:-34)-Math.abs(2-i)*-9+'px','--w':i*.09+'s'}}>{b}</i>)}</span>
 }
-function Rival({count,gaze,pic,color,thinking,mood,hand,grab,tint,due,held,shown,skin}){
+// The book he is holding, as seen from across the table: covers towards you, pages turning.
+const Reading=({combos})=><div className={'aReads'+(combos?' combos':'')} aria-hidden="true"><i/><i/><u/><u/><b/></div>
+function Rival({reading,count,gaze,pic,color,thinking,mood,hand,grab,tint,due,held,shown,skin}){
  const [turned,flip]=useState(null),[near,approach]=useState(null)
- const at=gaze>=0&&gaze%10<count?count-1-gaze%10:-1,middle=(count-1)/2
- return <div className={'aRival'+(at>=0?' peering':'')+(held?' holding':'')+(thinking?' thinking':'')} aria-hidden={hand?undefined:true} style={{...skin,'--look':at<0?0:(at-middle)/Math.max(1,middle||1)}}>
- <div className="aHead"><div key={mood?.n} className={'aPic'+(mood?' feel'+mood.kind:'')}>{pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>}</div>{due&&<Fuse due={due} foe/>}</div><Feeling mood={mood}/>
+ const at=!reading&&gaze>=0&&gaze%10<count?count-1-gaze%10:-1,middle=(count-1)/2
+ return <div className={'aRival'+(reading?' reading':'')+(at>=0?' peering':'')+(held?' holding':'')+(thinking?' thinking':'')} aria-hidden={hand?undefined:true} style={{...skin,'--look':at<0?0:(at-middle)/Math.max(1,middle||1)}}>
+ <div className="aHead"><div key={mood?.n} className={'aPic'+(mood?' feel'+mood.kind:'')}>{pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>}</div>{due&&<Fuse due={due} foe/>}</div>{reading>0&&<Reading key={reading} combos={reading===21}/>}<Feeling mood={mood}/>
  <div className={'aBacks'+(hand?' open':'')+(grab?' grab':'')} style={{'--hue':tint}} data-grab={grab?'':undefined} onClick={()=>{if(grab&&!hand&&!grab.each)grab()}}>{hand?hand.map((_,k)=>{
   // He holds his cards facing the other way, so his first card is on your right.
   const i=k,slot=hand.length-1-k,id=hand[slot]
@@ -604,7 +606,14 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  useEffect(()=>{reveal(null)},[ply,castN,rivals])
  // Bluffing: a raised card is held in plain sight, and putting it back is seen too.
  const raisedAt=useRef(-1)
- const glanceAt=i=>{if(raisedAt.current<0)peek?.(i)}
+ // The other player sees that you are in a book, and which one. The server forgets after a while, so say it again.
+ const [browsing,browse]=useState(-1)
+ useEffect(()=>{
+  if(browsing<0)return
+  peek?.(browsing,true);const t=setInterval(()=>peek?.(browsing,true),8000)
+  return ()=>{clearInterval(t);peek?.(-1,true)}
+ },[browsing])
+ const glanceAt=i=>{if(!reads&&raisedAt.current<0)peek?.(i)}
  useEffect(()=>{
   if(!arc)return
   const top=slots.length?10+slots.at(-1):-1
@@ -615,7 +624,8 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  useEffect(()=>{
   if(!arc||end)return
   const was=holding.current,at=slot=>()=>{const el=document.querySelector(`.aBacks>[data-slot="${slot}"]`);return el?centre(el):null}
-  if(gaze>=10){
+  if(gaze>=20&&!end)sfx('leaf')
+  if(gaze>=10&&gaze<20){
    holding.current={slot:gaze%10,ply,castN}
    if(was?.slot!==gaze%10){sfx('flip',0,.8);hands.current?.('far',[{t:0,at:at(gaze%10),pose:'pinch'},{t:9000,at:at(gaze%10),pose:'pinch'}],true)}
   }else if(was){
@@ -764,7 +774,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  <button aria-label="Books" onClick={()=>read(true)}><BookOpen/></button>
  <button aria-label="Card stats" onClick={()=>openStats(true)}><ChartColumn/></button>
  {arc?room.ready&&!end&&<button disabled={busy} onClick={()=>confirm('Resign this game?')&&send('resign')}>Resign</button>:<button onClick={()=>{if(confirm('Restart this match?'))location.reload()}}>Restart</button>}</span></div>
- {(!arc||room.ready)&&<Rival skin={backVars(skins[arc?top:owner==='w'?'b':'w'].back)} due={due&&!end&&mover!==owner?due:null} held={gaze>=10} shown={known} grab={reach&&!locked?release:null} tint={hue} hand={enemyHand} count={rivalCount} gaze={gaze} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
+ {(!arc||room.ready)&&<Rival skin={backVars(skins[arc?top:owner==='w'?'b':'w'].back)} due={due&&!end&&mover!==owner?due:null} held={gaze>=10&&gaze<20} reading={gaze>=20&&!end?gaze:0} shown={known} grab={reach&&!locked?release:null} tint={hue} hand={enemyHand} count={rivalCount} gaze={gaze} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
  <div className="arcLayout">
  <div className="aSide"><Player name={who(top)} color={top} ms={clocks?.[top]} active={!end&&acting===top} twice={pair(top)} pic={room?.players?.[top]?.pic} blind={hidden} hush={hush(top)} mood={feelings[top]} feel={canFeel(top)?express(top):null} {...purse(top)}>{top===owner?<Bets bets={position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player>
  {(room||game).evaluation&&<div className="arcMeter" aria-label={'Material '+material}><div style={{width:(50+45*Math.tanh(material/6))+'%'}}/>{material!==0&&<b>{material>0?'+':''}{material}</b>}</div>}
@@ -805,7 +815,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  {casts.map(({key,...c})=><Cast key={key} {...c} skin={backVars(skins[c.color]?.back)} done={()=>conjure(list=>list.filter(v=>v.key!==key))}/>)}
  {snatched&&<Snatch {...snatched} key={snatched.key} done={()=>grabbed(null)}/>}
  {shout&&<div className={'shout '+shout.tone} key={shout.key} style={{left:shout.at.x,top:shout.at.y}} aria-hidden="true">{shout.text}</div>}
- {reads&&<Book close={()=>read(false)}/>}
+ {reads&&<Book seen={k=>browse(k==='combos'?21:20)} close={()=>{browse(-1);read(false)}}/>}
  {stats&&<Stats close={()=>openStats(false)}/>}
  {decree&&<Decree key={decree.key} offer={decree.offer} hand={decree.hand} home={chair} effect={herald} answer={yes=>{answered.current=decree.key;answer(yes)}} done={()=>present(null)}/>}
  {coin&&<Coin key={coin.key} at={coin.at} side={coin.side} done={()=>toss(null)}/>}
