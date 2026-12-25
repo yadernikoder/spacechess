@@ -54,6 +54,8 @@
 .cOrder{position:absolute;left:50%;top:-14px;translate:-50%;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#fff6e2;color:#4a1029;font:700 16px Georgia;box-shadow:0 0 0 3px var(--hue),0 0 18px var(--hue)}
 .doom .cFace{border-color:#ff7a4d;animation:aDoom .7s infinite alternate}@keyframes aDoom{to{box-shadow:0 0 26px #ff5a1f,0 10px 20px #06020ca8}}
 .aDeck{position:absolute;right:1vw;bottom:calc(var(--card)*.22);width:calc(var(--card)*.72);height:calc(var(--card)*1.008);rotate:9deg}
+.foeDeck{position:absolute;z-index:0;left:calc(50% - var(--card)*2.150);top:calc(var(--card)*.24);width:calc(var(--rc)*.92);height:calc(var(--rc)*1.288);rotate:-9deg;filter:drop-shadow(0 8px 10px #0008)}
+.foeDeck .cBack{transform:none;backface-visibility:visible}.foeDeck .cBack:nth-child(1){translate:-6px 6px}.foeDeck .cBack:nth-child(2){translate:-3px 3px}
 .aDeck .cBack{transform:none;backface-visibility:visible}.aDeck .cBack:nth-child(1){translate:7px 7px}.aDeck .cBack:nth-child(2){translate:3.5px 3.5px}
 
 .cast{position:fixed;left:0;top:0;width:var(--card);height:calc(var(--card)*1.4);z-index:50;pointer-events:none;perspective:900px}
@@ -274,8 +276,7 @@ button.aSeal .photo{border-radius:50%}
 @media(prefers-reduced-motion:reduce){.tome *,.tome{animation:none!important;transition:none!important}}
 .aPromote:before{content:'';position:absolute;inset:-200vmax;z-index:-1}
 .drawn{--card:clamp(120px,min(38vw,27svh),220px);position:fixed;inset:0;z-index:52;display:grid;place-content:center;justify-items:center;outline:0;background:radial-gradient(ellipse at 50% 46%,#2a1240b8,#07040fdb 78%);animation:aDim .25s}
-.drawnCard{position:relative;width:var(--card);height:calc(var(--card)*1.4);padding:0;border:0;background:none!important;scale:1!important;display:block;perspective:1000px;animation:drawnIn .52s cubic-bezier(.25,.9,.3,1.15) both}.drawnCard .cFlip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .4s}.drawnCard .cFlip.round{transform:rotateY(180deg)}.drawnCard .cFace{border-color:#ffe39a;box-shadow:0 0 0 2px #ffd866,0 0 60px #ffcf4a88,0 24px 44px #000b}
-@keyframes drawnIn{from{transform:translate(36vw,30svh) rotate(28deg) rotateY(180deg) scale(.45)}}
+.drawnCard{position:relative;width:var(--card);height:calc(var(--card)*1.4);padding:0;border:0;background:none!important;scale:1!important;display:block;perspective:1000px}.drawnBack{position:absolute;inset:0;opacity:0;pointer-events:none}.drawnBack .cBack{transform:none;backface-visibility:visible}.drawnCard .cFlip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .4s}.drawnCard .cFlip.round{transform:rotateY(180deg)}.drawnCard .cFace{border-color:#ffe39a;box-shadow:0 0 0 2px #ffd866,0 0 60px #ffcf4a88,0 24px 44px #000b}
 .drawn .burnIt{position:relative;left:auto;bottom:auto;translate:none;margin-top:14px;height:42px;padding:0 18px;border-radius:21px;font-size:18px}.drawnSwap{width:26px;height:26px;margin:16px 0 0;color:#ffd866}
 .drawn .swapRow{gap:10px}.drawn .toss{--card:clamp(56px,min(16vw,13svh),104px);transition:transform .15s}.drawn .toss:hover:not(:disabled){transform:translateY(-6px)}.drawn .toss b{background:#4a2a1499}
 .shelfRow{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:calc(var(--pw)*.14);--w:.64}.shelfRow button{position:relative;flex:none;width:calc(var(--pw)*.64);height:calc(var(--ph)*.64);padding:0;border:0;background:none!important;scale:1!important;transition:transform .22s cubic-bezier(.3,1.4,.4,1);filter:drop-shadow(0 22px 28px #000a);animation:shelfIn .42s cubic-bezier(.2,.9,.3,1.1) both}.shelfRow button+button{animation-delay:.07s}@keyframes shelfIn{from{opacity:0;transform:translateY(40px) scale(.7)}}

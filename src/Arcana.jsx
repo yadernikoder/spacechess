@@ -102,7 +102,7 @@ function Rival({glove,reading,count,gaze,pic,color,thinking,mood,hand,grab,tint,
    onClick={()=>{if(grab){grab(slot);approach(null);flip(null)}else if(near!==slot){approach(slot);flip(null)}else if(turned!==slot){sfx('flip',0,.85);flip(slot)}else{approach(null);flip(null)}}} onBlur={()=>{approach(null);flip(null)}}
    onKeyDown={e=>{if(e.key==='f'||e.key==='F')flip(v=>v===slot?null:slot)}}
    onContextMenu={e=>{e.preventDefault();sfx('flip',0,.85);approach(slot);flip(v=>v===slot?null:slot)}}><div className="cFlip"><Face id={id} color={color}/><Reverse id={id} color={color}/></div></button>
- }):Array.from({length:count||0},(_,i)=>{const slot=count-1-i,known=shown?.slot===slot,bare=known&&shown.stay;return <div key={i} data-slot={slot} onClick={()=>grab?.(slot)} className={(i===at?'up':'')+(bare?' bare':known?' known':'')} style={{'--t':(middle-i)*4+'deg','--d':-((i-middle)**2)*2+'px'}}>{known?<div className="cFlip"><Face id={shown.id} color={color}/><Reverse id={shown.id} color={color}/></div>:<Back/>}</div>})}</div></div>
+ }):Array.from({length:count||0},(_,i)=>{const slot=count-1-i,known=shown?.slot===slot,bare=known&&shown.stay;return <div key={slot} data-slot={slot} onClick={()=>grab?.(slot)} className={(i===at?'up':'')+(bare?' bare':known?' known':'')} style={{'--t':(middle-i)*4+'deg','--d':-((i-middle)**2)*2+'px'}}>{known?<div className="cFlip"><Face id={shown.id} color={color}/><Reverse id={shown.id} color={color}/></div>:<Back/>}</div>})}</div><div className="foeDeck"><Back/><Back/><Back/></div></div>
 }
 function Player({visit,name,color,ms,active,pic,mood,feel,emotes,cool,blind,hush,twice,coins,rule,children}){
  const [open,toggle]=useState(false),face=pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>
@@ -390,14 +390,52 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
   el.animate([{opacity:0},{opacity:0}],{duration:start+240,fill:'backwards'})
   hands.current?.('far',[{t:start,at:()=>{const p=at();return p&&{x:p.x+innerWidth*.16,y:p.y-30}},pose:'pinch',prop:'card'},{t:start+240,at,pose:'pinch',prop:'card'},{t:start+350,at,pose:'open'}])
  },[rivals,ply])
- // He rerolls: a card comes off the deck, then one in his fan burns and the new one takes its place.
+ // He takes his new cards from his own deck, with his own hand.
+ const heldBefore=useRef(null),seated=!!arc&&!!room.ready
+ useLayoutEffect(()=>{
+  const had=heldBefore.current;heldBefore.current={ply,n:rivalCount,seated}
+  if(!seated||calm()||end)return
+  let n=0
+  if(!had?.seated)n=ply||castN?0:rivalCount
+  else if(ply>had.ply&&ply<=had.ply+2)n=rivalCount-had.n+(last&&last.color!==owner?played.length:0)
+  if(n<=0)return
+  const pile=document.querySelector('.foeDeck'),first=ply?lead+(last?.color===owner?380:TRAVEL+160):250,els=[]
+  for(let k=rivalCount-Math.min(n,rivalCount);k<rivalCount;k++){const el=document.querySelector(`.aBacks>[data-slot="${k}"]`);if(el)els.push(el)}
+  if(!pile||!els.length)return
+  const a=centre(pile),scale=pile.offsetWidth/els[0].offsetWidth
+  els.forEach((el,i)=>{
+   const b=centre(el),x=a.x-b.x,y=a.y-b.y
+   el.animate([{transform:`translate(${x}px,${y}px) rotate(-9deg) scale(${scale})`,opacity:1,translate:'0 0'},{transform:`translate(${x*.5}px,${y*.5+46}px) rotate(7deg) scale(1.15)`,offset:.55,translate:'0 0'},{translate:'0 0',opacity:1}],{duration:600,delay:first+i*130,fill:'backwards',easing:'cubic-bezier(.3,.7,.3,1)'})
+   sfx('draw',first+i*130+30,.88)
+  })
+  const el=els.at(-1),to=first+(els.length-1)*130,at=()=>{if(!el.isConnected)return null;const r=el.getBoundingClientRect();return {x:r.left+r.width*.4,y:r.top+r.height*.6}}
+  gesture(owner==='w'?'b':'w',[{t:first-20,at,pose:'pinch'},{t:to+570,at,pose:'pinch'},{t:to+700,at,pose:'open'}])
+ },[ply,rivalCount,seated])
+ // My reroll: the hand reaches for the deck and pulls the top card into the middle, where it turns over.
+ function pull(el){
+  const pile=document.querySelector('.aDeck .cBack:nth-child(3)')
+  if(calm()||!pile){sfx('flip',260);return}
+  const a=centre(pile),b=centre(el),x=a.x-b.x,y=a.y-b.y,s=pile.offsetWidth/el.offsetWidth,WAIT=300,LONG=820,time={duration:LONG,delay:WAIT,fill:'backwards'},p='perspective(1000px) '
+  el.animate([{transform:`translate(${x}px,${y}px) ${p}rotate(9deg) scale(${s})`,easing:'ease-in'},{transform:`translate(${x*.82}px,${y-el.offsetHeight*s*.45}px) ${p}rotate(3deg) scale(${s*1.1})`,offset:.3,easing:'ease-in-out'},
+   {transform:`translate(${x*.2}px,${y*.2-24}px) ${p}rotateY(90deg) scale(.92)`,offset:.68},{transform:`translate(${x*.2}px,${y*.2-24}px) ${p}rotateY(-90deg) scale(.92)`,offset:.68,easing:'ease-out'},{transform:`translate(0px,0px) ${p}rotateY(0deg) scale(1)`}],time)
+  el.querySelector('.drawnBack').animate([{opacity:1},{opacity:1,offset:.68},{opacity:0,offset:.68},{opacity:0}],time)
+  sfx('draw',WAIT);sfx('flip',WAIT+LONG*.62)
+  const at=()=>{if(!el.isConnected)return null;const r=el.getBoundingClientRect();return {x:r.left+r.width*.62,y:r.top+r.height*.6}}
+  gesture(owner,[{t:WAIT-20,at,pose:'pinch'},{t:WAIT+LONG,at,pose:'pinch'},{t:WAIT+LONG+140,at,pose:'open'}])
+ }
+ // He rerolls: a card comes off his deck, then one in his fan burns and the new one takes its place.
  const stirN=useRef(raw.stir?.n||0)
  useLayoutEffect(()=>{
   const v=raw.stir;if(!v||v.n===stirN.current)return
   stirN.current=v.n
   if(!arc||v.side===owner)return
-  const backs=[...document.querySelectorAll('.aBacks>[data-slot]')],size=document.querySelector('.aDeck')?.offsetWidth/.72||150,deckAt=centre(document.querySelector('.aDeck')),head=centre(document.querySelector('.aHead')),above={x:head.x+size*1.15,y:head.y+size*.35}
-  if(v.slot==null){sfx('coins');sfx('draw',160);if(!calm())grabbed({key:++counter.current,id:0,color:v.side,from:{...deckAt,scale:.72},to:{...above,scale:.62},delay:60,shown:false});return}
+  const backs=[...document.querySelectorAll('.aBacks>[data-slot]')],size=document.querySelector('.aDeck')?.offsetWidth/.72||150,pile=document.querySelector('.foeDeck'),head=centre(document.querySelector('.aHead')),above={x:head.x+size*1.15,y:head.y+size*.35}
+  if(v.slot==null){sfx('coins');sfx('draw',160);
+   if(calm())return
+   const from={...centre(pile),scale:pile.offsetWidth/size},at=()=>{const el=document.querySelector('.snatch');return el?centre(el):null}
+   grabbed({key:++counter.current,id:0,color:v.side,from,to:{...above,scale:.62},delay:260,shown:false,skin:backVars(skins[v.side].back)})
+   gesture(v.side,[{t:240,at,pose:'pinch'},{t:1000,at,pose:'pinch'},{t:1130,at,pose:'open'}]);return
+  }
   const el=backs.find(b=>Number(b.dataset.slot)===v.slot),p=el?centre(el):above
   sfx(v.kept?'draw':'burn',140);if(calm())return
   if(!v.kept)conjure(l=>[...l,{key:++counter.current,id:-1,color:v.side,from:{...p,scale:.6,tilt:180},to:{x:p.x,y:p.y+size*.9,size:size*.5}}])
@@ -900,7 +938,7 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
  {stats&&<Stats close={()=>openStats(false)}/>}
  {decree&&<Decree key={decree.key} offer={decree.offer} hand={decree.hand} home={chair} effect={herald} answer={yes=>{answered.current=decree.key;answer(yes)}} done={()=>present(null)}/>}
  {coin&&<Coin key={coin.key} at={coin.at} side={coin.side} done={()=>toss(null)}/>}
- {risen&&<Drawn key={risen.id+':'+position.price+':'+ply} id={risen.id} color={risen.color} hand={arc||risen.color===owner?hand:raw.hands[risen.color].map(look)} busy={busy} place={placeCard}/>}
+ {risen&&<Drawn key={risen.id+':'+position.price+':'+ply} id={risen.id} color={risen.color} hand={arc||risen.color===owner?hand:raw.hands[risen.color].map(look)} busy={busy} place={placeCard} pull={pull}/>}
  {stall&&stock.current?.lot!=null&&!stall.leaving&&<Auction key={'a'+stall.n} market={arc?position.market||stock.current:publicArc(game,buyer).market||stock.current} ends={lastEnds.current} busy={busy} buyer={buyer} choose={serve} leave={leaveShop} bid={placeBid} seats={seating(buyer)}/>}
  {unveiling&&<Sold sold={raw.sold} seats={seating(owner)}/>}
  {stall&&stock.current&&stock.current.lot==null&&<Market key={stall.n} market={stock.current} ends={lastEnds.current} leaving={stall.leaving} busy={busy} buyer={buyer} choose={serve} buy={deal3} burn={burnWare} leave={leaveShop} spots={wares}

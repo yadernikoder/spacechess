@@ -1,7 +1,7 @@
 import {useLayoutEffect,useRef} from 'react'
 import {Face,Back} from './Card'
 // A card pulled out of one hand and into the other.
-export default function Snatch({id,color,from,to,delay,shown,done}){
+export default function Snatch({id,color,from,to,delay,shown,skin,done}){
  const ref=useRef()
  useLayoutEffect(()=>{
   const el=ref.current,w=el.offsetWidth/2,h=el.offsetHeight/2
@@ -13,5 +13,5 @@ export default function Snatch({id,color,from,to,delay,shown,done}){
   const t=setTimeout(done,delay+1000)
   return ()=>{clearTimeout(t);a.cancel()}
  },[])
- return <div className={'cast card snatch'+(shown?'':' faceless')} ref={ref} aria-hidden="true">{shown?<Face id={id} color={color}/>:<Back/>}</div>
+ return <div className={'cast card snatch'+(shown?'':' faceless')} ref={ref} style={skin} aria-hidden="true">{shown?<Face id={id} color={color}/>:<Back/>}</div>
 }
