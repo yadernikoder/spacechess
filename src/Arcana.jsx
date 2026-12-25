@@ -8,7 +8,8 @@ import {Table,TRAVEL} from './Table'
 import {Face,Back,Reverse,hues,label} from './Card'
 import Cast,{FLY} from './Cast'
 import Stats from './Stats'
-import {Offer,Money,RuleTag,Coin as Bishoop} from './Rules'
+import Decree from './Decree'
+import {Money,RuleTag,Coin as Bishoop} from './Rules'
 import {tally,bump} from './tallies'
 import Snatch from './Snatch'
 import Coin,{LAUNCH,FLIGHT} from './Coin'
@@ -368,22 +369,37 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   else select(from!==s&&moves.some(m=>m.from===s)?s:'')
  }
  const deal=position.offer&&!end&&!tossing&&phase!=='wait'?position.offer:null
- const canTrade=phase!=='wait'&&!end&&!tossing&&!busy&&hand.length>0&&position.coins>=position.price
+ const canTrade=!deal&&phase!=='wait'&&!end&&!tossing&&!busy&&hand.length>0&&position.coins>=position.price
  function answer(yes){
   if(yes){
    const gain=PAY[deal.id]+(deal.id===CHESS?hand.length*CASH:0),at={x:innerWidth/2,y:innerHeight*.36,size:60}
-   sfx('coin');sfx('coin',160,1.2);sfx('coin',330,1.4)
-   yell({key:++counter.current,text:'+'+gain,at,tone:'cash'});burst(at.x,at.y,'#ffcf4a',90,560);ring(at.x,at.y,'#ffd866',260)
+   sfx('coins',240);sfx('coin',330,1.2)
+   yell({key:++counter.current,text:'+'+gain,at:{...at,y:innerHeight*.13+30},tone:'cash'})
    if(deal.id===CHESS)hand.forEach((id,i)=>{const p=places.current.mine[i];if(p&&!calm())conjure(c=>[...c,{key:++counter.current,id,color:owner,from:p,delay:i*90}])})
-  }else sfx('flip',0,.8)
+  }else{sfx('page',0,1.55);sfx('flip',90,.8)}
   if(arc)send('move',{rule:yes});else localMove({rule:yes})
  }
  function swapCard(i){
   trade(false)
-  const p=held(i);sfx('coin',0,1.1);sfx('flip',70);burst(p.x,p.y,'#ffcf4a',40,320)
+  const p=held(i);sfx('coins');burst(p.x,p.y,'#ffcf4a',40,320)
   if(arc)send('move',{reroll:i});else localMove({reroll:i})
  }
- useEffect(()=>{if(deal)voice(11)},[deal?.id,deal?.piece,ply])
+ // The decree waits for the enemy's move to land, then takes the middle of the screen until it is answered.
+ const [decree,present]=useState(null),dealKey=deal?ply+':'+deal.id+(deal.piece||''):null,answered=useRef(null)
+ useEffect(()=>{
+  if(!dealKey||decree||busy)return
+  const t=setTimeout(()=>{arm([]);pick('');present({key:++counter.current,offer:deal,hand:hand.length,dealKey})},calm()||!ply?0:lead+TRAVEL+350)
+  return ()=>clearTimeout(t)
+ },[dealKey,!!decree,busy])
+ useEffect(()=>{if(decree&&!dealKey&&answered.current!==decree.key)present(null)},[dealKey,decree])
+ function herald(kind,at){
+  const x=innerWidth/2,y=innerHeight*.45
+  if(kind==='open')sfx('page')
+  if(kind==='land'){table.current?.quake?.(.45);dust(x,y+30,'#ffe2b0');dust(x,y+30,'#e6b877',40);ring(x,y,'#ffe2b0',240,0,.4)}
+  if(kind==='stamp'){voice(3);table.current?.quake?.(.6);burst(x,y+20,'#ffcf4a',90,620);ring(x,y,'#ffd866',300)}
+  if(kind==='home'){burst(at.x,at.y,'#ffcf4a',30,220);ring(at.x,at.y,'#ffd866',60)}
+ }
+ const chair=()=>{const el=document.querySelectorAll('.aSide:not(.aTale) .aPlayer')[owner===top?0:1];return el?centre(el):{x:innerWidth/2,y:innerHeight}}
  useEffect(()=>{trade(false)},[ply,castN,hand.join()])
  function choose(i){
   if(performance.now()-(latest.current.dragged||0)<350)return
@@ -393,6 +409,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
    launch.current={at:held(i),spent:arc?i:null}
    return arc?send('move',{use:i}):localMove({use:i})
   }
+  if(deal)return
   if(phase==='discard')return begin(i)
   if(phase!=='play')return
   const order=slots.indexOf(i)
@@ -465,7 +482,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
   return ()=>setTether(null)
  },[slots,from,flat,hue])
 
- const locked=busy||phase!=='play'||!!end||!!promote
+ const locked=busy||!!deal||phase!=='play'||!!end||!!promote
  const flipped=arc?room.side==='b':false
  const title=end||(arc&&!room.ready?'Lobby '+room.code:names[acting]+(tossing?' flips a coin':mine&&ctx.trapped?' is trapped':board.inCheck()?' in check':' to move'))
  const loser=end&&/^(White|Black) wins/.test(end)?end.startsWith('White')?'b':'w':null
@@ -480,7 +497,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  const purse=c=>c===owner?{coins:position.coins,rule:position.rule}:{coins:position.foeCoins,rule:position.foeRule}
  const canFeel=c=>arc?c===room.side&&room.ready:true
  const wait=ply&&!arc?Math.min(lead,650):250
- return <div className="arc" style={{'--glow':hue||'#d9a764','--lead':lead+'ms'}}><Sky/>
+ return <div className={'arc'+(deal?' deciding':'')} style={{'--glow':hue||'#d9a764','--lead':lead+'ms'}}><Sky/>
  <div className="arcTop"><a href={location.pathname}>← SpaceChess</a><span className="aTools">
  <button aria-label="Sound" aria-pressed={loud} onClick={()=>{if(toggleAudio)return toggleAudio();localStorage.sound=loud?'off':'on';mute(!loud)}}>{loud?<Volume2/>:<VolumeX/>}</button>
  <button aria-label={flat?'3D view':'2D view'} onClick={()=>{localStorage.arcView=flat?'3d':'flat';view(!flat)}}>{flat?<Box/>:<Grid3x3/>}{flat?'3D':'2D'}</button>
@@ -509,7 +526,6 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  {end&&<div className="aEnd" role="status"><strong>{end.split(' by ')[0]}</strong>{end.includes(' by ')&&<span>{end.split(' by ')[1]}</span>}{arc?<>{room.solo&&<button className="primary" onClick={()=>location.reload()}>Play again</button>}<a className="primary" href={location.pathname}>Leave</a></>:<button className="primary" onClick={()=>location.reload()}>Play again</button>}</div>}
  </div>
  <div className="aSide aTale"><h2 aria-live="polite">{title}</h2>
- {deal&&<Offer offer={deal} hand={hand.length} busy={busy} answer={answer}/>}
  {message&&<p role="status">{message}</p>}
  {arc&&!room.ready&&<button className="primary" onClick={invite}>Copy invite link</button>}
  <ol>{log.slice(-6).reverse().map(m=><li key={m.ply} className={m.color}><Piece p={{type:'p',color:m.color}}/><div>{m.ids.length>0&&<b>{m.ids.map((id,i)=><i key={i} style={{color:hues[id]}}>{i>0&&' + '}{deck[id][0]}</i>)}</b>}<span>{m.unseen?'Moved unseen':m.hidden?'Hidden card':m.place?m.place:m.spell?m.coin?(m.coin==='heads'?'Two moves':'Turn skipped'):m.card!=null?deck[m.card][0]:names[m.color]:m.from+' → '+m.to}{m.promotion?' = '+pieces[m.promotion]:''}</span></div>{m.grade&&<em>{m.grade}</em>}</li>)}</ol></div>
@@ -518,7 +534,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  <div className="aFan" key={owner}>{!end&&cards.map((c,i)=>{
  const order=slots.indexOf(i)
  return <Held key={c.uid} card={c} index={i} count={cards.length} color={owner} order={order} discard={phase==='discard'} alert={c.id===NOPE&&nopeReady&&!trading} trade={trading} wait={stolen||copied?FLY+430-i*130:wait} fresh={!dealt.current.has(c.uid)} origin={stolen&&i===cards.length-1?places.current.theirs[cast.slot]:copied&&i===cards.length-1?{x:innerWidth/2,y:innerHeight*.4}:null}
-  disabled={!trading&&!(c.id===NOPE&&nopeReady)&&(busy||phase==='wait'||phase==='play'&&order<0&&!available.includes(i))} choose={choose} drag={drag} turn={turn} read={reading===c.uid} look={peek||still}/>})}</div>
+  disabled={!trading&&!(c.id===NOPE&&nopeReady)&&(busy||!!deal||phase==='wait'||phase==='play'&&order<0&&!available.includes(i))} choose={choose} drag={drag} turn={turn} read={reading===c.uid} look={peek||still}/>})}</div>
  <div className="aDeck"><Back/><Back/><Back/>{!end&&<button className={'reroll'+(trading?' on':'')} aria-label={'Reroll a card for '+position.price+' bishoops'} aria-pressed={trading} disabled={!canTrade} onClick={()=>{sfx('flip',0,1.2);arm([]);pick('');trade(!trading)}}><RotateCw/><Bishoop/>{position.price}</button>}</div>
  {phase==='discard'&&!end&&<div className="aFull"><b>Hand full</b></div>}
  </div>
@@ -526,6 +542,7 @@ export default function Arcana({room,busy,message,send,invite,clocks,audio,toggl
  {snatched&&<Snatch {...snatched} key={snatched.key} done={()=>grabbed(null)}/>}
  {shout&&<div className={'shout '+shout.tone} key={shout.key} style={{left:shout.at.x,top:shout.at.y}} aria-hidden="true">{shout.text}</div>}
  {stats&&<Stats close={()=>openStats(false)}/>}
+ {decree&&<Decree key={decree.key} offer={decree.offer} hand={decree.hand} home={chair} effect={herald} answer={yes=>{answered.current=decree.key;answer(yes)}} done={()=>present(null)}/>}
  {coin&&<Coin key={coin.key} at={coin.at} side={coin.side} done={()=>toss(null)}/>}
  <canvas className="spells" ref={layer} aria-hidden="true"/>
  </div>

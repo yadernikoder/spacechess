@@ -1,5 +1,5 @@
 // Start offsets skip the silence at the front of the older clips.
-const clips={coin:[.95,0],click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
+const clips={coins:[.95,0],page:[1,0],coin:[.95,0],click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
 const bank={},timers=new Set()
 let on=true
 export function setSound(value){on=value;if(!on)hush()}
@@ -39,7 +39,6 @@ export function voice(kind){
   if(kind===8){note('square',190,150,0,.2,.16);note('square',140,95,.2,.42,.2);note('sawtooth',95,60,.2,.4,.1)}
   if(kind===9){note('sine',330,620,0,.5,.16);note('sine',620,300,.45,.6,.14)}
   if(kind===10)[392,370,349,233].forEach((f,i)=>note('sawtooth',f,i===3?f*.72:f*.97,i*.19,i===3?.6:.18,.07))
-  if(kind===11){[392,523,659,784].forEach((f,i)=>note('triangle',f,f,i*.1,.32,.13));note('sine',196,196,0,.6,.12)}
   if(kind===6){note('sine',240,1250,0,.2,.3);note('triangle',1250,700,.2,.12,.14)}
   if(kind===5)[523,659,784,1047].forEach((f,i)=>note('triangle',f,f,i*.07,.5,.13))
  }catch{}
