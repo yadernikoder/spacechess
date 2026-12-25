@@ -1,5 +1,5 @@
 // Everything a case can hold. The first number is how rare it is: 0 common, 1 rare, 2 epic, 3 legendary.
-export const CASE=10,REFUND=5,ODDS=[60,25,11,4],RARITY=['Common','Rare','Epic','Legendary']
+export const CASE=50,REFUND=5,ODDS=[60,25,11,4],RARITY=['Common','Rare','Epic','Legendary']
 export const SKINS={
  glove:{ember:[0,'Ember'],moss:[0,'Moss'],frost:[1,'Frost'],shadow:[1,'Shadow'],bone:[2,'Bone'],gold:[3,'Midas']},
  piece:{jade:[0,'Jade'],clay:[0,'Clay'],candy:[1,'Candy'],ice:[1,'Glacier'],neon:[2,'Neon'],royal:[3,'Royal Gold']},
