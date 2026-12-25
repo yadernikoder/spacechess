@@ -1,5 +1,5 @@
 import {Chess} from '../chess.js'
-import {volley,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,LOTS,GAVEL,RAISE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
+import {volley,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,MELT,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,LOTS,GAVEL,RAISE,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
 // With preget every card is drawn at the end of one's own turn instead, in the open, so both start with three.
@@ -253,7 +253,8 @@ function deed(a,side,kind,arg,by=1){
 }
 // A bonus card, or its price when the hand has no room for it.
 function bonus(a,side){
- if(under(a.rule?.[side],CHESS)||a.hands[side].length>=5)earn(a,side,CASH)
+ const melts=under(a.rule?.[side],CHESS)
+ if(melts||a.hands[side].length>=5)earn(a,side,melts?MELT:CASH)
  else a.hands[side]=draw(a.hands[side],undefined,a.timed,a.open)
 }
 function answer(s,side,yes){
@@ -303,7 +304,7 @@ function settleDrawn(a,side,i){
 function take(a,side,discard){
  const hand=a.hands[side]
  // Under the Chess rule a new card is money, not a card.
- if(under(a.rule?.[side],CHESS)){earn(a,side,CASH);return hand}
+ if(under(a.rule?.[side],CHESS)){earn(a,side,MELT);return hand}
  if(a.plant?.[side]){
   const next=hand.filter((_,i)=>i!==discard)
   if(next.length>=5)return next

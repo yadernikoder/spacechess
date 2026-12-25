@@ -300,11 +300,11 @@ function warp(board,list,id,ctx){
 }
 // Game rules, offered to each player after every five of his own turns.
 export const BAN=0,MUDDLE=1,CHESS=2,BULLET=3,PACIFIST=4,ONWARD=5,OPENED=6,TINY=7,HUNGRY=8,TIRED=9,DRUNK=10,POTATO=11,BLIND=12,PEACE=13,SOLO=14,GUARDS=15,BUTTER=16,FLIP=17,RENT=18,FEE=20,RATE=10
-export const HURRY=15000,PAY=[200,35,25,250,110,120,70,90,120,90,180,200,180,130,100,100,110,60,160],GIFT=[2,1,0,3,0,1,1,0,2,0,2,0,1,0,1,1,0,1,0],SPAN=5,CASH=10
+export const HURRY=15000,PAY=[200,35,100,250,110,120,70,90,120,90,180,200,180,130,100,100,110,60,160],GIFT=[2,1,0,3,0,1,1,0,2,0,2,0,1,0,1,1,0,1,0],SPAN=5,CASH=10,MELT=25
 // Double trouble hangs a second rule on the first. Both run for the same moves, and the bishoops are doubled.
 export const parts=rule=>rule?[rule,...(rule.also?[rule.also]:[])]:[]
 export const under=(rule,id)=>parts(rule).find(r=>r.id===id)
-export const payOf=(deal,hand)=>parts(deal).reduce((n,r)=>n+PAY[r.id],0)*(deal.also?2:1)+(under(deal,CHESS)?hand*CASH:0)
+export const payOf=(deal,hand)=>parts(deal).reduce((n,r)=>n+PAY[r.id],0)*(deal.also?2:1)+(under(deal,CHESS)?hand*MELT:0)
 export const giftOf=deal=>parts(deal).reduce((n,r)=>n+GIFT[r.id],0)
 // The squares a move takes something from.
 export function eats(board,m){

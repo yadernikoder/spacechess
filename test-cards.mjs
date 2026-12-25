@@ -248,8 +248,8 @@ console.log('Random starts passed')
  t=at({id:MUDDLE});ok(playArc(t,'w',{rule:true}));assert.equal(t.arc.coins.w,35);assert.equal(t.arc.hands.w.length,1);assert.equal(t.arc.rule.w.id,MUDDLE);ok(go(t,'w','b1','c3'))
  for(const type of 'pnbrqk')for(const sq of ['a1','e4','h8']){assert.notEqual(guise(77,sq,type),type);assert.equal(guise(77,sq,type),guise(77,sq,type))}
  // Chess: cards become money, now and while it lasts
- t=at({id:CHESS},[1,2,3,4,5]);t.arc.discard=true;ok(playArc(t,'w',{rule:true}));assert.equal(t.arc.coins.w,75);assert.deepEqual(t.arc.hands.w,[]);assert.equal(t.arc.discard,false)
- ok(go(t,'w','b1','c3'));t.arc.discard=false;ok(go(t,'b','b8','c6'));assert.deepEqual(t.arc.hands.w,[]);assert.equal(t.arc.coins.w,85)
+ t=at({id:CHESS},[1,2,3,4,5]);t.arc.discard=true;ok(playArc(t,'w',{rule:true}));assert.equal(t.arc.coins.w,225);assert.deepEqual(t.arc.hands.w,[]);assert.equal(t.arc.discard,false)
+ ok(go(t,'w','b1','c3'));t.arc.discard=false;ok(go(t,'b','b8','c6'));assert.deepEqual(t.arc.hands.w,[]);assert.equal(t.arc.coins.w,250)
  // Declining, or simply moving on
  t=at({id:CHESS},[1]);ok(playArc(t,'w',{rule:false}));assert.equal(t.arc.coins?.w||0,0);assert.deepEqual(t.arc.hands.w,[1]);assert(!t.arc.rule?.w)
  t=at({id:CHESS},[1]);ok(go(t,'w','b1','c3'));t.arc.discard=false;assert.equal(publicArc(t,'w').offer,undefined);assert(publicArc(t,'b').offer,'black gets his own')

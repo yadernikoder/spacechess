@@ -1,4 +1,4 @@
-import {BAN,MUDDLE,CHESS,BULLET,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,FLIP,RENT,FEE,RATE,CASH,parts,payOf,giftOf} from './cards.mjs'
+import {BAN,MUDDLE,CHESS,BULLET,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,FLIP,RENT,FEE,RATE,MELT,parts,payOf,giftOf} from './cards.mjs'
 import {Piece} from './art'
 const plural={p:'pawns',r:'rooks',n:'knights',b:'bishops',q:'queen'}
 export const Coin=()=><svg className="bishoop" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.500" fill="#f2b632" stroke="#8a4f06" strokeWidth="2"/><circle cx="20" cy="20" r="14" fill="#ffd866"/><path d="M13 30Q16 27 16 24Q10 18 20 9L23 11.500L19 17L25 12.500Q30 19 24 24Q24 27 27 30Z" fill="#8a4f06"/><circle cx="20" cy="8.500" r="2.200" fill="#8a4f06"/></svg>
@@ -6,7 +6,7 @@ export const Money=({n})=><span className="money" aria-label={n+' bishoops'}><Co
 const names={[MUDDLE]:'gm8uieadsnyhueanfy8jnc???',[CHESS]:'Chess',[BULLET]:'bullet!!',[PACIFIST]:'Pacifist',[ONWARD]:'No Going Back',[OPENED]:'Open Card',[TINY]:'Tiny Steps',[HUNGRY]:'Hungry',[TIRED]:'Tired Legs',[DRUNK]:'Drunk',[POTATO]:'Hot Potato',[BLIND]:'wait, what did he move again?',[PEACE]:'No Threats',[SOLO]:'Self Confident',[GUARDS]:'Bodyguards',[BUTTER]:'Butterfingers',[FLIP]:'Upside Down',[RENT]:'Rent'}
 const single={...plural,q:'queen',p:'pawn',r:'rook',n:'knight',b:'bishop'}
 export const ruleName=r=>r.id===BAN?'No '+plural[r.piece]:names[r.id]
-const terms=r=>({[BAN]:`You can’t use your ${plural[r.piece]} for 5 moves.`,[MUDDLE]:'???',[BULLET]:'You get 15 seconds per move or you get skipped. Lasts 5 moves.',[CHESS]:`No cards for 5 moves. Every card you have or draw turns into ${CASH} bishoops.`,
+const terms=r=>({[BAN]:`You can’t use your ${plural[r.piece]} for 5 moves.`,[MUDDLE]:'???',[BULLET]:'You get 15 seconds per move or you get skipped. Lasts 5 moves.',[CHESS]:`No cards for 5 moves. Every card you have or draw turns into ${MELT} bishoops.`,
  [PACIFIST]:'You can’t capture for 5 moves. Lose a piece and you may take it back.',[ONWARD]:'Your pieces can’t move backwards for 5 moves.',[OPENED]:'Your rival sees one of your cards for 5 moves.',[TINY]:'Nothing moves more than 2 squares for 5 moves.',[HUNGRY]:'If you can capture, you have to. Lasts 5 moves.',
  [TIRED]:'You can’t move the same piece twice in a row for 5 moves.',[DRUNK]:'1 in 5 moves lands one square off, on anyone. Lasts 5 moves.',[POTATO]:`Your ${single[r.piece]} on ${r.square} is a bomb. Move it every second turn or it blows up. Lasts 5 moves.`,
  [BLIND]:'You don’t see his last move until you’ve made yours. Lasts 5 moves.',[PEACE]:'You can’t give check for 5 moves.',[SOLO]:`If your king touches one of your own pieces, you pay ${FEE} every turn. Lasts 5 moves.`,[GUARDS]:`If your king isn’t touching one of your own pieces, you pay ${FEE} every turn. Lasts 5 moves.`,
