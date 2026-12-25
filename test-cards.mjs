@@ -213,11 +213,11 @@ console.log('Random starts passed')
    const other=publicArc(t,foe),react=other.hand.indexOf(NOPE)
    if(react>=0&&other.nope&&Math.random()<.5){ok(playArc(t,foe,{use:react}));nopes++;continue}
    if(a.discard){ok(playArc(t,side,{discard:Math.random()*a.hands[side].length|0}));continue}
-   const board=load(me.fen),hand=me.hand,ctx=situation(board,hand,me)
+   const board=load(me.fen,me.pits),hand=me.hand,ctx=situation(board,hand,me)
    const spells=hand.map((id,i)=>i).filter(i=>deck[hand[i]][1]==='*'&&canPlay(board,hand,[i],ctx))
-   if(spells.length&&Math.random()<.6){const i=any(spells),r=playArc(t,side,{use:i,pick:0,square:C.aimed(hand[i])?any(C.aims(board,hand[i])):undefined});assert.equal(r,undefined,deck[hand[i]][0]+' '+r);if(t.arc.cast.fizz)fizz++;continue}
+   if(spells.length&&Math.random()<.6){const i=any(spells),r=playArc(t,side,{use:i,pick:0,square:C.aimed(hand[i])?any(C.aims(board,hand[i],ctx)):undefined,squares:C.aims(board,hand[i],ctx).slice(0,2)});assert.equal(r,undefined,deck[hand[i]][0]+' '+r);if(t.arc.cast.fizz)fizz++;continue}
    const plays=[];if(options(board,null,ctx).length)plays.push([]);hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&options(board,[id],ctx).length)plays.push([i])})
-   if(!plays.length){if(spells.length){const i=any(spells);playArc(t,side,{use:i,pick:0,square:any(C.aims(board,hand[i]))});continue}break}
+   if(!plays.length){if(spells.length){const i=any(spells);playArc(t,side,{use:i,pick:0,square:any(C.aims(board,hand[i],ctx)),squares:C.aims(board,hand[i],ctx).slice(0,2)});continue}break}
    const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>hand[i]):null,ctx)),r=playArc(t,side,{slots,move:m})
    assert.equal(r,undefined,JSON.stringify([a.fen,me.fen,slots.map(i=>hand[i]),m,r]));if(t.arc.cast?.bump)bumps++
   }
@@ -264,9 +264,71 @@ console.log('Random starts passed')
    if(me.offer&&Math.random()<.8){ok(playArc(t,side,{rule:true}));taken++;continue}
    if(me.hand.length&&me.coins>=me.price&&Math.random()<.4){ok(playArc(t,side,{reroll:me.hand.length-1}));continue}
    if(a.discard){ok(playArc(t,side,{discard:0}));continue}
-   const board=load(me.fen),ctx=situation(board,me.hand,me),spells=me.hand.map((_,i)=>i).filter(i=>deck[me.hand[i]][1]==='*'&&canPlay(board,me.hand,[i],ctx)),l=options(board,null,ctx)
-   if(spells.length&&(Math.random()<.4||!l.length)){const i=any(spells);ok(playArc(t,side,{use:i,pick:0,square:(await import('./src/cards.mjs')).aims(board,me.hand[i])[0]}));continue}
+   const board=load(me.fen,me.pits),ctx=situation(board,me.hand,me),spells=me.hand.map((_,i)=>i).filter(i=>deck[me.hand[i]][1]==='*'&&canPlay(board,me.hand,[i],ctx)),l=options(board,null,ctx)
+   if(spells.length&&(Math.random()<.4||!l.length)){const i=any(spells);ok(playArc(t,side,{use:i,pick:0,square:(await import('./src/cards.mjs')).aims(board,me.hand[i],ctx)[0],squares:(await import('./src/cards.mjs')).aims(board,me.hand[i],ctx).slice(0,2)}));continue}
    if(!l.length){const i=me.hand.findIndex(id=>deck[id][1]!=='*'&&options(board,[id],ctx).length);if(i<0)break;ok(playArc(t,side,{slots:[i],move:options(board,[me.hand[i]],ctx)[0]}));continue}
    ok(playArc(t,side,{slots:[],move:any(l)}))}}
  assert(taken>50);console.log('Game rules passed',{taken})
+}
+{// President, Portal, Friendly Fire, Copycat, Black Hole, Plot Armor, Bullet
+ const C=await import('./src/cards.mjs'),{PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,BULLET,HURRY,NOPE,REDO,GHOST,SWAP,look}=C,{expire}=await import('./server/arcana.mjs')
+ const ok=r=>assert.equal(r,undefined),use=(s,side,id,more)=>playArc(s,side,{use:s.arc.hands[side].indexOf(id),...more})
+ const lst=(fen,id,ctx={},walls)=>options(load(fen,walls),id==null?null:[id],ctx).map(m=>m.from+m.to+(m.exit?'>'+m.exit:'')+(m.promotion||'')).sort()
+ const at=s=>load(s.arc.fen),clear=s=>{s.arc.hands={w:[],b:[]};s.arc.discard=false}
+ // President: only in check, only neighbours, only if it helps
+ assert.deepEqual(lst('4r1k1/8/8/8/8/8/3B4/4K3 w - - 0 1',PRESIDENT),['e1d2']);assert.deepEqual(lst('6k1/8/8/8/8/8/3B4/4K3 w - - 0 1',PRESIDENT),[])
+ assert.deepEqual(lst('4r1k1/8/8/8/8/8/3P4/4K3 w - - 0 1',PRESIDENT),[],'no pawns on the first rank')
+ let s=table('4r1k1/7p/8/8/8/8/3B4/4K3 w - - 0 1',[PRESIDENT],[]);ok(go(s,'w','e1','d2',[0]));assert.equal(at(s).get('d2').type,'k');assert.equal(at(s).get('e1').type,'b')
+ // Black Hole: blocks slides, landings, checks and castling; knights leap; three enemy turns
+ const free=lst('6k1/8/8/8/8/8/8/R3K2R w KQ - 0 1',null),shut=lst('6k1/8/8/8/8/8/8/R3K2R w KQ - 0 1',null,{},['a3','f1'])
+ assert(free.includes('a1a5')&&!shut.includes('a1a5')&&shut.includes('a1a2')&&!shut.includes('a1a3'));assert(free.includes('e1g1')&&!shut.includes('e1g1')&&!shut.includes('e1f1'))
+ assert(load('4r1k1/8/8/8/8/8/8/4K3 w - - 0 1').inCheck()&&!load('4r1k1/8/8/8/8/8/8/4K3 w - - 0 1',['e4']).inCheck())
+ assert(lst(new Chess().fen(),null,{},['b2']).includes('b1c3'));assert(!lst(new Chess().fen(),null,{},['e3']).some(m=>m.startsWith('e2')));assert(lst(new Chess().fen(),null,{},['e4']).includes('e2e3'))
+ s=table(null,[HOLE],[]);assert(use(s,'w',HOLE,{square:'e2'}));ok(use(s,'w',HOLE,{square:'e6'}));ok(go(s,'w','a2','a3'));clear(s);assert(go(s,'b','e7','e5'));assert.deepEqual(publicArc(s,'b').pits,['e6'])
+ ok(go(s,'b','a7','a6'));for(const [a,b,c,d] of [['a3','a4','a6','a5'],['b2','b3','b7','b6']]){clear(s);assert(s.arc.holes.length);ok(go(s,'w',a,b));clear(s);ok(go(s,'b',c,d))}
+ assert(!s.arc.holes.length);clear(s);ok(go(s,'w','h2','h3'));clear(s);ok(go(s,'b','e7','e5'))
+ // Portal: both players, safe exits only, blocked when the far end is taken
+ s=table(null,[PORTAL],[]);assert(use(s,'w',PORTAL,{squares:['e4','e4']}));assert(use(s,'w',PORTAL,{squares:['e4','e2']}));assert(use(s,'w',PORTAL,{square:'e4'}));ok(use(s,'w',PORTAL,{squares:['e4','c5']}))
+ ok(go(s,'w','e2','e4'));assert(!at(s).get('e4'));assert.equal(at(s).get('c5').type,'p');assert.equal(s.arc.last.exit,'c5');clear(s)
+ ok(go(s,'b','b7','b6'));clear(s);ok(go(s,'w','d2','d3'));clear(s);ok(go(s,'b','b6','c5'));assert.equal(at(s).get('e4').type,'p');assert.equal(at(s).get('e4').color,'b');assert(!at(s).get('c5'))
+ assert(!lst('3r2k1/8/8/8/8/8/8/4K3 w - - 0 1',null,{portal:['e2','d5']}).some(m=>m.startsWith('e1e2')),'never out into check')
+ assert(lst('4r1k1/8/8/8/8/8/8/4K3 w - - 0 1',null,{portal:['e2','a5']}).includes('e1e2>a5'),'but out of check is fine')
+ assert(lst('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1',null,{portal:['e3','a8']}).includes('e2e3'),'pawns stay off the last rank')
+ // Friendly Fire
+ assert(lst(new Chess().fen(),FRIENDLY).includes('a1a2'));assert(!lst(new Chess().fen(),FRIENDLY).some(m=>m.endsWith('e1')))
+ s=table(null,[FRIENDLY],[]);ok(go(s,'w','d1','d2',[0]));assert.equal(s.arc.hands.w.length,2);assert.equal(s.arc.last.defender.color,'w');assert.equal(at(s).get('d2').type,'q');assert.equal(at(s).turn(),'b')
+ s=table(null,[FRIENDLY,1,1,1,1],[]);ok(go(s,'w','d1','d2',[0]));assert.equal(s.arc.hands.w.length,5);assert.equal(s.arc.coins.w,10)
+ assert(!lst('4r1k1/8/8/8/8/8/4B3/3QK3 w - - 0 1',FRIENDLY).includes('e1e2'),'may not walk into check')
+ // Copycat
+ s=table(null,[COPYCAT],[]);assert(go(s,'w','a2','b4',[0]),'nothing to copy yet');ok(go(s,'w','e2','e4'));clear(s);ok(go(s,'b','g8','f6'));s.arc.hands.w=[COPYCAT];s.arc.discard=false;ok(go(s,'w','a2','b4',[0]));assert.equal(at(s).get('b4').type,'p');assert.equal(s.arc.last.mask,'n')
+ assert(lst('6k1/8/8/8/3N4/8/8/4K3 w - - 0 1',COPYCAT,{echo:'k'}).includes('d4d5'));assert(lst('6k1/8/8/8/8/3P4/8/4K3 w - - 0 1',COPYCAT,{echo:'q'}).includes('d3d8q'));assert(!lst('6k1/8/8/8/8/3P4/8/4K3 w - - 0 1',COPYCAT,{echo:'q'}).some(m=>/d3.1/.test(m)))
+ assert(lst('6k1/8/8/8/3R4/8/8/4K3 w - - 0 1',COPYCAT,{echo:'p'}).includes('d4d5'));assert(!lst('3r2k1/8/8/8/8/8/8/4K3 w - - 0 1',COPYCAT,{echo:'n'}).includes('e1d3'))
+ // Plot Armor follows its piece and lasts one enemy turn
+ s=table('4k3/7p/8/3p4/8/8/8/3QK3 w - - 0 1',[ARMOR],[]);assert(use(s,'w',ARMOR,{square:'e1'}));ok(use(s,'w',ARMOR,{square:'d1'}));ok(go(s,'w','d1','d4'));assert.equal(s.arc.armor.square,'d4');clear(s)
+ s.arc.fen=s.arc.fen.replace('3p4','2pp4');assert(go(s,'b','c5','d4'));ok(go(s,'b','h7','h6'));assert(!s.arc.armor);clear(s);ok(go(s,'w','e1','e2'));clear(s);ok(go(s,'b','c5','d4'))
+ // A hole on an unseen pawn gives the ghost away and keeps the card
+ s=table(null,[GHOST],[]);ok(use(s,'w',GHOST,{square:'e2'}));ok(go(s,'w','d2','d4'));s.arc.hands.b=[HOLE];s.arc.discard=false;ok(use(s,'b',HOLE,{square:'e2'}));assert.equal(s.arc.cast.bump,'e2');assert.deepEqual(s.arc.hands.b,[HOLE])
+ // Nope and Redo clear the table
+ s=table(null,[HOLE],[NOPE]);ok(use(s,'w',HOLE,{square:'e4'}));ok(use(s,'b',NOPE));assert(!s.arc.holes?.length)
+ // Bullet
+ s=table(null,[],[]);s.arc.offer={w:{id:BULLET}};ok(playArc(s,'w',{rule:true}));assert.equal(s.arc.coins.w,250);assert.equal(s.arc.hands.w.length,3);assert(s.arc.due>Date.now()+HURRY-500);assert(publicArc(s,'w').dueIn>14000);assert.equal(publicArc(s,'b').dueIn,undefined)
+ assert(!expire(s));assert(!expire(s,s.arc.due+500));assert(expire(s,s.arc.due+900));assert.equal(at(s).turn(),'b');assert.equal(s.moves.length,1);assert.equal(s.arc.cast.id,-2);assert(!s.arc.due);assert.equal(s.arc.rule.w.left,4);assert(!expire(s,Date.now()+1e6),'only the player who took it')
+ clear(s);ok(go(s,'b','e7','e5'));assert(s.arc.due);clear(s);ok(go(s,'w','e2','e4'));assert(!s.arc.due)
+ for(let i=0;i<3;i++){clear(s);ok(go(s,'b',...[['a7','a6'],['a6','a5'],['a5','a4']][i]));clear(s);ok(go(s,'w',...[['h2','h3'],['h3','h4'],['h4','h5']][i]))}
+ clear(s);ok(go(s,'b','b7','b6'));assert(!s.arc.due,'over after five moves')
+ // Storm with everything
+ let warps=0,skips=0
+ for(let g=0;g<14;g++){const t={arc:initial(true,g%2>0),moves:[]};let n=0
+  while(!t.end&&n++<200){const a=t.arc,side=at(t).turn(),me=publicArc(t,side),any=l=>l[Math.random()*l.length|0]
+   assert.equal(t.moves.length%2?'b':'w',side,'parity')
+   if(a.due&&Math.random()<.3){assert(expire(t,a.due+1000));skips++;continue}
+   if(me.offer){ok(playArc(t,side,{rule:Math.random()<.8}));continue}
+   if(a.discard){ok(playArc(t,side,{discard:0}));continue}
+   if(Math.random()<.35&&me.hand.length<5){const extra=25+Math.random()*6|0;a.hands[side].push(extra);me.hand.push(extra)}
+   const board=load(me.fen,me.pits),ctx=situation(board,me.hand,me),spells=me.hand.map((_,i)=>i).filter(i=>deck[me.hand[i]][1]==='*'&&canPlay(board,me.hand,[i],ctx)),plays=[]
+   if(options(board,null,ctx).length)plays.push([]);me.hand.forEach((id,i)=>{if(deck[id][1]!=='*'&&options(board,[id],ctx).length)plays.push([i],[i])})
+   if(spells.length&&(Math.random()<.5||!plays.length)){const i=any(spells),l=C.aims(board,me.hand[i],ctx).sort(()=>Math.random()-.5),r=playArc(t,side,{use:i,pick:0,square:l[0],squares:l.slice(0,2)});assert.equal(r,undefined,deck[me.hand[i]][0]+' '+r);continue}
+   if(!plays.length)break
+   const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>me.hand[i]):null,ctx)),r=playArc(t,side,{slots,move:m});assert.equal(r,undefined,JSON.stringify([a.fen,me.pits,me.portal,slots.map(i=>me.hand[i]),m,r]));if(m.exit)warps++}}
+ console.log('Six cards and Bullet passed',{warps,skips})
 }

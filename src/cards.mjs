@@ -26,22 +26,31 @@ export const deck=[
  ['Swap!','&',null,'Two of your pieces trade places.'],
  ['Fake Card','*',null,'The next card your enemy draws is a fake. It does nothing.'],
  ['Ghost Pawn','*',null,'Your enemy can’t see one of your pawns for 3 of his turns.'],
- ['Nope!','*',null,'Cancels the last card your enemy played. Works on his turn too.']
+ ['Nope!','*',null,'Cancels the last card your enemy played. Works on his turn too.'],
+ ['Get Down, Mr. President!','&',null,'When checked, your king swaps with a piece right next to him.'],
+ ['Portal','*',null,'Connect two empty squares for 3 turns. Land on one, come out of the other.'],
+ ['Friendly Fire','&',null,'Capture your own piece and draw 2 cards.'],
+ ['Copycat','&',null,'A piece moves like the last piece your enemy moved.'],
+ ['Black Hole','*',null,'Nothing can enter or slide past an empty square for 3 turns.'],
+ ['Plot Armor','*',null,'One of your pieces can’t be captured on your enemy’s next turn.']
 ]
 export const REDO=7,PASS=8,TIMER=9,FISH=10,CASTLE=11,GOLDEN=12,COIN=13,EQUALS=14,YOINK=15,SABOTAGE=16,DOUBLE=17
 export const MIRROR=18,FROZEN=19,BOOMERANG=20,SWAP=21,FAKE=22,GHOST=23,NOPE=24
+export const PRESIDENT=25,PORTAL=26,FRIENDLY=27,COPYCAT=28,HOLE=29,ARMOR=30
 // A fake is stored as 100 plus the card it pretends to be. Players are only ever told the pretence.
 export const look=v=>v%100,isFake=v=>v>=100
 export const disguise=()=>{const l=[0,2,3,4,5,6,14,15,16];return 100+l[Math.floor(Math.random()*l.length)]}
 // Played face down: the enemy sees that something happened, not what.
 export const secret=id=>id===FAKE||id===GHOST
-export const aimed=id=>id===FROZEN||id===GHOST
+export const aimed=id=>[FROZEN,GHOST,PORTAL,HOLE,ARMOR].includes(id)
 // These two reach into the enemy's hand.
 export const grabs=id=>id===YOINK||id===SABOTAGE
 // How long the coin is in the air. Clocks wait for it.
 export const TOSS=2900
 export const isSpell=id=>deck[id]?.[1]==='*'
-export const load=fen=>new Chess(fen,{skipValidation:true})
+export const load=(fen,walls)=>{const board=new Chess(fen,{skipValidation:true});if(walls?.length)board.wall(walls);return board}
+const solid=(board,s)=>!!board.get(s)||!!board.walls?.includes(s)
+const edge=s=>s[1]==='1'||s[1]==='8'
 const royal=(board,color)=>board.board().flat().find(p=>p?.type==='k'&&p.color===color)?.square
 const step=(s,x,y)=>{const f=s.charCodeAt(0)-97+x,r=Number(s[1])+y;return f<0||f>7||r<1||r>8?null:String.fromCharCode(97+f)+r}
 const around=[-1,0,1].flatMap(x=>[-1,0,1].map(y=>[x,y])).filter(([x,y])=>x||y)
@@ -57,8 +66,10 @@ export function extensions(hand,slots){
  return hand.flatMap((id,i)=>!slots.includes(i)&&(!slots.length||tail&&deck[id][1]===tail&&(tail!=='p'||id===DOUBLE))?[i]:[])
 }
 // Squares an aimed spell may be cast on.
-export function aims(board,id){
+export function aims(board,id,ctx={}){
  const color=board.turn()
+ if(id===HOLE||id===PORTAL)return SQUARES.filter(s=>!solid(board,s)&&!ctx.portal?.includes(s))
+ if(id===ARMOR)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k').map(p=>p.square)
  return board.board().flat().filter(p=>p&&(id===GHOST?p.type==='p'&&p.color===color:p.type!=='k'&&p.color!==color)).map(p=>p.square)
 }
 function usable(board,id,ctx){
@@ -67,6 +78,9 @@ function usable(board,id,ctx){
  if(id===FAKE)return true
  if(id===FROZEN)return !ctx.chilled&&aims(board,id).length>0
  if(id===GHOST)return !ctx.haunts&&aims(board,id).length>0
+ if(id===HOLE)return !ctx.dug
+ if(id===PORTAL)return !ctx.portal
+ if(id===ARMOR)return !ctx.shell&&aims(board,id).length>0
  if(id===REDO)return ctx.past>=2
  if(id===TIMER)return !!ctx.timed&&!ctx.veil
  if(id===COIN)return !ctx.extra&&!ctx.bonus
@@ -74,6 +88,7 @@ function usable(board,id,ctx){
  return id===GOLDEN&&board.inCheck()&&ctx.shield!==board.turn()
 }
 // ctx holds the table state: rival (cards in the enemy's hand), shield (whose king is golden), past, timed, veil,
+// portal (two joined squares), armor (a square that may not be captured), echo (what the enemy last moved),
 // ice (a square whose piece is stuck), nope, copy (the enemy's last card),
 // extra (a second move is coming) and bonus (this is that move, which may not eat a king).
 export function canPlay(board,hand,slots=[],ctx={},rescue=false){
@@ -95,11 +110,11 @@ function reckless(board){
  // A knight stands in for the king, so the engine forgets about check but the square stays taken.
  const f=board.fen().split(' ')
  f[0]=color==='w'?f[0].replace('K','N'):f[0].replace('k','n');f[2]='-'
- const trial=load(f.join(' '))
+ const trial=load(f.join(' '),board.walls)
  const list=trial.moves({verbose:true}).filter(m=>m.from!==home).map(m=>({from:m.from,to:m.to,promotion:m.promotion,captured:m.captured,bold:true}))
  for(const [x,y] of around){
   const to=step(home,x,y),p=to&&board.get(to)
-  if(to&&p?.color!==color)list.push({from:home,to,captured:p?.type,bold:true})
+  if(to&&p?.color!==color&&!board.walls?.includes(to))list.push({from:home,to,captured:p?.type,bold:true})
  }
  return list
 }
@@ -110,10 +125,10 @@ function kingWalk(board,id){
   if(id===PASS){
    let to=step(from,x,y),crossed=0
    while(to&&board.get(to)){crossed++;to=step(to,x,y)}
-   if(to&&crossed)list.push({from,to,bold:true})
+   if(to&&crossed&&!solid(board,to))list.push({from,to,bold:true})
   }else if(!x||!y){
    let at=step(from,x,y),gap=0
-   while(at&&!board.get(at)){gap++;at=step(at,x,y)}
+   while(at&&!solid(board,at)){gap++;at=step(at,x,y)}
    const p=at&&board.get(at)
    if(gap&&p?.type==='r'&&p.color===color)list.push({from,to:step(step(from,x,y),x,y),rook:{from:at,to:step(from,x,y)},bold:true})
   }
@@ -127,7 +142,7 @@ function rush(board,far){
   const p=board.get(from)
   if(p?.type!=='p'||p.color!==color)continue
   let to=from
-  for(let i=0;i<far&&to;i++){to=step(to,0,up);if(to&&board.get(to))to=null}
+  for(let i=0;i<far&&to;i++){to=step(to,0,up);if(to&&solid(board,to))to=null}
   if(!to)continue
   for(const promotion of '18'.includes(to[1])?['q','r','b','n']:[undefined])list.push({from,to,promotion,bold:true})
  }
@@ -143,14 +158,69 @@ function tricks(board,id){
    if(!m.captured||m.captured==='k'||seen.has(m.from+m.to))continue
    seen.add(m.from+m.to);list.push({from:m.from,to:m.to,victim,captured:m.captured,bounce:true,bold:true})
   }
+ }else if(id===PRESIDENT){
+  if(!home||!board.inCheck())return []
+  for(const [x,y] of around){
+   const to=step(home,x,y),p=to&&board.get(to)
+   if(p?.color===color&&!(p.type==='p'&&edge(home)))list.push({from:home,to,swap:true,bold:true})
+  }
  }else{
-  const own=board.board().flat().filter(p=>p?.color===color),edge=s=>s[1]==='1'||s[1]==='8'
+  const own=board.board().flat().filter(p=>p?.color===color)
   for(const a of own)for(const b of own)if(a.type!==b.type&&!(a.type==='p'&&edge(b.square))&&!(b.type==='p'&&edge(a.square)))list.push({from:a.square,to:b.square,swap:true,bold:true})
  }
  return list.filter(m=>{const king=m.swap&&m.from===home?m.to:m.swap&&m.to===home?m.from:home;return !resolve(board,m).isAttacked(king,foe)})
 }
+const name=i=>'abcdefgh'[i&15]+(8-(i>>4))
+// Each friend in turn wears the enemy's colour, and the engine is asked who could take it.
+function betrayals(board){
+ const color=board.turn(),foe=color==='w'?'b':'w',list=[]
+ for(const p of board.board().flat()){
+  if(p?.color!==color||p.type==='k')continue
+  const trial=load(board.fen(),board.walls)
+  trial.remove(p.square);trial.put({type:'n',color:foe},p.square)
+  for(const m of trial._moves())if(name(m.to)===p.square)list.push({from:name(m.from),to:p.square,promotion:m.promotion,captured:p.type,friendly:true,bold:true})
+ }
+ return list
+}
+function mimic(board,mask){
+ const color=board.turn(),foe=color==='w'?'b':'w',home=royal(board,color),list=[]
+ if(!mask)return list
+ for(const p of board.board().flat()){
+  if(p?.color!==color||p.type===mask)continue
+  const from=p.square,reach=new Set()
+  if(mask==='k'){for(const [x,y] of around){const to=step(from,x,y);if(to&&board.get(to)?.color!==color&&!board.walls?.includes(to))reach.add(to)}}
+  else{
+   const trial=load(board.fen(),board.walls)
+   trial.remove(from);trial.put({type:mask,color},from)
+   for(const m of trial._moves({square:from,legal:false})){const to=name(m.to);if(!m.captured||board.get(to))reach.add(to)}
+  }
+  for(const to of reach){
+   if(board.get(to)?.type==='k'||p.type==='p'&&to[1]===(color==='w'?'1':'8'))continue
+   for(const promotion of p.type==='p'&&edge(to)?['q','r','b','n']:[undefined])list.push({from,to,promotion,mask,bold:true})
+  }
+ }
+ return list.filter(m=>!resolve(board,m).isAttacked(m.from===home?m.to:home,foe))
+}
+// Landing on one end of a portal carries the piece to the other, if that end is free.
+function warp(board,list,id,ctx){
+ if(!ctx.portal)return list
+ const [a,b]=ctx.portal,color=board.turn(),foe=color==='w'?'b':'w',home=royal(board,color)
+ const through=m=>{
+  const out=m.to===a?b:m.to===b?a:null
+  if(!out||out===m.from||m.swap||m.bounce||m.crown||m.promotion||solid(board,out))return m
+  if(board.get(m.from).type==='p'&&edge(out))return m
+  return {...m,exit:out}
+ }
+ const next=list.map(through)
+ // Coming out elsewhere can save a king that the plain move would have left in danger.
+ if(id==null&&!ctx.free)for(const m of reckless(board)){
+  const w=through(m)
+  if(w.exit&&board.get(m.to)?.type!=='k'&&!next.some(l=>l.from===m.from&&l.to===m.to))next.push(w)
+ }
+ return ctx.free?next:next.filter(m=>!m.exit||!resolve(board,m).isAttacked(m.from===home?m.exit:home,foe))
+}
 // Game rules, offered to each player after every five of his own turns.
-export const BAN=0,MUDDLE=1,CHESS=2,PAY=[200,35,25],GIFT=[2,1,0],SPAN=5,CASH=10
+export const BAN=0,MUDDLE=1,CHESS=2,BULLET=3,HURRY=15000,PAY=[200,35,25,250],GIFT=[2,1,0,3],SPAN=5,CASH=10
 export const rollPrice=rolls=>20*((rolls||0)+1)
 // Which figure a square seems to hold while the board is muddled. The same seed always gives the same picture.
 export const guise=(seed,square,type)=>{
@@ -162,7 +232,8 @@ export const guise=(seed,square,type)=>{
 const castles=m=>m.piece==='k'&&!m.bold&&Math.abs(m.from.charCodeAt(0)-m.to.charCodeAt(0))===2
 // A frozen piece takes no part in any move, castling included. Nor does a kind its owner agreed not to use.
 export function options(board,id,ctx={}){
- let list=choices(board,id,ctx)
+ let list=warp(board,choices(board,id,ctx),id,ctx)
+ if(ctx.armor)list=list.filter(m=>m.to!==ctx.armor&&m.victim!==ctx.armor&&!(m.captured&&!board.get(m.to)&&m.to[0]+m.from[1]===ctx.armor))
  const ice=ctx.ice,ban=ctx.ban
  if(ban)list=list.filter(m=>board.get(m.from).type!==ban&&!(m.swap&&board.get(m.to).type===ban)&&!(ban==='r'&&(m.rook||castles(m))))
  if(!ice)return list
@@ -178,7 +249,7 @@ function choices(board,id,ctx){
  }
  const ids=Array.isArray(id)?id:[id]
  if(ids.some((v,i)=>!deck[v]||(i&&deck[ids[i-1]][2]!==deck[v][1]))||isSpell(ids[0]))return []
- if(ids[0]===BOOMERANG||ids[0]===SWAP)return ids.length===1?tricks(board,ids[0]):[]
+ if(deck[ids[0]][1]==='&')return ids.length>1?[]:ids[0]===FRIENDLY?betrayals(board):ids[0]===COPYCAT?mimic(board,ctx.echo):tricks(board,ids[0])
  if(ids.includes(DOUBLE))return ids.every(v=>v===DOUBLE)?rush(board,ids.length*2):[]
  if(ids[0]===PASS||ids[0]===CASTLE)return kingWalk(board,ids[0])
  const type=deck[ids[0]][1],mask=deck[ids.at(-1)][2],color=board.turn()
@@ -186,7 +257,7 @@ function choices(board,id,ctx){
  for(const from of SQUARES){
   const piece=board.get(from)
   if(piece?.color!==color||piece.type!==type)continue
-  const trial=load(board.fen())
+  const trial=load(board.fen(),board.walls)
   if(mask){
    trial.put({color,type:mask},from)
    for(const m of trial.moves({square:from,verbose:true})){
@@ -201,7 +272,7 @@ function choices(board,id,ctx){
     const to=file+(Number(from[1])+(color==='w'?1:-1))
     if(enemy?.type!=='p'||enemy.color===color||board.get(to))continue
     // Model the passed pawn as a diagonal capture for king safety and promotion.
-    const test=load(board.fen())
+    const test=load(board.fen(),board.walls)
     test.remove(victim)
     test.put(enemy,to)
     for(const m of test.moves({square:from,verbose:true})){
@@ -215,32 +286,38 @@ function choices(board,id,ctx){
 // Moves chess itself has no name for are set down by hand.
 function place(board,m){
  if(m.swap||m.bounce){
-  const next=load(board.fen()),a=next.get(m.from),b=next.get(m.to)
+  const next=load(board.fen(),board.walls),a=next.get(m.from),b=next.get(m.to)
   if(m.bounce)next.remove(m.victim||m.to)
   else{next.remove(m.from);next.remove(m.to);next.put(a,m.to);next.put(b,m.from)}
   return passed(next,true)
  }
- const next=load(board.fen()),piece=next.get(m.from),color=piece.color
+ const next=load(board.fen(),board.walls),piece=next.get(m.from),color=piece.color
  const taken=next.get(m.to)||(piece.type==='p'&&m.from[0]!==m.to[0]&&next.get(m.to[0]+m.from[1]))
  if(piece.type==='p'&&m.from[0]!==m.to[0]&&!next.get(m.to))next.remove(m.to[0]+m.from[1])
  next.remove(m.from);next.remove(m.to)
  if(m.rook){next.remove(m.rook.from);next.put({type:'r',color},m.rook.to)}
  next.put({color,type:m.promotion||piece.type},m.to)
  const f=next.fen().split(' ')
- return load([f[0],color==='w'?'b':'w',f[2],'-',taken||piece.type==='p'?0:Number(f[4])+1,Number(f[5])+(color==='b')].join(' '))
+ return load([f[0],color==='w'?'b':'w',f[2],'-',taken||piece.type==='p'?0:Number(f[4])+1,Number(f[5])+(color==='b')].join(' '),board.walls)
 }
 // The same position with the other side to play.
 export function passed(board,reset){
  const f=board.fen().split(' ')
  if(reset)f[4]=-1
- return load([f[0],f[1]==='w'?'b':'w',f[2],'-',Number(f[4])+1,Number(f[5])+(f[1]==='b')].join(' '))
+ return load([f[0],f[1]==='w'?'b':'w',f[2],'-',Number(f[4])+1,Number(f[5])+(f[1]==='b')].join(' '),board.walls)
 }
 export function resolve(board,m){
+ const next=settle(board,m)
+ if(!m.exit)return next
+ next.put(next.remove(m.to),m.exit)
+ return load(next.fen(),board.walls)
+}
+function settle(board,m){
  if(m.bold)return place(board,m)
- const next=load(board.fen()),piece=next.get(m.from)
+ const next=load(board.fen(),board.walls),piece=next.get(m.from)
  if(m.mask)next.put({...piece,type:m.mask},m.from)
  if(m.victim)next.put(next.remove(m.victim),m.to)
  next.move({from:m.from,to:m.to,promotion:m.promotion})
  if(m.mask)next.put(piece,m.to)
- return load(next.fen())
+ return load(next.fen(),board.walls)
 }

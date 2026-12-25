@@ -2170,6 +2170,11 @@ class Chess {
             this._epSquare = EMPTY;
         }
     }
+    // Squares nothing may enter or slide across. Used by the Arcana Black Hole; empty in ordinary chess.
+    wall(squares) {
+        this.walls = squares?.length ? [...squares] : undefined;
+        this._walls = this.walls && new Set(this.walls.map((s) => Ox88[s]));
+    }
     _attacked(color, square, verbose) {
         const attackers = [];
         for (let i = Ox88.a8; i <= Ox88.h1; i++) {
@@ -2216,7 +2221,7 @@ class Chess {
                 let j = i + offset;
                 let blocked = false;
                 while (j !== square) {
-                    if (this._board[j] != null) {
+                    if (this._board[j] != null || this._walls?.has(j)) {
                         blocked = true;
                         break;
                     }
@@ -2357,6 +2362,7 @@ class Chess {
         const moves = [];
         const us = this._turn;
         const them = swapColor(us);
+        const shut = (i) => !!this._board[i] || !!this._walls?.has(i);
         let firstSquare = Ox88.a8;
         let lastSquare = Ox88.h1;
         let singleSquare = false;
@@ -2388,11 +2394,11 @@ class Chess {
                     continue;
                 // single square, non-capturing
                 to = from + PAWN_OFFSETS[us][0];
-                if (!this._board[to]) {
+                if (!shut(to)) {
                     addMove(moves, us, from, to, PAWN);
                     // double square
                     to = from + PAWN_OFFSETS[us][1];
-                    if (SECOND_RANK[us] === rank(from) && !this._board[to]) {
+                    if (SECOND_RANK[us] === rank(from) && !shut(to)) {
                         addMove(moves, us, from, to, PAWN, undefined, BITS.BIG_PAWN);
                     }
                 }
@@ -2404,7 +2410,7 @@ class Chess {
                     if (this._board[to]?.color === them) {
                         addMove(moves, us, from, to, PAWN, this._board[to].type, BITS.CAPTURE);
                     }
-                    else if (to === this._epSquare) {
+                    else if (to === this._epSquare && !shut(to)) {
                         addMove(moves, us, from, to, PAWN, PAWN, BITS.EP_CAPTURE);
                     }
                 }
@@ -2417,7 +2423,7 @@ class Chess {
                     to = from;
                     while (true) {
                         to += offset;
-                        if (to & 0x88)
+                        if (to & 0x88 || this._walls?.has(to))
                             break;
                         if (!this._board[to]) {
                             addMove(moves, us, from, to, type);
@@ -2447,8 +2453,8 @@ class Chess {
                 if (this._castling[us] & BITS.KSIDE_CASTLE) {
                     const castlingFrom = this._kings[us];
                     const castlingTo = castlingFrom + 2;
-                    if (!this._board[castlingFrom + 1] &&
-                        !this._board[castlingTo] &&
+                    if (!shut(castlingFrom + 1) &&
+                        !shut(castlingTo) &&
                         !this._attacked(them, this._kings[us]) &&
                         !this._attacked(them, castlingFrom + 1) &&
                         !this._attacked(them, castlingTo)) {
@@ -2459,9 +2465,9 @@ class Chess {
                 if (this._castling[us] & BITS.QSIDE_CASTLE) {
                     const castlingFrom = this._kings[us];
                     const castlingTo = castlingFrom - 2;
-                    if (!this._board[castlingFrom - 1] &&
-                        !this._board[castlingFrom - 2] &&
-                        !this._board[castlingFrom - 3] &&
+                    if (!shut(castlingFrom - 1) &&
+                        !shut(castlingFrom - 2) &&
+                        !shut(castlingFrom - 3) &&
                         !this._attacked(them, this._kings[us]) &&
                         !this._attacked(them, castlingFrom - 1) &&
                         !this._attacked(them, castlingTo)) {

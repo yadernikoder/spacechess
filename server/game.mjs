@@ -1,5 +1,5 @@
 import {Chess} from '../chess.js'
-import {initial,publicArc,playArc} from './arcana.mjs'
+import {initial,publicArc,playArc,expire} from './arcana.mjs'
 import {COIN,TOSS} from '../src/cards.mjs'
 export async function handleGame(db,id,body){
  const {action,code,ply,move,cheats,casual,profile,seconds}=body
@@ -43,8 +43,13 @@ export async function handleGame(db,id,body){
  await db.prepare('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires').bind('emote:'+code+':'+side,stamp,at+6000).run()
  return Response.json({ok:true})
  }
- const now=Date.now(),turn=s.moves.length%2?'b':'w',t=s.clock
- const elapsed=t?.start?Math.max(0,now-t.start):0
+ const now=Date.now(),t=s.clock
+ let turn=s.moves.length%2?'b':'w',elapsed=t?.start?Math.max(0,now-t.start):0
+ // Either player's request is enough to notice that a Bullet turn has run out.
+ if(s.arc&&s.b&&!s.end&&!(t?.start&&elapsed>=t[turn])&&expire(s,now)){
+ if(t?.start){t[turn]=Math.max(0,t[turn]-elapsed);t.start=s.end?0:now}
+ turn=s.moves.length%2?'b':'w';elapsed=0;changed=true
+ }
  const timeout=t?.start&&elapsed>=t[turn]&&!s.end
  if(timeout||action==='move'||action==='resign'){
  if(!s.b||s.end||(!timeout&&s.moves.length!==ply))return error('Game changed. Try again.')
