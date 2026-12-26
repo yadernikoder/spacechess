@@ -1,6 +1,7 @@
 import {lay as setTable,kin,made,mate,shore,ALL,xy,SIDES,FULL,HOME,setup,moves,plain,resolve,eaten,usable,aims,between,rebirth,chooses,mirrored,inCheck,kingOf,attacked,table,dues,stumble,depth,look,targets,blast,quad,queenOf,hollow,castable,prowl,tie3,seam3} from '../src/trio.mjs'
 import {judge} from './trio-bot.mjs'
 import {accuracy,book,call,stakes,cardWorth,mark} from '../src/cardsman.mjs'
+import {ROT} from '../src/cards.mjs'
 import {has,held,sinks,cracks,dayCard,under,parts,payOf,giftOf,rollPrice,askPrice,betGoal,betPays,PAY,SPAN,CASH,MELT,LIGHTNING,WALL,ZOMBIE,agenda,spans,CHECKS,MONEY,INFINITE,SPINNING,BOUNTY,allowed,HAGGLE,ARRIVE,RAISE,GAVEL,HURRY,RUN,STAKES,BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT,OPENED,POTATO,BLIND,FLIP,MUDDLE,COPY,WHEEL,SHRINK,DECOY,BOMB,YEET,SWAP,duo,extensions,deck,volley,isSpell,isFake,disguise,secret,aimed,REDO,TIMER,FISH,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,HOLE,ARMOR,PEEK,REBORN} from '../src/cards.mjs'
 const any=l=>l[Math.floor(Math.random()*l.length)]
 const pool=(a,hand)=>[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!a.timed||hand.some(v=>look(v)===id)&&id!==DOUBLE?[]:id<7||id===DOUBLE?[id,id]:[id]).flatMap(id=>id===dayCard()?[id,id]:[id])
@@ -232,7 +233,14 @@ function wheel(a,next){
 // The dead walk after their master's move. What they eat of the others gets up as his.
 function shamble(a,side){
  if(a.alive.includes(side))for(const z of (a.zombies||[]).filter(z=>z.side===side)){
-  const from=z.square,p=a.board[from];if(p?.[0]!==side||(a.ice||[]).some(v=>v.square===from))continue
+  const from=z.square,p=a.board[from];if(p?.[0]!==side)continue
+  // Three moves long he holds together. Only where he covers a check on his own king he has to stay a little longer.
+  z.left??=ROT
+  if(z.left<1){
+   const bd={...a.board};delete bd[from];const k=kingOf(bd,side)
+   if(k&&!attacked(bd,table(a,side).walls,k,a.alive.filter(c=>!kin(c,side)))){a.board=bd;perish(a,from,p);a.home=a.home.filter(s=>s!==from);a.bombs=(a.bombs||[]).filter(b=>b.ground||b.square!==from);a.dust={n:++a.n,square:from,piece:p};continue}
+  }else z.left--
+  if((a.ice||[]).some(v=>v.square===from))continue
   const foes=a.alive.filter(c=>!kin(c,side)),list=prowl(a,from).map(to=>{
    const bd={...a.board},prey=bd[to],fake=(a.decoys||[]).some(d=>d.square===to),o={to,prey,fake};delete bd[from];bd[to]=side+(p[1]==='p'&&made(side,to)?'q':p[1])
    if(prey&&!kin(prey[0],side)&&!fake){let t=prey[1],s=from;if(t==='p'&&made(side,s))t='q';if(t==='p'&&depth(side,s)<2)s=ALL.find(q=>!bd[q]&&!(a.holes||[]).some(h=>h.square===q)&&depth(side,q)===2&&(side==='r'||side==='y'?q[0]===from[0]:xy(q)[1]===xy(from)[1]));if(s){bd[s]=side+t;o.rise={square:s,type:t}}}
@@ -561,7 +569,7 @@ function cast(a,side,body,held,hand,acted){
  if(id===HOLE){for(const q of is(HOLE,HOLE)?quad(square):[square])put('holes',{square:q,side,left:3});a.cast.square=square}
  if(id===PORTAL){put('portals',{squares:[...squares],side,left:3});a.cast.squares=[...squares];a.cast.square=squares[0];if(is(PORTAL,BOMB))put('bombs',{square:squares[1],fuse:2,by:side,ground:true})}
  if(id===WALL){for(const q of squares)put('holes',{square:q,side,left:3,wall:true});a.cast.squares=[...squares];a.cast.square=squares[0]}
- if(id===ZOMBIE){put('zombies',{square,side});a.cast.square=square}
+ if(id===ZOMBIE){put('zombies',{square,side,left:ROT});a.cast.square=square}
  if(id===LIGHTNING){
   const p=a.board[square],decoy=(a.decoys||[]).some(d=>d.square===square);a.board={...a.board};delete a.board[square];Object.assign(a.cast,{square,was:p});a.home=a.home.filter(s=>s!==square)
   if(decoy)a.decoys=a.decoys.filter(d=>d.square!==square);else perish(a,square,p)

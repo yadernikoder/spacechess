@@ -80,7 +80,7 @@ export function plan(arc,side,{ms=500,deepest=30,spells=true,margin=0,must}={}){
    if(id===MIRROR){extras.push({body,must:chosen,base:hold(c.hands[side].at(-1),n)-pay});continue}
    if(id===BOMB&&ids.length<2){const s=body.square;let sum=0;for(let y=-1;y<2;y++)for(let x=-1;x<2;x++){const q=String.fromCharCode(s.charCodeAt(0)+x)+(Number(s[1])+y),p=/^[a-h][1-8]$/.test(q)&&b.get(q);if(p&&p.type!=='k')sum+=value(b,q)*(p.color===foe?1:-1)}extras.push({body,must:chosen,base:sum*.3-pay});continue}
    if(id===GHOST&&ids.length<2){extras.push({body,must:chosen,base:14+value(b,body.square)*.03-pay*.4});continue}
-   if(id===ZOMBIE){extras.push({body,must:chosen,base:45-Math.abs(value(b,body.square)-320)*.2-pay*.5});continue}
+   if(id===ZOMBIE){extras.push({body,must:chosen,base:115-value(b,body.square)*.55-pay*.5});continue}
    if(id===DECOY)base+=18
    if(c.bombs?.length)base+=dread(nb,c,foe)
    if(brink)base+=shaky(nb)
@@ -206,7 +206,7 @@ export function balance(arc,viewer,ms=LIMIT()){
    const offer=arc.offer?.[c];if(offer)own+=Math.max(0,moneyWorth((arc.coins?.[c]||0)+payOf(offer,hands[c].length))-moneyWorth(arc.coins?.[c]||0)-toll({...arc,rule:{[c]:{...offer,left:5}}},c,b)-40)
   }
   // The dead walk on their own, the unseen are hard to answer, and a stopped clock helps nobody.
-  own+=(arc.zombies||[]).filter(z=>z.side===c).length*45+(arc.ghost?.side===c?14:0)+(arc.veil&&arc.veil.side!==c?6:0)+(arc.gift===c?170:0)
+  own+=(arc.zombies||[]).filter(z=>z.side===c).reduce((n,z)=>n+[25,60,85,115][Math.min(3,z.left??3)]-value(b,z.square)*[1,.9,.75,.55][Math.min(3,z.left??3)],0)+(arc.ghost?.side===c?14:0)+(arc.veil&&arc.veil.side!==c?6:0)+(arc.gift===c?170:0)
   v+=c==='w'?own:-own
  }
  if(arc.bombs?.length)v+=dread(b,arc,'b')

@@ -3,6 +3,8 @@ import {Piece} from './art'
 import {calm} from './spells'
 import {Back,Face} from './Card'
 import {Bomb} from './Rules'
+import {Mark} from './motion'
+import {marks as signs,tints} from './Memes'
 // A tiny silent film on a 5 by 5 board. Each frame says where everybody stands and what lies on the squares.
 export const useFilm=(frames,live)=>{
  const last=frames.length-1,[k,roll]=useState(calm()?last:0)
@@ -19,6 +21,7 @@ export function Board({men,f}){
   {Array.from({length:25},(_,i)=>{const x=i%5,y=i/5|0;return <i key={i} className={((x+y)%2?'dim':'')+(has(f.marks,x,y)?' hit':'')+(has(f.gates,x,y)?' gate'+(f.gates[1][0]===x&&f.gates[1][1]===y?' far':'')+(f.own?' own':''):'')+(has(f.hole,x,y)?' pit':'')+(has(f.wall,x,y)?' brick':'')+(has(f.boom,x,y)?' boom':'')}>{has(f.bomb,x,y)&&<Bomb/>}</i>})}
   {Object.entries(men).map(([id,[type,color]])=>{const p=f.at[id];return <b key={id} className={(p?'':'gone')+(f.warp===id?' warp':'')+(f.shake===id?' shake':'')+(f.ice===id?' iced':'')+(f.armor===id?' armed':'')+(f.gold===id?' gold':'')+(f.ghost===id||f.fake?.includes(id)?' faded':'')+(f.tiny===id?' tiny':'')+(f.rot?.includes(id)?' rot':'')} style={p&&{transform:`translate(${p[0]*100}%,${p[1]*100}%)`}}><Piece p={{type,color}}/></b>})}
   {f.tag&&<strong>{f.tag}</strong>}
+  {f.badge&&<u className="demoBadge" style={{left:(f.badge[0]>3?f.badge[0]*20-7:f.badge[0]*20+13)+'%',top:Math.max(1,f.badge[1]*20-6)+'%',color:tints[f.badge[2]]}}><Mark grade={f.badge[2]} marks={signs}/></u>}
   {f.no&&<em style={{left:f.no[0]*20+'%',top:f.no[1]*20+'%'}}>✕</em>}
  </span>
 }
@@ -102,4 +105,20 @@ export const films={
  30:(()=>{const s={n:[2,4],r:[2,0]};return solo({n:['n','w'],r:['r','b']},s,{at:s,armor:'n'},{at:{n:[2,4],r:[2,3]},armor:'n'},{at:{n:[2,4],r:[2,3]},armor:'n',shake:'r',no:[2,3],ms:1600})})(),
  31:swapCards({h1:3,h2:5},hers,{at:{h1:hers.h1,h2:[2.5,.45]},ms:2000},{at:hers,ms:900}),
  32:solo({n:['n','w'],r:['r','b'],p:['p','w']},{n:[2,2],r:[2,0]},{at:{r:[2,2]},ms:900},{at:{r:[2,2]},marks:[[2,2]]},{at:{p:[2,2]},ms:1800})
+}
+
+// One move each, and what it is called.
+const rated=(name,men,at,to,...rest)=>({men,frames:[{at,ms:1000},{at:{...at,...to},badge:[...Object.values(to)[0],name],ms:rest.length?1300:1900},...rest.map(f=>({ms:1000,...f}))]})
+export const gradeFilms={
+ Brilliant:rated('Brilliant',{n:['n','w'],r:['r','w'],p:['p','b'],q:['q','b']},{n:[3,4],r:[1,4],p:[1,1],q:[1,0]},{n:[2,2]},{at:{r:[1,4],p:[2,2],q:[1,0]}},{at:{r:[1,0],p:[2,2]},ms:1700}),
+ Great:rated('Great',{k:['k','w'],b:['b','w'],r:['r','b']},{k:[2,4],b:[4,3],r:[2,0]},{b:[2,1]}),
+ Best:(()=>{const s={r:[1,4],p:[3,2]};return {men:{r:['r','w'],q:['q','b'],p:['p','b']},frames:[{at:{...s,q:[1,1]},ms:1000},{at:{...s,r:[1,1]},badge:[1,1,'Best'],ms:1900}]}})(),
+ Excellent:rated('Excellent',{b:['b','w'],k:['k','w'],p:['p','b']},{b:[0,4],k:[3,4],p:[3,0]},{b:[2,2]}),
+ Good:rated('Good',{p:['p','w'],k:['k','w'],n:['n','b']},{p:[2,3],k:[3,4],n:[1,0]},{p:[2,2]}),
+ Forced:rated('Forced',{k:['k','w'],r:['r','b'],q:['p','b']},{k:[0,4],r:[1,0],q:[3,1]},{k:[0,3]}),
+ Tricky:rated('Tricky',{p:['p','w'],r:['r','w'],q:['q','b']},{p:[3,3],r:[0,2],q:[3,0]},{p:[3,2]},{at:{q:[3,2],r:[0,2]}},{at:{r:[3,2]},ms:1700}),
+ Miss:rated('Miss',{p:['p','w'],r:['r','w'],q:['q','b']},{p:[4,3],r:[1,4],q:[1,1]},{p:[4,2]},{at:{p:[4,2],r:[1,4],q:[2,2]},ms:1500}),
+ Inaccuracy:rated('Inaccuracy',{n:['n','w'],k:['k','w'],p:['p','b']},{n:[2,2],k:[2,4],p:[2,0]},{n:[0,3]}),
+ Mistake:rated('Mistake',{b:['b','w'],p:['p','w'],r:['r','b']},{b:[2,4],p:[3,3],r:[3,0]},{b:[0,2]},{at:{b:[0,2],r:[3,3]},ms:1500}),
+ Blunder:rated('Blunder',{q:['q','w'],p:['p','b'],k:['k','b']},{q:[2,4],p:[1,0],k:[4,0]},{q:[2,1]},{at:{p:[2,1],k:[4,0]},ms:1700})
 }

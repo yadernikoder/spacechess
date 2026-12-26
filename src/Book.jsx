@@ -2,7 +2,9 @@ import {Fragment,useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {ChevronLeft,ChevronRight,X} from 'lucide-react'
 import {ARMOR,BOOMERANG,COIN,DOUBLE,EQUALS,FISH,FROZEN,GOLDEN,HOLE,PORTAL,PRESIDENT,SNIPER,SHRINK,DECOY,YEET,BOMB,GHOST,FAKE,YOINK,SWAP,FRIENDLY,REBORN,TIMER,deck} from './cards.mjs'
-import {Stage,borrow,films,thrown,volleyFilm,useFilm} from './Demo'
+import {Stage,borrow,films,gradeFilms,thrown,volleyFilm,useFilm} from './Demo'
+import {Mark} from './motion'
+import {marks,tints} from './Memes'
 import {Face,hues} from './Card'
 import {calm} from './spells'
 import {sfx} from './sfx'
@@ -55,14 +57,25 @@ const combos=[
  ...chains.sort((a,b)=>rank(a)-rank(b)).map(ids=>({ids,then:true,film:borrow(ids.length,deck[ids[0]][1],deck[ids.at(-1)][2]),text:tell(ids)}))
 ]
 const even=list=>list.length%2?[...list,null]:list
+const grades=Object.entries({
+ Brilliant:'You give up a piece and come out ahead.',Great:'The only move that holds everything together.',Best:'Nothing else was stronger.',Excellent:'Almost as good as the best one.',
+ Good:'Fine, but there was something better.',Forced:'There was no other move.',Tricky:'A trap. If he takes, he regrets it.',Miss:'One move was winning. This was another one.',
+ Inaccuracy:'A bit worse than it had to be.',Mistake:'It costs you something.',Blunder:'It throws a lot away.'
+}).map(([grade,text])=>({grade,text,film:gradeFilms[grade]}))
 const books={
  cards:{title:'Arcana',label:'Book of cards',pages:split(order,4)},
  // An empty last page keeps the sheets even.
- combos:{title:'Combos',label:'Book of combos',pages:even(split(combos,2))}
+ combos:{title:'Combos',label:'Book of combos',pages:even(split(combos,2))},
+ ratings:{title:'Ratings',label:'Book of move ratings',pages:even(split(grades,2))}
 }
 const TURN=720
 const Moon=()=><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#e6bf86"><circle cx="60" cy="60" r="50" strokeWidth="2.5"/><circle cx="60" cy="60" r="42" strokeDasharray="2 6"/>{Array.from({length:16},(_,i)=><path key={i} d={i%2?'M60 14V5':'M60 16V-2'} strokeWidth="2" transform={'rotate('+i*22.5+' 60 60)'}/>)}</g><path d="M70 30A32 32 0 1 0 90 76A27 27 0 0 1 70 30" fill="#f3d5a4"/><path d="M82 38L85 47L94 50L85 53L82 62L79 53L70 50L79 47Z" fill="#fff"/></svg>
 const Links=()=><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#9fc4ee"><circle cx="60" cy="60" r="50" strokeWidth="2.5"/><circle cx="60" cy="60" r="42" strokeDasharray="2 6"/>{Array.from({length:16},(_,i)=><path key={i} d={i%2?'M60 14V5':'M60 16V-2'} strokeWidth="2" transform={'rotate('+i*22.5+' 60 60)'}/>)}</g>{[[-17,42,'#5a86c8'],[0,60,'#8fb6ea'],[17,78,'#e4f0ff']].map(([r,x,c])=><g key={x} transform={`rotate(${r} 60 92)`}><rect x="46" y="38" width="28" height="42" rx="4" fill={c} stroke="#14244a" strokeWidth="3"/><path d="M60 49L63 56L70 59L63 62L60 69L57 62L50 59L57 56Z" fill="#14244a"/></g>)}</svg>
+const Stars=()=><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#a9e0b4"><circle cx="60" cy="60" r="50" strokeWidth="2.5"/><circle cx="60" cy="60" r="42" strokeDasharray="2 6"/>{Array.from({length:16},(_,i)=><path key={i} d={i%2?'M60 14V5':'M60 16V-2'} strokeWidth="2" transform={'rotate('+i*22.5+' 60 60)'}/>)}</g><path d="M60 28L68.500 49L91 50.500L73.500 65L79 87L60 75L41 87L46.500 65L29 50.500L51.500 49Z" fill="#d9f5df"/></svg>
+const Rated=({live,look,grade,film,text})=>{
+ const f=useFilm(film.frames,live)
+ return <button className="tomeCard tomeCombo tomeRated" onClick={look}><span className="tomeRow"><span className="tomeGrade"><u style={{color:tints[grade]}}><Mark grade={grade} marks={marks}/></u><strong>{grade}</strong></span><Stage film={film} f={f}/></span><p>{text}</p></button>
+}
 const Entry=({live,look,ids,film,then,text,kind})=>{
  const f=useFilm(film.frames,live)
  return <button className={'tomeCard tomeCombo '+kind+' n'+ids.length} onClick={look}><span className="tomeRow"><span className="tomeSet">{ids.map((id,i)=><Fragment key={i}>{i>0&&<i aria-label={then?'then':'with'}>{then?'›':'+'}</i>}<span className={(f.lift>i?'picked':'')+(f.used?' used':'')}><Face id={id} color="w"/>{f.lift>i&&ids.length>1&&<b>{i+1}</b>}</span></Fragment>)}</span>
@@ -70,10 +83,10 @@ const Entry=({live,look,ids,film,then,text,kind})=>{
 }
 function Page({pages,n,look,live}){
  if(!pages[n])return <div className="tomePage"/>
- const single=!pages[n][0].ids
- return <div className="tomePage"><div className={single?'tomeGrid':'tomeRows'}>{pages[n].map(c=>single?<Entry key={c} kind="solo" ids={[c]} film={films[c]} text={deck[c][3]} {...{live,look}}/>:<Entry key={c.ids.join()} kind="chain" {...c} {...{live,look}}/>)}</div><small>{n+1}</small></div>
+ const single=typeof pages[n][0]==='number'
+ return <div className="tomePage"><div className={single?'tomeGrid':'tomeRows'}>{pages[n].map(c=>single?<Entry key={c} kind="solo" ids={[c]} film={films[c]} text={deck[c][3]} {...{live,look}}/>:c.grade?<Rated key={c.grade} {...c} {...{live,look}}/>:<Entry key={c.ids.join()} kind="chain" {...c} {...{live,look}}/>)}</div><small>{n+1}</small></div>
 }
-const Cover=({kind})=><div className={'tomeCover '+kind}>{kind==='cards'?<Moon/>:<Links/>}<b>{books[kind].title}</b></div>
+const Cover=({kind})=><div className={'tomeCover '+kind}>{kind==='cards'?<Moon/>:kind==='combos'?<Links/>:<Stars/>}<b>{books[kind].title}</b></div>
 // A book. Sheets turn around the spine: sheet 0 is the cover, and the ones before `at` lie on the left.
 function Book({kind,from,close}){
  const {label,pages}=books[kind]
@@ -134,7 +147,7 @@ function Book({kind,from,close}){
   <button className="tomeClose" aria-label="Close the book" onClick={e=>{e.stopPropagation();now.current.near?out():leave()}}><X/></button>
  </div>,document.body)
 }
-// Both books lie side by side until one is picked up.
+// The books lie side by side until one is picked up.
 export default function Shelf({close,seen}){
  const [kind,open]=useState(null),box=useRef()
  useEffect(()=>{if(!kind)box.current?.focus()},[kind])
@@ -147,7 +160,7 @@ export default function Shelf({close,seen}){
   return ()=>removeEventListener('keydown',key,true)
  },[kind])
  const leave=()=>{sfx('whoosh',0,.85);close()}
- if(kind)return <Book kind={kind} from={kind==='cards'?-1:1} close={()=>open(null)}/>
+ if(kind)return <Book kind={kind} from={{cards:-2,combos:0,ratings:2}[kind]} close={()=>open(null)}/>
  return createPortal(<div className="tome shelf" ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Books" onClick={leave}><div className="shelfRow">
   {Object.keys(books).map(k=><button key={k} aria-label={books[k].label} onPointerEnter={()=>sfx('click')} onClick={e=>{e.stopPropagation();open(k)}}><Cover kind={k}/></button>)}</div>
   <button className="tomeClose" aria-label="Close" onClick={leave}><X/></button></div>,document.body)

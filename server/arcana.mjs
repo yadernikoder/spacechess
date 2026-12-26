@@ -1,6 +1,7 @@
 import {Chess} from '../chess.js'
 import {balance,judge,TOP} from '../src/plan.mjs'
 import {accuracy,book,cardWorth,deals,mark} from '../src/cardsman.mjs'
+import {ROT} from '../src/cards.mjs'
 import {has,held,goal,sinks,cracks,rim,volley,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,extensions,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,spans,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,MELT,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,SHRINK,DECOY,BOMB,YEET,COPY,WHEEL,duo,castable,targets,edit,blast,quad,queenOf,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,GAVEL,RAISE,LIGHTNING,WALL,ZOMBIE,agenda,MODS,CHECKS,MONEY,INFINITE,SPINNING,tie,seam,BOUNTY,allowed,prowl,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
@@ -112,7 +113,14 @@ function wheel(a){
 // The dead walk after their master's move. What they eat of the enemy gets up as his.
 function shamble(a,side){
  for(const z of [...(a.zombies||[])].filter(z=>z.side===side)){
-  const board=at(a),foe=foeOf(side),p=board.get(z.square);if(p?.color!==side||a.ice?.square===z.square)continue
+  const board=at(a),foe=foeOf(side),p=board.get(z.square);if(p?.color!==side)continue
+  // Three moves long he holds together. Only in front of his own king, where he covers a check, he has to stay a little longer.
+  z.left??=ROT
+  if(z.left<1){
+   const b=edit(board,b=>b.remove(z.square)),k=b.board().flat().find(q=>q?.type==='k'&&q.color===side)?.square
+   if(k&&!b.isAttacked(k,foe)){const piece={type:p.type,color:side};a.fen=b.fen();a.bombs=(a.bombs||[]).filter(v=>v.ground||v.square!==z.square);swept(a,[{square:z.square,piece}]);a.dust={n:(a.dust?.n||0)+1,square:z.square,piece};continue}
+  }else z.left--
+  if(a.ice?.square===z.square)continue
   const from=z.square,shut=[...(a.portals||[]).flatMap(q=>q.squares),...[a.armor?.square,a.armor?.twin].filter(Boolean)],king=b=>b.board().flat().find(q=>q?.type==='k'&&q.color===side)?.square
   const after=o=>edit(board,b=>{
    const last=goal(side),fake=a.decoys?.some(d=>d.square===o.to);b.remove(from);b.remove(o.to);b.put({type:p.type==='p'&&o.to[1]===last?'q':p.type,color:side},o.to)
@@ -203,7 +211,7 @@ export function publicArc(s,side){
  const a=s.arc,foe=a.hands[foeOf(side)],dark=dim(a,side),{last,discard,cast}=a,hidden=cast&&cast.color!==side&&(secret(cast.id)||cast.quiet)&&!cast.bump&&!cast.fizz
  // The enemy's cards leave the server only when the host chose open hands. Secrets never do.
  const mine=a.rule?.[side],his=a.rule?.[foeOf(side)],bare=under(mine,OPENED),open=a.open?null:under(his,OPENED),plain=r=>r&&{...r,card:undefined}
- return {...context(a,side),lost:lost(a.fen.split(' ')[0]),duds:((dark?a.prior.decoys:a.decoys)||[]).map(d=>d.square),rev:a.rev||0,marks:a.marks,bare:a.bare,bar:s.evaluation?a.bar?.[side]:undefined,acc:s.end?{w:accuracy(a.acc?.w),b:accuracy(a.acc?.b)}:undefined,mod:a.mod,mods:a.mods,lurch:a.lurch,boon:a.boon,rot:a.zombies?.map(z=>z.square).filter(s=>s!==(a.ghost?.side!==side?a.ghost?.square:null)),coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine&&{...plain(mine),also:plain(mine.also)},bareSlot:bare?a.hands[side].indexOf(bare.card):undefined,leak:open&&foe.includes(open.card)?{slot:foe.indexOf(open.card),id:look(open.card)}:undefined,boom:a.boom,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.spins?.[side]),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),dim:dark||undefined,clear:a.clear?.side===side?a.clear.n:undefined,slip:a.slip&&{...a.slip,card:a.open||a.slip.side===side?look(a.slip.card):undefined},toll:a.toll&&(a.open||a.toll.side===side)?a.toll:undefined,last:dark||last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
+ return {...context(a,side),lost:lost(a.fen.split(' ')[0]),duds:((dark?a.prior.decoys:a.decoys)||[]).map(d=>d.square),rev:a.rev||0,marks:a.marks,bare:a.bare,bar:s.evaluation?a.bar?.[side]:undefined,acc:s.end?{w:accuracy(a.acc?.w),b:accuracy(a.acc?.b)}:undefined,mod:a.mod,mods:a.mods,lurch:a.lurch,dust:a.dust,boon:a.boon,rot:a.zombies?.map(z=>z.square).filter(s=>s!==(a.ghost?.side!==side?a.ghost?.square:null)),coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine&&{...plain(mine),also:plain(mine.also)},bareSlot:bare?a.hands[side].indexOf(bare.card):undefined,leak:open&&foe.includes(open.card)?{slot:foe.indexOf(open.card),id:look(open.card)}:undefined,boom:a.boom,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.spins?.[side]),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),dim:dark||undefined,clear:a.clear?.side===side?a.clear.n:undefined,slip:a.slip&&{...a.slip,card:a.open||a.slip.side===side?look(a.slip.card):undefined},toll:a.toll&&(a.open||a.toll.side===side)?a.toll:undefined,last:dark||last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
   sold:a.sold,stir:a.stir,market:a.market&&{...a.market,cards:a.market.cards.map(c=>c.mystery&&c.sold!==side?{...c,id:-1}:c),...(a.market.bids?{times:{w:0,b:0,...a.market.times}}:{}),ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],drawn:a.market?undefined:a.drawn?.[side],
   round:Math.min(a.moved?.w||0,a.moved?.b||0),edge:a.holes?.some(h=>h.edge)?a.edge:0,fall:a.fall,crack:cracks(Math.min(a.moved?.w||0,a.moved?.b||0)),rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color,grade:cast.grade}:cast,ply:s.moves.length}
 }
@@ -800,7 +808,7 @@ function act(s,side,body){
    }
   }
   if(id===WALL){a.holes=[...(a.holes||[]),...body.squares.map(square=>({square,side,left:3,wall:true}))];Object.assign(a.cast,{square:body.squares[0],squares:[...body.squares]});finish(s,at(a))}
-  if(id===ZOMBIE){a.zombies=[...(a.zombies||[]),{square:body.square,side}];a.cast.square=body.square;finish(s,at(a))}
+  if(id===ZOMBIE){a.zombies=[...(a.zombies||[]),{square:body.square,side,left:ROT}];a.cast.square=body.square;finish(s,at(a))}
   if(id===ARMOR){a.armor={square:body.square,side};a.cast.square=body.square}
   if(id===HOLE){a.holes=[...(a.holes||[]),...(is(HOLE,HOLE)?quad(body.square):[body.square]).map(square=>({square,side,left:3}))];a.cast.square=body.square;finish(s,at(a))}
   if(id===PORTAL){a.portals=[...(a.portals||[]),{squares:[...body.squares],side,left:3}];Object.assign(a.cast,{square:body.squares[0],squares:[...body.squares]});if(is(PORTAL,BOMB))a.bombs=[...(a.bombs||[]),{square:body.squares[1],fuse:2,by:side,ground:true}]}

@@ -30,7 +30,7 @@ function spell(v,side,hand){
  if(has(FROZEN)>=0)return {use:has(FROZEN),square:aims(v,side,FROZEN).sort((x,y)=>price(y)-price(x))[0]}
  if(has(GHOST)>=0)return {use:has(GHOST),square:aims(v,side,GHOST).sort((x,y)=>depth(side,y)-depth(side,x))[0]}
  if(has(REBORN)>=0)return {use:has(REBORN),square:aims(v,side,REBORN)[0]}
- if(has(ZOMBIE)>=0&&Math.random()<.6)return {use:has(ZOMBIE),square:aims(v,side,ZOMBIE).sort((x,y)=>Math.abs(price(x)-3)-Math.abs(price(y)-3)||Math.random()-.5)[0]}
+ if(has(ZOMBIE)>=0&&Math.random()<.6)return {use:has(ZOMBIE),square:aims(v,side,ZOMBIE).sort((x,y)=>price(x)-price(y)||Math.random()-.5)[0]}
  if(has(WALL)>=0&&Math.random()<.5){const x=any(aims(v,side,WALL)),y=any(aims(v,side,WALL,x));if(y)return {use:has(WALL),squares:[x,y]}}
  if(has(HOLE)>=0&&Math.random()<.5)return {use:has(HOLE),square:any(aims(v,side,HOLE))}
  if(has(PORTAL)>=0&&Math.random()<.5){const x=any(aims(v,side,PORTAL)),y=any(aims(v,side,PORTAL,x));if(y)return {use:has(PORTAL),squares:[x,y]}}

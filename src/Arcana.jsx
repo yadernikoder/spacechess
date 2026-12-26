@@ -426,6 +426,8 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  },[castN])
  // The dead walk once their master's own move is done.
  const [bolt,storm]=useState(null);useEffect(()=>{if(!bolt)return;const t=setTimeout(()=>storm(null),900);return ()=>clearTimeout(t)},[bolt])
+ const decayed=raw.dust,gone3=useRef(decayed?.n||0)
+ useEffect(()=>{if(!decayed||decayed.n<=gone3.current)return;gone3.current=decayed.n;const p=spot(decayed.square,.3);sfx('poof',0,.6);if(calm())return;burst(p.x,p.y,'#9be04f',70,340);dust(p.x,p.y,'#4f6a2c',46)},[decayed?.n])
  const lurch=raw.lurch,walked=useRef(lurch?.n||0)
  useLayoutEffect(()=>{
   if(!lurch||lurch.n<=walked.current)return;walked.current=lurch.n;if(calm())return
