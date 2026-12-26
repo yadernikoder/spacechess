@@ -16,4 +16,8 @@ const F='r3k2r/pp3ppp/8/8/8/2N5/PPP2PPP/R3K2R w KQkq - 0 1'
  for(const w of [[C.SHRINK],[C.LIGHTNING],[C.SNIPER,2]])for(const [a,b] of [['e2','e4'],['d2','d4']])if(poor(go(O,w,a,b)))bad++
  for(const w of [[C.SHRINK],[C.LIGHTNING],[C.SNIPER]])for(const [a,b] of [['b1','c3'],['g1','f3']]){if(poor(go(K,w,a,b)))bad++;if(poor(go(Q,w,'d1','g4')))awful++;if(poor(go(K,w,'d1','g4')))awful++}
  console.log('kept cards: called bad',bad,'of 12, real mistakes seen',awful,'of 12');assert(bad<5&&awful>9)}
+// A knight given away so that a pawn leaves its column and Lightning finds the rook behind it. Without the card it is just a lost knight.
+{const go=(fen,w,from,to)=>{const s=T(fen,w);assert.equal(playArc(s,'w',{slots:[],move:{from,to}}),undefined);return s.arc.last.grade},R=[['4r1k1/ppp1p1pp/8/3N4/8/8/PPP2PPP/R5K1 w - - 0 1','d5','f6'],['3qr1k1/p3pppp/2p5/1p6/4N3/3B4/PPP2PPP/R2Q2K1 w - - 0 1','e4','d6']]
+ const lure=R.map(([f,a,b])=>go(f,[C.LIGHTNING],a,b)),bare=R.map(([f,a,b])=>go(f,[2],a,b)),loose=go('rnbqkbnr/ppp1pppp/8/3p4/8/2N5/PPPPPPPP/R1BQKBNR w KQkq - 0 1',[C.LIGHTNING],'c3','e4');console.log('lure',lure,'no card',bare,'loose',loose)
+ assert(lure.includes('Brilliant'));assert(bare.every(g=>['Blunder','Mistake'].includes(g)));assert.notEqual(loose,'Brilliant')}
 console.log('Ratings passed')

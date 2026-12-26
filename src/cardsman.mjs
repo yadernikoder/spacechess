@@ -23,7 +23,7 @@ export function estate(arc,side){return handWorth(arc.hands[side])+moneyWorth(ar
 // Winning chances from 0 to 100. A pawn matters less to somebody who is still learning.
 export const chance=(cp,elo=2000)=>50+50*(2/(1+Math.exp(-.00368208*(.68+.32*Math.max(0,Math.min(1,(elo-400)/1600)))*Math.max(-1500,Math.min(1500,cp))))-1)
 // What a decision is called, by the share of the winning chances it gave away.
-export function call(best,mine,{second=mine,elo,gift=false,taken=false,slipped=false}={}){
+export function call(best,mine,{second=mine,elo,slack=2,gift=false,taken=false,slipped=false}={}){
  const p=v=>chance(v,elo),lost=p(best)-p(mine),mate=v=>v>=20000
  // A mate that was there: found, found the long way, or let go.
  const steps=v=>Math.ceil((30000-v)/2)
@@ -33,7 +33,7 @@ export function call(best,mine,{second=mine,elo,gift=false,taken=false,slipped=f
  }
  // Lost anyway: holding out longest is the best there is.
  if(best<-20000&&mine<best-1)return mine<best-5?'Inaccuracy':'Good'
- if(gift&&lost<=2&&second<700&&mine>-50)return 'Brilliant'
+ if(gift&&lost<=slack&&second<700&&mine>-50)return 'Brilliant'
  // Far ahead or far behind the chances hardly change any more, so there the points themselves count.
  const wide=mate(best)||best<-20000?0:best-mine
  if(lost<.4&&wide<45)return p(best)-p(second)>=12&&p(second)<70&&!taken?'Great':'Best'
