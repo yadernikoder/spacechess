@@ -1,5 +1,5 @@
-// Christmas: one card in five comes with snow on it. Whoever plays it gets snowflakes, and that is all it does.
-export const CHANCE=.2,FLAKES=5
+// Christmas: one card in ten comes with snow on it. Whoever plays it gets snowflakes, and that is all it does.
+export const CHANCE=.1,FLAKES=5
 const secure=()=>crypto.getRandomValues(new Uint32Array(1))[0]/2**32
 const less=(list,gone)=>{const rest=[...list];for(const id of gone){const i=rest.indexOf(id);if(i>=0)rest.splice(i,1)}return rest}
 // s.snow[side] lists the snowy cards in that hand. Compares the hands before and after, pays for what was played and lets it snow on what is new.
