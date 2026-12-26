@@ -17,7 +17,10 @@ export function map(wrap){
 const PLACE=Array.from({length:7},(_,t)=>Int16Array.from({length:64},(_,s)=>{const x=s%8,y=s>>3,mid=3.5-Math.max(Math.abs(x-3.5),Math.abs(y-3.5)),up=6-y;return t===1?up*up*2+(x>1&&x<6?up*4:0)+(x>2&&x<5&&up>1?10:0):t===2?mid*14-(y===7?14:0)-(x===0||x===7?8:0):t===3?mid*9-(y===7?12:0):t===4?(y===1?18:0)+(x>2&&x<5?6:0):t===5?mid*3:t===6?(y===7?(x===6||x===2?28:x===7||x===1||x===0?18:0):-mid*10-14):0}))
 const LATE=Int16Array.from({length:64},(_,s)=>{const x=s%8,y=s>>3;return (3.5-Math.max(Math.abs(x-3.5),Math.abs(y-3.5)))*16-10})
 // --- the table being looked at
-const B=new Int8Array(64),SHUT=new Uint8Array(64),DUD=new Uint8Array(64),GATE=new Int8Array(64).fill(-1),KING=[-1,-1]
+const B=new Int8Array(64),DUD=new Uint8Array(64),KING=[-1,-1]
+// Holes, walls and portals wear off. There is one layer for every move ahead until the last of them is gone.
+const DEPTHS=12,HOLES=Array.from({length:DEPTHS},()=>new Uint8Array(64)),DOORS=Array.from({length:DEPTHS},()=>new Int8Array(64).fill(-1));let SHUT=HOLES[0],GATE=DOORS[0],FADE=0
+const layer=ply=>{const k=ply<DEPTHS?ply:DEPTHS-1;SHUT=HOLES[k];GATE=DOORS[k]}
 let M=map(0),LEND=[[],[]],USED=[0,0],GATES=false,PAY=0,ZAP=0,ICE=-1,SAFE=-1,ICEPLY=-1,SAFEPLY=-1,SUNK=0,FREE=false,RULE=[null,null],START=0,RULED=0
 let nodes=0,stop=false,ends=0,budget=Infinity,h1=0,h2=0,salt=0,twice=false
 const Z=n=>Int32Array.from({length:n},()=>(Math.random()*4294967296)|0),za=Z(64*16),zb=Z(64*16),zu=Z(128),zv=Z(128),zs=[(Math.random()*1e9)|0,(Math.random()*1e9)|0]
@@ -39,7 +42,7 @@ function obey(q,side,ply,prey){
  return N
 }
 function load(at){
- B.set(at.b);SHUT.set(at.shut);DUD.set(at.dud);GATES=!!at.gate;if(at.gate)GATE.set(at.gate);M=map(at.wrap);LEND=at.lend;USED=[0,0];PAY=at.pay;ZAP=at.zap;SUNK=at.sunk||0;FREE=!!at.free;RULE=at.rules||[null,null];ICE=at.ice;SAFE=at.safe;h1=h2=0;KING[0]=KING[1]=-1
+ B.set(at.b);layer(0);SHUT.set(at.shut);DUD.set(at.dud);GATES=!!at.gate;if(at.gate)GATE.set(at.gate);M=map(at.wrap);LEND=at.lend;USED=[0,0];PAY=at.pay;ZAP=at.zap;SUNK=at.sunk||0;FREE=!!at.free;RULE=at.rules||[null,null];ICE=at.ice;SAFE=at.safe;h1=h2=0;KING[0]=KING[1]=-1
  let salt1=at.wrap*7919+(PAY?31337:0)+(ZAP?7331:0);for(let s=0;s<64;s++){if(B[s]){xor(s,B[s]);if(B[s]===6)KING[0]=s;if(B[s]===-6)KING[1]=s}salt1=Math.imul(salt1^(SHUT[s]*3+DUD[s]*17+(GATES?GATE[s]+1:0)*101+s),16777619)}
  for(const c of [0,1])for(const l of LEND[c])salt1=Math.imul(salt1^(l.a*64+l.b*8+c+1),16777619)
  h1^=salt1;h2^=Math.imul(salt1,40503)
@@ -129,9 +132,9 @@ function calm(side,low,high,ply,score){
  nodes++;if(late())return low
  let best=score;if(best-140<high&&best+140>low)best+=shape()*side
  if(best>=high)return best;const base=best;if(best>low)low=best;if(ply>60)return best
- const n=gen(side,ply,true,false)
+ if(FADE)layer(ply);const n=gen(side,ply,true,false)
  for(let i=0;i<n;i++){
-  const code=pick(ply,i,n),t=code>>6&63,gain=B[t]?VALUE[Math.abs(B[t])]:800;if(base+gain+160<low)continue
+  if(FADE)layer(ply);const code=pick(ply,i,n),t=code>>6&63,gain=B[t]?VALUE[Math.abs(B[t])]:800;if(base+gain+160<low)continue
   make(code,side,ply);const w=won;if(hit(KING[c0(side)],-side)){undo(code,side,ply);continue}
   const v=-calm(-side,-high,-low,ply+1,-(score+w));undo(code,side,ply);if(stop)return best
   if(v>best){best=v;if(v>low)low=v;if(v>=high)return v}
@@ -140,7 +143,7 @@ function calm(side,low,high,ply,score){
 }
 const RED=Array.from({length:32},(_,d)=>Int8Array.from({length:64},(_,i)=>d<3||i<3?0:Math.min(d-2,(.5+Math.log(d)*Math.log(i)/2.1)|0)))
 function search(side,depth,low,high,ply,score,free){
- const c=c0(side),bare=FREE&&ply===0,check=!bare&&hit(KING[c],-side);if(check)depth++
+ if(FADE)layer(ply);const c=c0(side),bare=FREE&&ply===0,check=!bare&&hit(KING[c],-side);if(check)depth++
  if(depth<=0)return calm(side,low,high,ply,score)
  nodes++;if(late())return low;if(ply>60)return score
  const own=twice&&ply===0,open=ply>ICEPLY&&ply>SAFEPLY,q=RULED>ply?bound(c,ply):null,tag=RULED>ply?Math.imul((ply+1)*64+(ply>1?UND[ply-2][1]:0)+(ply?Math.abs(UND[ply-1][2])*4096:0)+77,-1640531527):0,a=(side>0?h1:h1^zs[0])^tag,b=(side>0?h2:h2^zs[1])^Math.imul(tag,31),at=a&SIZE-1,pv=high-low>1;let best=-MATE*2,first=0
@@ -152,10 +155,10 @@ function search(side,depth,low,high,ply,score,free){
   let men=0;for(let s=0;s<64&&men<2;s++){const p=B[s]*side;if(p>1&&p<6&&!(DUD[s]&1))men++}
   if(men>1){UND[ply][1]=-1;UND[ply][2]=0;const v=-search(-side,depth-3-(depth>6?1:0),-high,1-high,ply+1,-score,false);if(stop)return low;if(v>=high)return v>MATE-200?high:v}
  }
- const n=gen(side,ply,false,ply<4);if(first||KILL[ply*2])for(let i=0;i<n;i++){const m=MV[ply][i];if(m===first)MS[ply][i]=2e9;else if(m===KILL[ply*2])MS[ply][i]=Math.max(MS[ply][i],8e5);else if(m===KILL[ply*2+1])MS[ply][i]=Math.max(MS[ply][i],7e5)}
+ if(FADE)layer(ply);const n=gen(side,ply,false,ply<4);if(first||KILL[ply*2])for(let i=0;i<n;i++){const m=MV[ply][i];if(m===first)MS[ply][i]=2e9;else if(m===KILL[ply*2])MS[ply][i]=Math.max(MS[ply][i],8e5);else if(m===KILL[ply*2+1])MS[ply][i]=Math.max(MS[ply][i],7e5)}
  let shy=false,legal=0,start=low,mine=0;const thin=!check&&!pv&&depth<3&&score+depth*130+60<low
  for(let i=0;i<n;i++){
-  const code=pick(ply,i,n),s=code&63,t=code>>6&63,prey=make(code,side,ply),w=won;if(!bare&&hit(KING[c],-side)){undo(code,side,ply);continue}
+  if(FADE)layer(ply);const code=pick(ply,i,n),s=code&63,t=code>>6&63,prey=make(code,side,ply),w=won;if(!bare&&hit(KING[c],-side)){undo(code,side,ply);continue}
   const bold=hit(KING[1-c],side);if(bold&&q?.peace){undo(code,side,ply);shy=true;continue}
   legal++;const up=score+w+(ZAP&&bold?80:0),quiet=!prey&&!(code>>12)&&!bold
   if(thin&&quiet&&legal>1&&best>-MATE+200){undo(code,side,ply);continue}
@@ -178,7 +181,12 @@ function search(side,depth,low,high,ply,score,free){
 // `next` is whose move it is where the search begins.
 function set(at,next,double){
  load(at);twice=!!double;START=c0(next);ICEPLY=at.ice>=0?((at.iceSide??-next)===next?0:1):-1;SAFEPLY=at.safe>=0?((at.safeSide??next)===next?1:0):-1
- RULED=0;for(const c of [0,1])if(RULE[c])RULED=Math.max(RULED,RULE[c].left*2+(c===START?0:1))
+ RULED=0;FADE=0
+ // `fading` lists [square, other end or -1, owner, left]: it goes when the other side has made that many moves.
+ if(at.fading?.length){for(let k=1;k<DEPTHS;k++){HOLES[k].set(at.shut);DOORS[k].fill(-1);if(at.gate)DOORS[k].set(at.gate)}
+  for(const [s,t,owner,left] of at.fading){const from=left*2-(-owner===next?1:0);if(from<DEPTHS)FADE=Math.max(FADE,from);for(let k=Math.max(1,from);k<DEPTHS;k++)if(t<0)HOLES[k][s]=0;else DOORS[k][s]=DOORS[k][t]=-1}}
+ for(const c of [0,1])if(RULE[c])RULED=Math.max(RULED,RULE[c].left*2+(c===START?0:1))
+ RULED=Math.max(RULED,FADE)
 }
 function begin(ms,most=Infinity){nodes=0;stop=false;ends=performance.now()+ms;budget=most;KILL.fill(0);for(let i=0;i<HIST.length;i++)HIST[i]>>=3}
 // The worth of one position for whoever is to move, in hundredths of a pawn.

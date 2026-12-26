@@ -1,8 +1,8 @@
 // What the computer could do with his turn: every move, every card, every spell on every target. Each is played out on a copy of the
 // table, and Cardsman follows what comes of it move by move. The cards both sides can still use are part of the calculation.
-import {has,parts,dues,cracks,rim,deck,options,extensions,situation,resolve,load,isSpell,look,under,volley,tie,eats,BOUNTY,MONEY,CHECKS,BOMB,COIN,YOINK,SABOTAGE,PEEK,FAKE,TIMER,MIRROR,GHOST,ZOMBIE,NOPE,DECOY,FRIENDLY,DOUBLE,FROZEN,ARMOR,LIGHTNING,SHRINK,SNIPER,REBORN,BOOMERANG,GOLDEN,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,RENT,COPY,WHEEL,CHESS,OPENED,MUDDLE,BULLET,CASH} from './cards.mjs'
+import {has,parts,payOf,dues,cracks,rim,deck,options,extensions,situation,resolve,load,isSpell,look,under,volley,tie,eats,BOUNTY,MONEY,CHECKS,BOMB,COIN,YOINK,SABOTAGE,PEEK,FAKE,TIMER,MIRROR,GHOST,ZOMBIE,NOPE,DECOY,FRIENDLY,DOUBLE,FROZEN,ARMOR,LIGHTNING,SHRINK,SNIPER,REBORN,BOOMERANG,GOLDEN,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,RENT,COPY,WHEEL,CHESS,OPENED,MUDDLE,BULLET,CASH} from './cards.mjs'
 import {casts,context,trial} from '../server/arcana.mjs'
-import {call,cardWorth,mark,stakes,moneyWorth} from './cardsman.mjs'
+import {call,cardWorth,deals,mark,stakes,moneyWorth} from './cardsman.mjs'
 import {compare,dangers,index,spot,worth,TYPE,VALUE} from './deep.mjs'
 const STEPS=[[4,3],[4,2],[3,4],[2,3],[3,2],[5,2]]
 const T={p:1,n:2,b:3,r:4,q:5,k:6},other=c=>c==='w'?'b':'w'
@@ -12,7 +12,7 @@ const board=a=>{tie(a.mod,a.holes?.some(h=>h.edge)?a.edge:0);return load(a.fen,O
 const POWER={[LIGHTNING]:250,[SHRINK]:170,[SNIPER]:130,[REBORN]:110,[COIN]:120,[BOOMERANG]:100,[GOLDEN]:90}
 const hold=(id,n)=>(POWER[id]||cardWorth(id)*.6)*(n>4?.35:n>3?.65:.85)
 // The cards that lend a piece another step are played inside the calculation, up to four moves deep.
-const loans=(hand,used=[])=>hand.flatMap((id,i)=>used.includes(i)||!T[deck[id]?.[1]]||!T[deck[id][2]]||id===DOUBLE||deck[id][1]==='k'?[]:[{a:T[deck[id][1]],b:T[deck[id][2]],cost:Math.round(hold(id,hand.length))}])
+const loans=(hand,used=[])=>hand.flatMap((id,i)=>used.includes(i)||!T[deck[id]?.[1]]||!T[deck[id][2]]||id===DOUBLE?[]:[{a:T[deck[id][1]],b:T[deck[id][2]],cost:Math.round(hold(id,hand.length))}])
 // What a side has agreed to, for as many of its moves as it lasts. `m` is the move it has just made, if it has.
 const pledge=(arc,c,b,m,land)=>{
  const all=parts(arc.rule?.[c]);if(!all.length)return null
@@ -23,7 +23,7 @@ const pledge=(arc,c,b,m,land)=>{
 // What cannot be followed move by move still has a price: what a rule costs its owner for as long as it lasts.
 const toll=(arc,c,b)=>{
  const all=parts(arc.rule?.[c]);if(!all.length)return 0
- const left=arc.rule[c].left??5,each={[DRUNK]:26,[BLIND]:40,[WHEEL]:30,[BUTTER]:12,[OPENED]:6,[MUDDLE]:6,[BULLET]:6,[POTATO]:14};let n=all.reduce((v,r)=>v+(each[r.id]||0)*(r.id===BLIND?Math.min(left,r.turns??2):left),0)
+ const left=arc.rule[c].left??5,each={[DRUNK]:26,[BLIND]:40,[WHEEL]:30,[BUTTER]:12,[OPENED]:6,[MUDDLE]:6,[BULLET]:7,[POTATO]:14,[BAN]:11,[PACIFIST]:15,[ONWARD]:9,[TINY]:11,[HUNGRY]:13,[TIRED]:10,[PEACE]:10,[COPY]:12,[RENT]:9,[SOLO]:7,[GUARDS]:7};let n=all.reduce((v,r)=>v+(each[r.id]||0)*(r.id===BLIND?Math.min(left,r.turns??2):left),0)
  const rent=dues(b,c,arc.rule[c]);if(rent){const coins=arc.coins?.[c]||0;n+=moneyWorth(coins)-moneyWorth(Math.max(0,coins-rent*left))}
  return n
 }
@@ -37,6 +37,7 @@ function sketch(b,arc,side,hand,used,foes,m){
  // Ice, armour and a golden king hold for one more turn, rules for a few.
  if(arc.ice){at.ice=index(arc.ice.square);at.iceSide=arc.ice.side==='w'?1:-1}
  if(arc.armor){at.safe=index(arc.armor.square);at.safeSide=arc.armor.side==='w'?1:-1}
+ const own2=v=>v.side==='w'?1:-1;at.fading=[...(arc.holes||[]).filter(h=>!h.edge&&h.left).map(h=>[index(h.square),-1,own2(h),h.left]),...(arc.portals||[]).filter(p=>p.left).map(p=>[index(p.squares[0]),index(p.squares[1]),own2(p),p.left])]
  const land=m&&(m.bounce?m.from:m.exit||m.to);at.rules=['w','b'].map(c=>pledge(arc,c,b,c===side&&m,land));const type=m?T[b.get(land)?.type]:T[arc.trace?.[other(side)]];const own=at.rules[me],his=at.rules[1-me];if(m){if(his)his.kind=type||0}else if(own)own.kind=type||0
  if(!m){at.free=arc.shield===side;at.extra=!!arc.extra}
  return at
@@ -127,13 +128,28 @@ export function judge(arc,side,body,elo,all=LIMIT()){
 export function balance(arc,viewer,ms=LIMIT()){
  const b=board(arc),side=b.turn(),me=side==='w'?1:-1,known=c=>arc.open||c===viewer,hands={w:arc.hands.w.map(look),b:arc.hands.b.map(look)},mute=c=>parts(arc.rule?.[c]).some(r=>r.id===CHESS)
  const cards=c=>mute(c)?0:known(c)?hands[c].reduce((n,id)=>n+hold(id,hands[c].length),0):arc.hands[c].length*45
- const at=sketch(b,arc,side,known(side)?hands[side]:[],[],known(other(side))?loans(hands[other(side)]):[]);let v=worth(at,me,30,Infinity,ms)*me
+ const at=sketch(b,arc,side,known(side)?hands[side]:[],[],known(other(side))?loans(hands[other(side)]):[]),mine=known(side)&&hands[side].length>0&&!mute(side)&&!arc.bare,scare=c=>known(c)||mute(c)?0:dangers(at,c==='w'?-1:1,STEPS)*Math.min(.4,arc.hands[c].length/34)*(c===side?1:.5)
+ let v=(worth(at,me,30,Infinity,mine?ms*.4:ms)-scare(other(side)))*me+scare(side)*me
+ // It is his turn and we know his hand: every card he could play this very moment counts, not only the ones that lend a step.
+ if(mine){
+  const all=plan(arc,side,{ms:ms*.4,deepest:8}).list,best=all.filter(p=>p.at&&!p.coin).slice(0,2),still=all.find(p=>p.plain)?.v??all[0]?.v??0;board(arc)
+  // Spells that cost no move come on top, and a coin is worth trying when it promises more.
+  const gifts=new Map();for(const p of all)if(!p.at)gifts.set(p.body.use,Math.max(gifts.get(p.body.use)||0,p.v-still));const coin=all.find(p=>p.coin),free=[...gifts.values()].reduce((n,x)=>n+Math.max(0,x),0)*.7+(coin&&all.indexOf(coin)<all.findIndex(p=>p.plain)?Math.max(0,coin.v-still)*.8:0)
+  if(free)v+=free*me
+  for(const p of best){const w=((p.next===me?1:-1)*worth(p.at,p.next,30,Infinity,ms*.1)+p.base)*me;if((w-v)*me>0)v=w}
+ }
  if(Math.abs(v)>20000){board(arc);return Math.sign(v)*TOP}
- // The player may hold something that hits from nowhere, and so may the other one.
- for(const c of ['w','b'])if(!known(c)&&!mute(c))v+=(c==='w'?1:-1)*dangers(at,c==='w'?-1:1,STEPS)*Math.min(.4,arc.hands[c].length/34)*(c===side?1:.5)
  for(const c of ['w','b']){
   const bet=arc.bets?.[c]?.active;let own=cards(c)+moneyWorth(arc.coins?.[c]||0)-toll(arc,c,b);if(bet&&known(c))own+=moneyWorth(bet.stake*(bet.pays||2))*.3
   const p=parts(arc.rule?.[c]).find(r=>r.id===POTATO);if(p?.square&&p.fuse<2)own-=value(b,p.square)*.4
+  if(known(c)){
+   // What lies in front of him: a card just drawn, the best thing in the shop, money for a promise.
+   if(arc.drawn?.[c]!=null)own+=hold(look(arc.drawn[c]),4)*.8
+   if(arc.market?.cards?.length)own+=Math.max(0,...deals(arc,c).map(d=>d.gain))*.6
+   const offer=arc.offer?.[c];if(offer)own+=Math.max(0,moneyWorth((arc.coins?.[c]||0)+payOf(offer,hands[c].length))-moneyWorth(arc.coins?.[c]||0)-toll({...arc,rule:{[c]:{...offer,left:5}}},c,b)-40)
+  }
+  // The dead walk on their own, the unseen are hard to answer, and a stopped clock helps nobody.
+  own+=(arc.zombies||[]).filter(z=>z.side===c).length*45+(arc.ghost?.side===c?14:0)+(arc.veil&&arc.veil.side!==c?6:0)+(arc.gift===c?170:0)
   v+=c==='w'?own:-own
  }
  if(arc.bombs?.length)v+=dread(b,arc,'b')

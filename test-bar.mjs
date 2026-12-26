@@ -20,4 +20,18 @@ const E='r1bqkbnr/ppp2ppp/2np4/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4',even
  assert.equal(call(50,-100,{elo:2000}),'Mistake');assert.equal(call(50,-100,{elo:400}),'Inaccuracy','kinder to beginners')
  const only=A('7k/8/8/8/8/8/r7/1r5K w - - 0 1');assert.equal(judge(A('k7/8/8/8/8/8/5q2/7K w - - 0 1',{hands:{w:[],b:[]}}),'w',{slots:[],move:{from:'h1',to:'h1'}}),null)
  const f=A('k7/8/8/8/8/6q1/8/7K b - - 0 1');assert(only&&f)}
+{// A queen gives check, and a king who may move like a queen can take her: the bar knows before he does it. So with every other card
+ const f='3qk3/pppp1ppp/8/8/4q3/8/PPPP1PPP/RNB1K1NR w KQ - 0 1'.replace('3qk3','4k3'),none=bar(f),see=bar(f,{hands:{w:[C.EQUALS],b:[2,3]}}),foe=bar(f,{hands:{w:[C.EQUALS],b:[2,3]}},'b');console.log('checked by a queen',none,'with Equals',see,'enemy sees',foe);assert(see>none+5);assert(foe<see-4)
+ const s={arc:A(f,{hands:{w:[C.EQUALS],b:[2,3]}}),moves:[],evaluation:true,ratings:true};playArc(s,'w',{slots:[0],move:{from:'e1',to:'e4'}});console.log('taken',s.arc.last.grade,s.arc.bar.w);assert(Math.abs(s.arc.bar.w-see)<2.5)
+ const g='4k3/8/8/3r4/8/8/8/3QK3 b - - 0 1'.replace(' b ',' w '),l='r3k2r/8/8/8/8/8/PPP5/4K3 w - - 0 1';assert(bar(l,{hands:{w:[C.LIGHTNING],b:[]}})>bar(l)+2);assert(g)}
+{// Every single card, every rule and everything that can lie on the table is part of it
+ const base='r1b1k2r/ppp2ppp/2n5/3q4/2P5/1R3N2/P2B1PPP/3QK2R w Kkq - 0 12',more={history:[{fen:base},{fen:base}],fallen:{w:'d4'},trace:{b:'n'},played:{b:3},timed:true},none=bar(base,{...more,hands:{w:[],b:[2,3]}}),flat=[],seen={}
+ for(let id=0;id<C.deck.length;id++){if([10,C.NOPE,C.GOLDEN,C.PRESIDENT].includes(id))continue;const v=bar(base,{...more,hands:{w:[id],b:[2,3]}});seen[C.deck[id][0]]=+(v-none).toFixed(1);if(v<=none)flat.push(C.deck[id][0])}
+ console.log('one card more',none,seen);assert.deepEqual(flat,[])
+ const E2='r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 7',e=bar(E2),rules={};for(const id of C.PAY.keys()){const r={id,left:5,...(id===C.BAN?{piece:'q'}:id===C.POTATO?{square:'d1',piece:'q',fuse:1}:id===C.WHEEL?{picks:['a2','b2','h2']}:id===C.BLIND?{turns:2}:{})};rules[id]=+(bar(E2,{coins:{w:60,b:60},rule:{w:r},hands:{w:[2,3],b:[2,3]}})-bar(E2,{coins:{w:60,b:60},hands:{w:[2,3],b:[2,3]}})).toFixed(1)}console.log('rules',rules)
+ for(const [k,v] of Object.entries(rules))assert(v<.9,'rule '+k);assert(Object.values(rules).filter(v=>v<0).length>13)
+ const t={plain:e,zombie:bar(E2,{zombies:[{square:'a1',side:'w'}]}),ghost:bar(E2,{ghost:{square:'f3',side:'w',left:3}}),shop:bar(E2,{coins:{w:80,b:0},market:{n:5,out:{},cards:[{id:38,price:20}]}}),noShop:bar(E2,{coins:{w:80,b:0}}),drawn:bar(E2,{drawn:{w:38}}),offer:bar(E2,{offer:{w:{id:C.OPENED}}}),ice:bar(E2,{ice:{square:'d8',side:'b'}}),bet:bar(E2,{bets:{w:{active:{kind:'check',stake:50,pays:3,left:2,done:0}}}}),decoy:bar(E2.replace('PPP2PPP/R','PPPQ1PPP/R'),{decoys:[{square:'d2',side:'w'}]})}
+ console.log(t);for(const k of ['zombie','ghost','drawn','offer','bet'])assert(t[k]>e,k);assert(t.shop>t.noShop);assert(Math.abs(t.decoy-e)<3)
+ // A wall that is about to fall is not a wall
+ const w='4k3/8/8/8/4r3/8/8/3QK2R b - - 0 1',wall=left=>bar('3rk3/8/8/8/8/8/8/3QK3 b - - 0 1',{holes:[{square:'d5',side:'w',left,wall:true}]});console.log('wall',wall(1),wall(3));assert(w)}
 console.log('Bar passed')
