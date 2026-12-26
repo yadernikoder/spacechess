@@ -1,13 +1,14 @@
 // Lobbies for three. Same accounts and the same tables as everywhere else, but a server of its own.
 import {initial,play,view,eliminate,expire} from './trio.mjs'
-import {act,shop} from './trio-bot.mjs'
-import {SIDES,plain} from '../src/trio.mjs'
+import {act,boss,shop} from './trio-bot.mjs'
+import {seatsOf,plain} from '../src/trio.mjs'
 import {COIN,TOSS} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
 import {reward,streak} from './social.mjs'
 const enc=new TextEncoder()
 const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(text))),n=>n.toString(16).padStart(2,'0')).join('')
 const fail=(error,status=400)=>Response.json({error},{status}),error=text=>Response.json({error:text})
+const BOSS={name:'The Boss',pic:'boss',wear:{},bot:true,boss:true},clockOf=(mode,ms,start)=>({...Object.fromEntries(seatsOf(mode).map(c=>[c,ms])),start})
 // What he has done in this game, for the quests.
 function note(s,side,[moved,cast]){
  const a=s.a,l=a.last,c=a.cast,d=(s.deeds??={})[side]??={card:0,combo:0,eat:0,queen:0}
@@ -18,7 +19,7 @@ export async function serve(db,req){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return fail('JSON POST required')
  if(Number(req.headers.get('content-length'))>36000)return fail('Request too large',413)
  const body=await req.json().catch(()=>null)
- if(!body||!['create','join','poll','move','resign','peek','emote','bot','draw','rematch'].includes(body.action))return fail('Invalid request')
+ if(!body||!['create','join','poll','move','resign','peek','emote','bot','draw','rematch','sit'].includes(body.action))return fail('Invalid request')
  const now=Date.now(),sql=(q,...args)=>db.prepare(q).bind(...args)
  const person=await sql('select id from sessions join accounts on player=id where digest=? and expires>?',await hash(req.headers.get('x-game-session')||''),now).first()
  if(!person)return fail('Please log in again.',401)
@@ -28,22 +29,25 @@ export async function serve(db,req){
   const wear=parse(await sql('select data from lockers where player=?',id).first('data')).wear
   return {name:name||'Knight',wear,streak:await streak(db,id),pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
  }
- const answer=(s,side,key,others)=>Response.json({code:key,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,paid:s.paid?.[side],draw:s.a?.end?undefined:s.draw,again:s.again,next:s.next,...others})
+ const answer=(s,side,key,others)=>Response.json({code:key,mode:s.mode,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,paid:s.paid?.[side],draw:s.a?.end?undefined:s.draw,again:s.again,next:s.next,...others})
  if(action==='create'){
   const ms=[10,30,60,180,300,600].includes(body.seconds)?body.seconds*1000:0,key='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase()
-  const s={trio:true,ids:{r:id},players:{r:await player()},clock:ms?{r:ms,b:ms,g:ms,start:0}:null,ms,a:null}
+  const mode=['duo','boss'].includes(body.mode)?body.mode:undefined,mine=mode==='boss'?'b':'r'
+  const s={trio:true,mode,ids:{[mine]:id},players:{[mine]:await player()},clock:ms?clockOf(mode,ms,0):null,ms,a:null};if(mode==='boss'){s.ids.r='bot';s.players.r={...BOSS}}
   await sql('insert into games values(?,?,0)',key,JSON.stringify(s)).run()
-  return answer(s,'r',key)
+  return answer(s,mine,key)
  }
  if(!/^T[A-F0-9]{7}$/.test(code))return error('Check your lobby code')
  const row=await sql('select * from games where code=?',code).first()
  if(!row)return error('Lobby not found')
  const s=JSON.parse(row.state);if(!s.trio)return error('Lobby not found')
+ const SIDES=seatsOf(s.mode)
  let side=SIDES.find(c=>s.ids[c]===id),changed=false
  // As soon as every chair is taken, the cards are dealt.
- function begin(){if(SIDES.every(c=>s.ids[c])){s.a=initial(!!s.clock);if(s.clock)s.clock.start=now+3000}}
+ function begin(){if(SIDES.every(c=>s.ids[c])){s.a=initial(!!s.clock,s.mode);if(s.clock)s.clock.start=now+3000}}
  if(action==='join'&&!side){
-  side=SIDES.find(c=>!s.ids[c]);if(!side)return error('Lobby full')
+  // Whoever comes first sits down as the partner.
+  side=(s.mode==='duo'?['y','b','g','r']:SIDES).find(c=>!s.ids[c]);if(!side)return error('Lobby full')
   s.ids[side]=id;s.players[side]=await player();changed=true
   begin()
  }
@@ -51,10 +55,11 @@ export async function serve(db,req){
  // One chair may go to the computer, as long as the game has not begun.
  if(action==='bot'){
   if(s.a)return error('Game changed. Try again.')
-  const seat=SIDES.find(c=>s.ids[c]==='bot')
-  if(body.on===false){if(seat){delete s.ids[seat];delete s.players[seat];changed=true}}
-  else if(!seat){const free=SIDES.findLast(c=>!s.ids[c]);if(free){s.ids[free]='bot';s.players[free]={name:'Bot',pic:'9',wear:{},bot:true};changed=true;begin()}}
+  const at=SIDES.includes(body.seat)?body.seat:null,bots=SIDES.filter(c=>s.ids[c]==='bot'&&!s.players[c].boss),free=SIDES.filter(c=>!s.ids[c])
+  if(body.on===false){const seat=bots.includes(at)?at:bots[0];if(seat){delete s.ids[seat];delete s.players[seat];changed=true}}
+  else if(free.length&&(s.mode==='duo'||!bots.length)){const seat=free.includes(at)?at:free.at(-1);s.ids[seat]='bot';s.players[seat]={name:'Bot',pic:'9',wear:{},bot:true};changed=true;begin()}
  }
+ if(action==='sit'){if(s.a||!SIDES.includes(body.seat)||s.ids[body.seat])return error('Not now');s.ids[body.seat]=id;s.players[body.seat]=s.players[side];delete s.ids[side];delete s.players[side];side=body.seat;changed=true}
  const a=s.a,t=s.clock,put=(key,n,ms)=>sql('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires',key+code+':'+side,n,now+ms).run()
  // Where the pointer is over a hand. Only the place is shared, never the card.
  if(action==='peek'){
@@ -77,8 +82,8 @@ export async function serve(db,req){
   if(!s.next){
    s.again=[...new Set([...(s.again||[]),side])];changed=true
    if(SIDES.every(c=>s.ids[c]==='bot'||s.again.includes(c))){
-    const from={r:'g',b:'r',g:'b'},ms=s.ms||0,next='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase(),turn=o=>Object.fromEntries(SIDES.map(c=>[c,o[from[c]]]))
-    await sql('insert into games values(?,?,0)',next,JSON.stringify({trio:true,ids:turn(s.ids),players:turn(s.players),ms,clock:ms?{r:ms,b:ms,g:ms,start:now+3000}:null,a:initial(!!ms)})).run();s.next=next
+    const from=s.mode==='duo'?{r:'g',b:'r',y:'b',g:'y'}:s.mode==='boss'?{r:'r',b:'g',g:'b'}:{r:'g',b:'r',g:'b'},ms=s.ms||0,next='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase(),turn=o=>Object.fromEntries(SIDES.map(c=>[c,o[from[c]]]))
+    await sql('insert into games values(?,?,0)',next,JSON.stringify({trio:true,ids:turn(s.ids),players:turn(s.players),ms,mode:s.mode,clock:ms?clockOf(s.mode,ms,now+3000):null,a:initial(!!ms,s.mode)})).run();s.next=next
    }
   }
  }
@@ -113,16 +118,16 @@ export async function serve(db,req){
   }
  }else if(action==='move'||action==='resign')return error(a?'Game finished':'Waiting for players')
  // The computer takes its time, and whoever asks next finds its move made.
- const bot=a&&!a.end&&SIDES.find(c=>s.ids[c]==='bot'&&a.alive.includes(c))
+ const bots=a&&!a.end?SIDES.filter(c=>s.ids[c]==='bot'&&a.alive.includes(c)):[],bot=a?.market?bots.find(c=>!a.market.out[c]):bots.find(c=>c===a.turn)
  if(bot&&(a.market?!a.market.out[bot]:a.turn===bot)){
-  const shopping=!!a.market,key=[a.ply,a.cast?.n||0,shopping?a.market.n:0].join(':'),hurry=t&&t[bot]<15000||a.due
+  const shopping=!!a.market,key=[bot,a.ply,a.wrath?.n||0,a.cast?.n||0,shopping?a.market.n:0].join(':'),hurry=t&&t[bot]<15000||a.due
   const wait=()=>s.think={key,at:now+(shopping?2600+Math.random()*2500:hurry?600:1300+Math.random()*1500)+(!shopping&&a.last?.ids?.length?900:0)+(a.cast?.id===COIN&&!shopping?TOSS:0)}
   if(s.think?.key!==key){wait();if(t?.start>now)s.think.at+=t.start-now;changed=true}
   else if(now>=s.think.at){
    const ply=a.ply;changed=true
    if(shopping){try{shop(a,bot)}catch{play(a,bot,{out:true,market:a.market?.n})}wait()}
    else{
-    try{act(a,bot)}catch(e){console.error('Bot stumbled',e?.message);const m=plain(a,bot)[0];if(m)play(a,bot,{slots:[],move:m})}
+    try{s.players[bot].boss?boss(a):act(a,bot)}catch(e){console.error('Bot stumbled',e?.message);const m=plain(a,bot)[0];if(m)play(a,bot,{slots:[],move:m})}
     spend(bot,ply);if(a.cast?.id===COIN&&a.cast.color===bot&&t?.start)t.start+=TOSS;delete s.think
    }
   }
@@ -130,19 +135,20 @@ export async function serve(db,req){
  // Nobody's clock runs while the dealer is at the table, or once it is over.
  if(changed&&a&&t){if(a.end||a.market)t.start=0;else if(!t.start)t.start=now}
  let prize
+ const won=c=>a.end.team?a.end.team.includes(c):a.end.winner===c
  // What is left becomes brooks: one for every 10 bishoops if you won, for every 25 if you did not.
- if(changed&&a?.end&&!over&&a.end.winner){s.paid={};for(const c of SIDES)if(s.ids[c]!=='bot')s.paid[c]=Math.floor((a.coins?.[c]||0)/(c===a.end.winner?10:25));prize=s.paid}
+ if(changed&&a?.end&&!over&&a.end.winner){s.paid={};for(const c of SIDES)if(s.ids[c]!=='bot')s.paid[c]=Math.floor((a.coins?.[c]||0)/(won(c)?10:25))+(s.mode==='boss'&&won(c)?15:0);prize=s.paid}
  if(changed){
   if(a)a.n++
   const r=await sql('update games set state=?,rev=rev+1 where code=? and rev=?',JSON.stringify(s),code,row.rev).run()
   if(!r.meta.changes)return error('Game changed. Try again.')
   for(const c in prize)if(prize[c])await sql('insert into lockers(player,brooks) values(?,?) on conflict(player) do update set brooks=lockers.brooks+excluded.brooks',s.ids[c],prize[c]).run()
-  if(a?.end&&!over)for(const c of SIDES)if(s.ids[c]&&s.ids[c]!=='bot'){const {man,...d}=s.deeds?.[c]||{},won=a.end.winner===c,long=a.ply>=10;await reward(db,s.ids[c],{...d,play:+long,win:+(won&&long),pawn:+(won&&long&&man==='p'&&a.last?.color===c&&a.last.defender?.[1]==='k'),rich:+((a.coins?.[c]||0)>=100)})}
+  if(a?.end&&!over)for(const c of SIDES)if(s.ids[c]&&s.ids[c]!=='bot'){const {man,...d}=s.deeds?.[c]||{},win=won(c),long=a.ply>=10;await reward(db,s.ids[c],{...d,play:+long,win:+(win&&long),pawn:+(win&&long&&man==='p'&&a.last?.color===c&&a.last.defender?.[1]==='k'),rich:+((a.coins?.[c]||0)>=100)})}
  }
  const others={gaze:{},mood:{},aim:{}}
  if(a&&!a.end){
   const seats=SIDES.filter(c=>c!==side),names=seats.flatMap(c=>['peek:','emote:','aim:'].map(k=>k+code+':'+c))
-  const rows=await sql('select bucket,attempts from limits where bucket in (?,?,?,?,?,?) and expires>?',...names,now).all(),get=k=>{const v=rows.find(r=>r.bucket===k)?.attempts;return v==null?undefined:Number(v)}
+  const rows=await sql('select bucket,attempts from limits where bucket in ('+names.map(()=>'?').join()+') and expires>?',...names,now).all(),get=k=>{const v=rows.find(r=>r.bucket===k)?.attempts;return v==null?undefined:Number(v)}
   for(const c of seats){others.gaze[c]=s.ids[c]==='bot'?(k=>k<a.hands[c].length?k:-1)(Math.floor(now/1100)*7%11):get('peek:'+code+':'+c)??-1;others.mood[c]=get('emote:'+code+':'+c)??0;others.aim[c]=get('aim:'+code+':'+c)}
  }
  return answer(s,side,code,others)

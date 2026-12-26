@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import {initial,play,view,eliminate,expire} from './server/trio.mjs'
+import {wrath,WRATH,initial,play,view,eliminate,expire} from './server/trio.mjs'
 import {act,shop} from './server/trio-bot.mjs'
 import {SIDES,ALL,moves,plain,aims,usable,canPlay,depth,chooses,kingOf,inCheck,attacked,table,between} from './src/trio.mjs'
 import {deck,extensions,isSpell,aimed,loaded,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,REDO,EQUALS,PASS,CASTLE} from './src/cards.mjs'
+const single=(await import('./src/trio.mjs')).castable
 const ok=(e,why)=>assert.equal(e,undefined,why),KINGS={h1:'rk',a7:'bk',n8:'gk',k2:'rn'}
 const T=(board,hands={},turn='r',more={})=>({...initial(),board:{...KINGS,...board},home:[],hands:{r:[],b:[],g:[],...hands},turn,...more})
 const to=(a,ids,side=a.turn)=>moves(a,side,ids).map(m=>m.from+m.to+(m.promotion||'')).sort()
@@ -103,7 +104,7 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
     if(id===PORTAL){const x=any(aims(v,side,id));b.squares=[x,any(aims(v,side,id,x))]}else if(aimed(id))b.square=any(aims(v,side,id))
     if(chooses(id)){const f=any(a.alive.filter(c=>c!==side&&a.hands[c].length));b.pick={side:f,slot:0}}
     // Some cards are only good as one half of a pair right now.
-    if(aimed(id)&&!b.square&&!b.squares?.[0])continue
+    if(!single(v,side,[id])||aimed(id)&&!b.square&&!b.squares?.[0])continue
     ok(play(a,side,b),deck[id][0]);continue
    }
    let slots=[],l=plain(v,side);const chains=[];const walk=s=>{for(const i of extensions(h,s)){if(isSpell(h[i]))continue;const k=[...s,i],m=moves(v,side,k.map(j=>h[j]));if(m.length)chains.push([k,m]);if(k.length<3)walk(k)}};if(Math.random()<.3&&!a.encore)walk([])
@@ -142,7 +143,7 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
  // Whatever a client would allow, the server takes
  const any=l=>l[Math.floor(Math.random()*l.length)],seen={};let ends=0;const pack=[SNIPER,SHRINK,DECOY,YEET,BOMB,BOMB,DECOY,GHOST,FAKE,YOINK,COIN,COIN,DOUBLE,REBORN,PORTAL,HOLE,HOLE,SWAP,FRIENDLY,PRESIDENT,TIMER,ARMOR,BOOMERANG]
  for(let g=0;g<Number(process.env.PACK||40);g++){
-  const a=initial(true);let n=0
+  const a=initial(true,[undefined,'duo','boss'][g%3]);let n=0
   while(!a.end&&n++<260){
    const c=a.turn;if(a.market){expire(a,a.market.ends+900);continue}
    for(const x of a.alive)if(a.hands[x].length<4&&Math.random()<.5)a.hands[x].push(any(pack))
@@ -157,10 +158,11 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
      if(!TR.castable(v,c,ids))continue
      const id=v.hand[main],rest=pick.filter(i=>i!==main),order=[id,...rest.map(i=>v.hand[i])],b={use:main,...(rest.length?{boost:rest}:{})};if(id===NOPE)continue
      if(id===PORTAL){const x=any(aims(v,c,id));if(!x)continue;b.squares=[x,any(aims(v,c,id,x))]}else if(aimed(id)){const l=TR.targets(v,c,order);if(!l.length)continue;b.square=any(l)}
-     if(chooses(id)){const f=any(a.alive.filter(x=>x!==c&&a.hands[x].length>(label==='Fake Card+Fake Card'?1:0)));if(!f)continue;b.pick={side:f,slot:0}}
+     if(chooses(id)){const f=any(a.alive.filter(x=>!TR.kin(x,c)&&a.hands[x].length>(label==='Fake Card+Fake Card'?1:0)));if(!f)continue;b.pick={side:f,slot:0}}
      e=play(a,c,b)
     }else{const l=moves(v,c,ids);if(!l.length)continue;const m=any(l);e=play(a,c,{slots:pick,move:{from:m.from,to:m.to,promotion:m.promotion}})}
    }else{const l=plain(v,c);if(!l.length)break;const m=any(l);e=play(a,c,{slots:[],move:{from:m.from,to:m.to,promotion:m.promotion}})}
+   if(a.mode==='boss'&&c==='r'&&n%9===0&&!a.end&&!a.market&&a.turn==='r'&&!a.bonus)wrath(a,any(WRATH))
    assert(e===undefined||(a.ghosts||[]).length,label+' refused: '+e+' '+JSON.stringify([ids,v.board,v.duds,a.rule?.[c]]));seen[label]=(seen[label]||0)+1
    for(const d of a.decoys||[])assert.equal(a.board[d.square],d.side+'q',label+' lost a decoy')
   }

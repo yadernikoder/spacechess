@@ -3,9 +3,9 @@ import * as T from 'three'
 import {sculpt} from './Table'
 import {shore,ALL,xy,depth,SIDES} from './trio.mjs'
 import {calm} from './spells'
-export const TINT={r:'#ff6170',b:'#55a8ff',g:'#54d98a'}
-const PAINT={r:0xc9303f,b:0x2f7fdc,g:0x2c9d58},SPIN={r:0,b:-Math.PI/2,g:Math.PI/2},SLIDE=520
-const place=s=>{const [x,y]=xy(s);return [x-6.5,5-y]}
+export const TINT={r:'#ff6170',b:'#55a8ff',g:'#54d98a',y:'#ffd257'}
+const PAINT={r:0xc9303f,b:0x2f7fdc,g:0x2c9d58,y:0xe0a81c},SPIN={r:0,y:Math.PI,b:-Math.PI/2,g:Math.PI/2},SLIDE=520
+const place=s=>{const [x,y]=xy(s);return [x-6.5,(SIDES.length===4?6.5:5)-y]}
 const ease=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 // The T in three dimensions, seen from the chair of whoever is looking.
 export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fallback,hue,landed,flip,picks}){
@@ -21,13 +21,13 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
   sun.position.set(-6,14,5).applyAxisAngle(turn,angle);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10});sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.02;scene.add(sun)
   const rim=new T.DirectionalLight(0x99dfff,2.2);rim.position.set(3,4,-8).applyAxisAngle(turn,angle);scene.add(rim)
   const gold=mat(0xffbf55,.48),frame=mat(0x6c3544),base=mat(0x2a1833),tile=new T.BoxGeometry(.997,.1,.997),tiles=[]
-  for(const [w,d,x,z] of [[14,8,0,-1.5],[8,3.02,0,4]])for(const [grow,h,y,m] of [[.5,.32,-.29,base],[.53,.055,-.165,gold],[.38,.11,-.09,frame]]){const b=new T.Mesh(new T.BoxGeometry(w+grow,h,d+grow),m);b.position.set(x,y,z);b.receiveShadow=true;scene.add(b)}
+  for(const [w,d,x,z] of SIDES.length===4?[[14,8,0,0],[8,14,0,0]]:[[14,8,0,-1.5],[8,3.02,0,4]])for(const [grow,h,y,m] of [[.5,.32,-.29,base],[.53,.055,-.165,gold],[.38,.11,-.09,frame]]){const b=new T.Mesh(new T.BoxGeometry(w+grow,h,d+grow),m);b.position.set(x,y,z);b.receiveShadow=true;scene.add(b)}
   for(const s of ALL){
-   const [x,z]=place(s),[f,r]=xy(s),dark=(f+r)%2===0,c=new T.Color(dark?0x6b4660:0xecc8a4),mine=SIDES.find(p=>depth(p,s)<4&&(p!=='r'||r<3))
+   const [x,z]=place(s),[f,r]=xy(s),dark=(f+r)%2===0,c=new T.Color(dark?0x6b4660:0xecc8a4),mine=SIDES.find(p=>depth(p,s)<4&&(p!=='r'||r<3)&&(p!=='y'||r>10))
    if(mine)c.lerp(new T.Color(PAINT[mine]),dark?.2:.13)
    const m=new T.Mesh(tile,mat(0xffffff));m.material.color.copy(c);m.userData.base=c;m.position.set(x,-.05,z);m.receiveShadow=true;m.name=s;scene.add(m);tiles.push(m)
   }
-  const models={};for(const c of SIDES){const skin=mat(PAINT[c]);for(const t of 'rnbqkp'){const g=new T.Group();g.add(sculpt(t,true,skin,gold));g.rotation.y=SPIN[c];models[c+t]=g}}
+  const models={};for(const c of SIDES){const skin=mat(c==='r'&&TINT.r==='#c86bff'?0x4a1a78:PAINT[c]);for(const t of 'rnbqkp'){const g=new T.Group();g.add(sculpt(t,true,skin,gold));g.rotation.y=SPIN[c];models[c+t]=g}}
   const state=st.current={men,marks,tiles,scene,models,at:new Map(),anims:[],frame:0,seen:null,board:null}
   const home=new T.Vector3(),look=new T.Vector3(0,0,0)
   // Looking closer is cutting a smaller window out of the same picture, so it stays sharp.

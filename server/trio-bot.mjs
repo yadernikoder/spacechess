@@ -1,6 +1,6 @@
 // The computer at a table of three. It is shown only what a player in its chair would see.
-import {view,play} from './trio.mjs'
-import {plain,moves,resolve,eaten,attacked,table,castable,usable,aims,trapped,kingOf,depth} from '../src/trio.mjs'
+import {view,play,wrath,WRATH} from './trio.mjs'
+import {kin,plain,moves,resolve,eaten,attacked,table,castable,usable,aims,trapped,kingOf,depth} from '../src/trio.mjs'
 import {askPrice,deck,extensions,isSpell,GOLDEN,COIN,YOINK,SABOTAGE,PEEK,FAKE,MIRROR,FROZEN,GHOST,ARMOR,REBORN,HOLE,PORTAL,TIMER,NOPE,SHRINK,DECOY,BOMB} from '../src/cards.mjs'
 const worth={p:1,n:3,b:3.2,r:5,q:9,k:40},any=l=>l[Math.floor(Math.random()*l.length)]
 // What he stands to win with a move, and what he leaves hanging.
@@ -17,10 +17,10 @@ function judge(v,side,m,c){
  if(king&&attacked(after,c.walls,king,c.foes))score-=60
  for(const f of c.foes){const k=kingOf(after,f);if(k&&attacked(after,c.walls,k,[side]))score+=.45}
  if(bd[m.from][1]==='p')score+=depth(side,land)*.05+(depth(side,m.from)===2?.1:0);else if(bd[m.from][1]!=='k'&&depth(side,m.from)===1)score+=.25
- return score+Math.random()*.35
+ return score+Math.random()*(v.mode==='boss'&&side==='r'?.05:.35)
 }
 function spell(v,side,hand){
- const has=id=>{const i=hand.indexOf(id);return i>=0&&castable(v,side,[id])?i:-1},foes=v.alive.filter(f=>f!==side&&v.hands[f]>0),mark=()=>{const f=any(foes);return {side:f,slot:Math.floor(Math.random()*v.hands[f])}},c=table(v,side),price=s=>worth[v.board[s][1]]
+ const has=id=>{const i=hand.indexOf(id);return i>=0&&castable(v,side,[id])?i:-1},c=table(v,side),foes=v.alive.filter(f=>c.foes.includes(f)&&v.hands[f]>0),mark=()=>{const f=any(foes);return {side:f,slot:Math.floor(Math.random()*v.hands[f])}},price=s=>worth[v.board[s][1]]
  if(has(GOLDEN)>=0&&trapped(v,side))return {use:has(GOLDEN)}
  if(has(ARMOR)>=0){const s=aims(v,side,ARMOR).filter(s=>price(s)>=3&&attacked(v.board,c.walls,s,c.foes)).sort((x,y)=>price(y)-price(x))[0];if(s)return {use:has(ARMOR),square:s}}
  if(Math.random()>.4)return null
@@ -43,6 +43,22 @@ export function shop(a,side){
  const best=m.cards.map((c,i)=>({c,i})).filter(({c})=>!c.sold&&c.price<=cash).sort((x,y)=>y.c.price-x.c.price)[0]
  if(!best||a.hands[side].length>=5||play(a,side,{buy:best.i,market:m.n}))play(a,side,out)
 }
+// The boss thinks one step further: what the answer will be, and whether it leaves somebody without a way out.
+function ponder(v,side,o,c){
+ const after=resolve(v.board,o.m),table2={...v,board:after,encore:undefined,bonus:undefined,rule:undefined};let score=o.score
+ for(const f of c.foes){
+  if(!kingOf(after,f)){score+=60;continue}
+  if(trapped(table2,f))score+=22
+  let worst=0;for(const m of plain(table2,f)){const prey=eaten(after,m).filter(s=>!kin(after[s][0],f)),gain=prey.reduce((n,s)=>n+worth[after[s][1]],0);if(!gain)continue;const next=resolve(after,m),land=m.exit||m.to,back=attacked(next,c.walls,land,[side])?worth[after[m.from][1]]*.8:0;worst=Math.max(worst,gain-back)}
+  score-=worst*.55
+ }
+ return score
+}
+export function boss(a){
+ const turn=a.turns?.r||0
+ if(turn>1&&turn%4===2&&a.wrathAt!==turn){a.wrathAt=turn;for(const kind of [...WRATH].sort(()=>Math.random()-.5))if(wrath(a,kind))return}
+ act(a,'r')
+}
 // One step of his turn: a card, a trade or a move.
 export function act(a,side){
  if(a.offer?.[side])play(a,side,{rule:Math.random()<.65})
@@ -57,6 +73,7 @@ export function act(a,side){
   walk([])
  }
  list.sort((x,y)=>y.score-x.score)
+ if(v.mode==='boss'&&side==='r'){for(const o of list.slice(0,14))o.score=ponder(v,side,o,c);const top=list.slice(0,14).sort((x,y)=>y.score-x.score);list.splice(0,14,...top)}
  for(const o of list.slice(0,6))if(!play(a,side,{slots:o.slots,move:{from:o.m.from,to:o.m.to,promotion:o.m.promotion}}))return
  for(const m of plain(a,side))if(!play(a,side,{slots:[],move:{from:m.from,to:m.to,promotion:m.promotion}}))return
 }

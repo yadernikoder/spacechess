@@ -2,6 +2,7 @@ import {loudness} from './volume'
 import {useEffect,useRef} from 'react'
 export const icons=['🦊','🐺','🐯','🐉','🦉','🐼','🦅','🐸','🐱','🤠']
 export function Face({pic}){
+ if(pic==='boss')return <span className="photo bossFace">👹</span>
  return String(pic).startsWith('data:image/jpeg;')?<img className="photo" src={pic} alt=""/>:<span>{icons[Number(pic)]||icons[0]}</span>
 }
 export function Duel({pair,close}){

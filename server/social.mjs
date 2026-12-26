@@ -80,7 +80,7 @@ export async function handleSocial(db,id,body){
  const game=JSON.parse(await db.prepare('select state from games where code=?').bind(code).first('state')||'{}'),ids=Object.values(game.ids||{})
  if(!ids.includes(id))return fail('Join the lobby first')
  if(ids.includes(other))return fail('Already here')
- if(ids.length>=(game.trio?3:2))return fail('Lobby full')
+ if(ids.length>=(game.mode==='duo'?4:game.trio?3:2))return fail('Lobby full')
  if(!(await around(db,[other],now))[other])return fail('Not online right now')
  await put(db,`call${game.trio?3:2}:${other}:${id}`,squeeze(code),now+CALL)
  return Response.json({ok:true})
