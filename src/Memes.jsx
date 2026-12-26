@@ -5,10 +5,12 @@ import {Piece} from './art'
 import {Mark} from './motion'
 import {calm} from './spells'
 import {shoutOut,hushVoice} from './sfx'
-export const tints=Object.fromEntries(Object.entries(guide).map(([k,v])=>[k,v[0]]))
-export const marks=Object.fromEntries(Object.entries(guide).map(([k,v])=>[k,v[1]]))
+// What Cardsman calls things, next to the names of the classic game.
+const ranks={Excellent:['#a9efad','✓✓'],Inaccuracy:['#ffe790','?!'],Mistake:['#ffb063','?'],Tricky:['#e6a5ff','!?'],Miss:['#ff9a8a','✗'],Forced:['#b9b3d6','□']}
+export const tints=Object.fromEntries(Object.entries({...guide,...ranks}).map(([k,v])=>[k,v[0]]))
+export const marks=Object.fromEntries(Object.entries({...guide,...ranks}).map(([k,v])=>[k,v[1]]))
 const names={r:'ROOK',q:'QUEEN',n:'KNIGHT',b:'BISHOP',k:'KING',p:'PAWN'}
-const titles={'Missed Chance':'MISSED CHANCE!',Blunder:'OH NO. MY PIECE!',Great:'WHAT A MOVE!',Terrible:'THAT HURT.',Wonderful:'WONDERFUL!',Fork:'DOUBLE TROUBLE!',Worst:'WORST MOVE!'}
+const titles={Miss:'MISSED CHANCE!',Blunder:'OH NO. MY PIECE!',Great:'WHAT A MOVE!',Tricky:'IT’S A TRAP!'}
 // The big full-screen moment.
 function Scene({scene,close}){
  const {text,p,color,tag,cls}=scene
@@ -54,7 +56,7 @@ export default function Memes({on,last,ply,fen,end,lead,spot,stage,report,hold=0
   later(Math.max(0,lands-performance.now()),()=>{
    if(now.current.ply!==ply||now.current.end)return
    const r=now.current.stage.current?.getBoundingClientRect();if(!r)return;const size=Math.min(r.width,r.height,innerWidth*.96,innerHeight*.8)
-   show({grade:g,text,color:tints[g],tag:last.missed?last.missed:g,p,board:{x:r.left+r.width/2,y:r.top+r.height/2,size},spot:now.current.spot(last.exit||last.to,.3)},g==='Brilliant'?p.type:g==='Great'?'great':g==='Terrible'?'terrible':'down')
+   show({grade:g,text,color:tints[g],tag:last.missed?last.missed:g,p,board:{x:r.left+r.width/2,y:r.top+r.height/2,size},spot:now.current.spot(last.exit||last.to,.3)},g==='Brilliant'?p.type:g==='Great'?'great':g==='Tricky'?'great':g==='Blunder'?'terrible':'down')
   })
  },[ply])
  useEffect(()=>{

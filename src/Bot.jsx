@@ -5,7 +5,7 @@ import {initial,publicArc,playArc,glimpse,expire,actor,context} from '../server/
 import {under,BLIND,askPrice,CHESS,GAVEL,SPINNING,load,options,situation,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
 import {worn} from './looks'
 import {openFish} from './fish'
-import {levels,think,barter,shop} from './brain'
+import {levels,think,barter,shop,rateBeside,barBeside} from './brain'
 const rand=(a,b)=>a+Math.random()*(b-a)
 const rest=ms=>new Promise(r=>setTimeout(r,ms))
 // Plays the part of the game server on this device, with the computer in the other chair.
@@ -15,7 +15,7 @@ export default function Bot({open,stage}){
  const limit=useRef({}),sales=useRef(0),wheels=useRef(0),turned=useRef(0),watched=useRef(0),look0=useRef(worn()),tossed=useRef(0),brisk=useRef(false),table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
  if(!table.current){
   const seconds=Number(params.get('seconds')),ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
-  table.current={arc:initial(ms>0,open||params.get('open')==='1',params.get('preget')==='1',params.has('mods')?params.get('mods').split('').map(Number):undefined),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',clock:ms?{w:ms,b:ms,start:Date.now()}:null}
+  table.current={arc:initial(ms>0,open||params.get('open')==='1',params.get('preget')==='1',params.has('mods')?params.get('mods').split('').map(Number):undefined),moves:[],solo:true,beside:true,ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',clock:ms?{w:ms,b:ms,start:Date.now()}:null}
   stage?.(table.current)
  }
  const me=useRef({name:'You',pic:'0'})
@@ -32,19 +32,24 @@ export default function Bot({open,stage}){
  const left=c=>{const k=table.current.clock;return k?Math.max(0,k[c]-(k.start&&turn()===c&&!table.current.end?Math.max(0,Date.now()-k.start):0)):null}
  // No clock runs while the dealer is at the table.
  const freeze=()=>{const s=table.current;if(s.clock&&!s.end)s.clock.start=s.arc.market?0:s.clock.start||Date.now()+((s.arc.sold?.n||0)>sales.current?GAVEL:0);sales.current=s.arc.sold?.n||0;if((s.arc.mod?.n||0)>wheels.current){wheels.current=s.arc.mod.n;if(s.clock?.start&&!s.end)s.clock.start+=SPINNING}}
- function act(side,body){
+ function act(side,body,opinion=null){
   const s=table.current,before=s.moves.length,was=turn(),spent=left(was)
   if(s.end)return 'Game finished'
-  const error=playArc(s,side,body)
+  const error=playArc(s,side,body,opinion)
   if(error)return error
   if(s.clock&&(s.moves.length!==before||was!==turn()||s.end)){s.clock[was]=spent;s.clock.start=s.end?0:Date.now()}
   freeze()
   if(s.clock?.start&&body.use!=null&&s.arc.cast.id===COIN)s.clock.start+=TOSS
   refresh()
+  if(s.evaluation){const rev=s.arc.rev;if(s.end){s.arc.bar={w:s.end.startsWith('White')?25:s.end.startsWith('Black')?-25:0};refresh()}else barBeside(structuredClone({...s.arc,undo:undefined}),'w').then(w=>{if(s.arc.rev===rev&&!s.end){s.arc.bar={w};refresh()}})}
  }
- function send(action,body){
+ // Cardsman says what he thinks before it happens, off the page, so nothing stutters.
+ const opinion=(side,body)=>body?.move||body?.use!=null||body?.discard!=null||body?.buy!=null||body?.out?rateBeside(structuredClone({...table.current,arc:{...table.current.arc,undo:undefined},film:undefined,players:{w:{elo:me.current.elo},b:{}}}),side,body):Promise.resolve(null)
+ const pending=useRef(false)
+ async function send(action,body){
   if(action==='resign'){table.current.end='Black wins by resignation';refresh();return}
-  act('w',body)
+  if(pending.current)return;pending.current=true
+  const said=await opinion('w',body).catch(()=>null);pending.current=false;if(table.current.end)return;act('w',body,said)
   const last=table.current.arc.last
   if(body?.move&&last?.color==='w'&&!table.current.end){
    if(last.defender?.type==='q'||last.defender?.type==='r'&&Math.random()<.5)setTimeout(()=>feel(2),1500)
@@ -140,7 +145,8 @@ export default function Bot({open,stage}){
    }
    glance(-1)
    brisk.current=!body.move
-   if(act('b',body)){rescue();return}
+   const said=await opinion('b',body).catch(()=>null);if(!live||s.end)return
+   if(act('b',body,said)){rescue();return}
    const taken=s.arc.last
    if(body.move&&taken?.defender&&'qr'.includes(taken.defender.type)&&Math.random()<.75)setTimeout(()=>feel(Math.random()<.4?5:2),1700)
   }

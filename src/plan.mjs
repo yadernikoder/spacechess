@@ -1,9 +1,9 @@
 // What the computer could do with his turn: every move, every card, every spell on every target. Each is played out on a copy of the
 // table, and Cardsman follows what comes of it move by move. The cards both sides can still use are part of the calculation.
-import {has,cracks,rim,deck,options,extensions,situation,resolve,load,isSpell,look,under,volley,tie,eats,BOUNTY,MONEY,CHECKS,BOMB,COIN,YOINK,SABOTAGE,PEEK,FAKE,TIMER,MIRROR,GHOST,ZOMBIE,NOPE,DECOY,FRIENDLY,DOUBLE,FROZEN,ARMOR,LIGHTNING,SHRINK,SNIPER,REBORN,BOOMERANG,GOLDEN} from './cards.mjs'
+import {has,parts,dues,cracks,rim,deck,options,extensions,situation,resolve,load,isSpell,look,under,volley,tie,eats,BOUNTY,MONEY,CHECKS,BOMB,COIN,YOINK,SABOTAGE,PEEK,FAKE,TIMER,MIRROR,GHOST,ZOMBIE,NOPE,DECOY,FRIENDLY,DOUBLE,FROZEN,ARMOR,LIGHTNING,SHRINK,SNIPER,REBORN,BOOMERANG,GOLDEN,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,RENT,COPY,WHEEL,CHESS,OPENED,MUDDLE,BULLET,CASH} from './cards.mjs'
 import {casts,context,trial} from '../server/arcana.mjs'
-import {call,cardWorth,mark} from './cardsman.mjs'
-import {compare,dangers,index,spot,TYPE,VALUE} from './deep.mjs'
+import {call,cardWorth,mark,stakes,moneyWorth} from './cardsman.mjs'
+import {compare,dangers,index,spot,worth,TYPE,VALUE} from './deep.mjs'
 const STEPS=[[4,3],[4,2],[3,4],[2,3],[3,2],[5,2]]
 const T={p:1,n:2,b:3,r:4,q:5,k:6},other=c=>c==='w'?'b':'w'
 const board=a=>{tie(a.mod,a.holes?.some(h=>h.edge)?a.edge:0);return load(a.fen,Object.assign((a.holes||[]).map(h=>h.square),{duds:(a.decoys||[]).map(d=>d.square)}))}
@@ -13,18 +13,37 @@ const POWER={[LIGHTNING]:250,[SHRINK]:170,[SNIPER]:130,[REBORN]:110,[COIN]:120,[
 const hold=(id,n)=>(POWER[id]||cardWorth(id)*.6)*(n>4?.35:n>3?.65:.85)
 // The cards that lend a piece another step are played inside the calculation, up to four moves deep.
 const loans=(hand,used=[])=>hand.flatMap((id,i)=>used.includes(i)||!T[deck[id]?.[1]]||!T[deck[id][2]]||id===DOUBLE||deck[id][1]==='k'?[]:[{a:T[deck[id][1]],b:T[deck[id][2]],cost:Math.round(hold(id,hand.length))}])
-function sketch(b,arc,side,hand,used,foes){
+// What a side has agreed to, for as many of its moves as it lasts. `m` is the move it has just made, if it has.
+const pledge=(arc,c,b,m,land)=>{
+ const all=parts(arc.rule?.[c]);if(!all.length)return null
+ const is=id=>all.find(r=>r.id===id),left=(arc.rule[c].left??5)-(m?1:0);if(left<1)return null
+ const tired=is(TIRED),ban=is(BAN)?.piece
+ return {left,bare:!!is(CHESS),ban:ban&&T[ban],calm:!!is(PACIFIST),onward:!!is(ONWARD),tiny:!!is(TINY),hungry:!!is(HUNGRY),peace:!!is(PEACE),same:!!is(COPY),tired:!!tired,at:m?index(land):tired?.square?index(tired.square):-1,picks:!m&&is(WHEEL)?.picks?.map(index),wrap:b.wrap?10-2*b.wrap:0,kind:0}
+}
+// What cannot be followed move by move still has a price: what a rule costs its owner for as long as it lasts.
+const toll=(arc,c,b)=>{
+ const all=parts(arc.rule?.[c]);if(!all.length)return 0
+ const left=arc.rule[c].left??5,each={[DRUNK]:26,[BLIND]:40,[WHEEL]:30,[BUTTER]:12,[OPENED]:6,[MUDDLE]:6,[BULLET]:6,[POTATO]:14};let n=all.reduce((v,r)=>v+(each[r.id]||0)*(r.id===BLIND?Math.min(left,r.turns??2):left),0)
+ const rent=dues(b,c,arc.rule[c]);if(rent){const coins=arc.coins?.[c]||0;n+=moneyWorth(coins)-moneyWorth(Math.max(0,coins-rent*left))}
+ return n
+}
+function sketch(b,arc,side,hand,used,foes,m){
  const at=spot();for(const p of b.board().flat())if(p)at.b[index(p.square)]=TYPE[p.type]*(p.color==='w'?1:-1)
  for(const h of arc.holes||[])at.shut[index(h.square)]=1
  for(const d of arc.decoys||[])if(at.b[index(d.square)])at.dud[index(d.square)]|=1
  for(const z of arc.zombies||[])if(at.b[index(z.square)])at.dud[index(z.square)]|=2
  for(const p of arc.portals||[]){at.gate??=new Int8Array(64).fill(-1);const [x,y]=p.squares.map(index);at.gate[x]=y;at.gate[y]=x}
  at.wrap=b.wrap||0;at.sunk=b.sunk||0;at.pay=has(arc.mod,MONEY)?1:0;at.zap=has(arc.mod,CHECKS)?1:0;const me=side==='w'?0:1;at.lend[me]=loans(hand,used);at.lend[1-me]=foes
+ // Ice, armour and a golden king hold for one more turn, rules for a few.
+ if(arc.ice){at.ice=index(arc.ice.square);at.iceSide=arc.ice.side==='w'?1:-1}
+ if(arc.armor){at.safe=index(arc.armor.square);at.safeSide=arc.armor.side==='w'?1:-1}
+ const land=m&&(m.bounce?m.from:m.exit||m.to);at.rules=['w','b'].map(c=>pledge(arc,c,b,c===side&&m,land));const type=m?T[b.get(land)?.type]:T[arc.trace?.[other(side)]];const own=at.rules[me],his=at.rules[1-me];if(m){if(his)his.kind=type||0}else if(own)own.kind=type||0
+ if(!m){at.free=arc.shield===side;at.extra=!!arc.extra}
  return at
 }
 const value=(b,s)=>{const p=b.get(s);return p&&!(b.walls?.duds||[]).includes(s)?VALUE[TYPE[p.type]]:0}
 // Where things that ride on a piece are after it has moved.
-const ride=(arc,m)=>{const land=m.bounce?m.from:m.exit||m.to,gone=new Set([m.victim||m.to,m.exit].filter(Boolean)),go=l=>(l||[]).filter(v=>v.square===m.from||m.swap||!gone.has(v.square)).map(v=>v.square===m.from?{...v,square:land}:m.swap&&v.square===m.to?{...v,square:m.from}:v);return {...arc,decoys:go(arc.decoys),zombies:go(arc.zombies),bombs:[...(arc.bombs||[]).filter(v=>v.ground),...go((arc.bombs||[]).filter(v=>!v.ground))]}}
+const ride=(arc,m)=>{const land=m.bounce?m.from:m.exit||m.to,gone=new Set([m.victim||m.to,m.exit].filter(Boolean)),go=l=>(l||[]).filter(v=>v.square===m.from||m.swap||!gone.has(v.square)).map(v=>v.square===m.from?{...v,square:land}:m.swap&&v.square===m.to?{...v,square:m.from}:v);return {...arc,decoys:go(arc.decoys),zombies:go(arc.zombies),ice:go(arc.ice?[arc.ice]:[]).filter(v=>v.side!==arc.fen.split(' ')[1])[0],armor:go(arc.armor?[arc.armor]:[]).filter(v=>v.side===arc.fen.split(' ')[1])[0],bombs:[...(arc.bombs||[]).filter(v=>v.ground),...go((arc.bombs||[]).filter(v=>!v.ground))]}}
 // Who stands next to a bomb, and how soon it goes off. The enemy may still walk away from it, he himself may too.
 const dread=(b,arc,foe)=>(arc.bombs||[]).reduce((n,v)=>{let sum=0;for(let y=-1;y<2;y++)for(let x=-1;x<2;x++){const q=String.fromCharCode(v.square.charCodeAt(0)+x)+(Number(v.square[1])+y),p=/^[a-h][1-8]$/.test(q)&&b.get(q);if(p&&p.type!=='k')sum+=value(b,q)*(p.color===foe?1:-1)}return n+sum*(v.fuse<2?.8:v.fuse<3?.4:.2)},0)
 export function plan(arc,side,{ms=500,deepest=30,spells=true,margin=0,must}={}){
@@ -40,14 +59,14 @@ export function plan(arc,side,{ms=500,deepest=30,spells=true,margin=0,must}={}){
   if(brink)base+=shaky(after)
   if(m.friendly)base+=75;if(volley(ids))base+=120
   const seen=(arc.history||[]).filter(h=>h.fen?.split(' ')[0]===after.fen().split(' ')[0]).length
-  const p={body:send(slots,m),next:-me,base,seen,at:sketch(after,riding,side,hand,slots,foes),stay:!slots.length,plain:!slots.length};list.push(p)
+  const p={body:send(slots,m),next:arc.extra?me:-me,base,seen,at:sketch(after,riding,side,hand,slots,foes,m),stay:!slots.length,plain:!slots.length,m,after,must:must?.move&&must.slots.join()===slots.join()&&must.move.from===m.from&&must.move.to===m.to&&must.move.promotion===m.promotion&&(must.move.exit===undefined||must.move.exit===m.exit)||undefined};if(p.must&&list.some(q=>q.must))p.must=undefined;list.push(p)
  }
  const plain=options(b,null,now);for(const m of plain)addMove([],m)
  if(spells){const walk=slots=>{for(const i of extensions(hand,slots)){if(!slots.length&&isSpell(hand[i])||slots.length>2||hand.indexOf(hand[i])<i&&!slots.length)continue;const next=[...slots,i];for(const m of options(b,next.map(k=>hand[k]),now))addMove(next,m);walk(next)}};walk([])}
  const extras=[]
  if(spells&&!now.encore){
   const all=casts(arc,side,hand,b,now,[NOPE]),limit=began+ms*.45,most=all.length>150?150/all.length:1
-  const same=x=>must&&x.use===must.use&&[x.boost??[]].flat().join()===[must.boost??[]].flat().join()&&x.square===must.square&&[...(x.squares||[])].sort().join()===[...(must.squares||[])].sort().join()
+  const same=x=>must?.use!=null&&x.use===must.use&&[x.boost??[]].flat().join()===[must.boost??[]].flat().join()&&x.square===must.square&&[...(x.squares||[])].sort().join()===[...(must.squares||[])].sort().join()
   if(must)all.sort((x,y)=>same(y)-same(x))
   for(const body of all){
    const chosen=same(body)||undefined,id=hand[body.use],ids=[id,...(body.boost||[])].map((v,i)=>i?hand[v]:v),pay=ids.reduce((v,x)=>v+hold(x,n),0)
@@ -64,7 +83,7 @@ export function plan(arc,side,{ms=500,deepest=30,spells=true,margin=0,must}={}){
    if(id===DECOY)base+=18
    if(c.bombs?.length)base+=dread(nb,c,foe)
    if(brink)base+=shaky(nb)
-   list.push({body,must:chosen,next:turn?me:-me,base,at:Object.assign(sketch(nb,c,side,c.hands[side],[],foes),{ice:c.ice?.side===foe&&id===FROZEN?index(c.ice.square):-1,safe:c.armor?.side===side&&id===ARMOR?index(c.armor.square):-1}),spell:id})
+   list.push({body,must:chosen,next:turn?me:-me,base,at:sketch(nb,c,side,c.hands[side],[],foes),spell:id})
   }
  }
  board(arc)
@@ -79,10 +98,46 @@ export function plan(arc,side,{ms=500,deepest=30,spells=true,margin=0,must}={}){
  const free=extras.filter(e=>e.base>0||e.must).map(e=>({...e,v:still+e.base}))
  return {list:[...r.list,...free].sort((x,y)=>y.v-x.v),depth:r.depth,nodes:r.nodes,plans:list.length}
 }
-// Was it a good idea to play this card, on this target, now? Judged before anybody knows how the coin lands.
-export function rateCast(arc,side,body){
- const r=plan(arc,side,{ms:typeof document==='undefined'?120:45,deepest:4,must:body}),mine=r.list.find(p=>p.must);if(!mine)return null
- // The only way out of a mate is the best one there is.
- const plain=r.list.filter(p=>p.plain),best=Math.max(mine.v,r.list[0].v);if(!plain.length)return {score:100,grade:mine.v>-20000||mine.v>=best?'Best':'Terrible',weight:.7}
- return {score:mark(best,mine.v),grade:call(best,mine.v,Math.max(...plain.map(p=>p.v))),weight:.7}
+const LIMIT=()=>typeof document==='undefined'?150:60
+// Was it a good idea to do this now, next to everything else he could have done? A coin is judged before anybody knows how it lands.
+export function judge(arc,side,body,elo,all=LIMIT()){
+ const r=plan(arc,side,{ms:all*.6,deepest:12,must:body}),mine=r.list.find(p=>p.must);if(!mine)return null
+ // The best few and his own are looked at once more, each alone and deeper, just like the bar will do.
+ const me=side==='w'?1:-1,close=[mine,...r.list.filter(p=>p!==mine&&p.at&&!p.coin).slice(0,2)].filter(p=>p.at&&!p.coin),before=mine.v
+ for(const p of close)p.v=(p.next===me?1:-1)*worth(p.at,p.next,30,Infinity,all*.4/close.length)+p.base
+ if(!close.includes(mine))mine.v=before
+ for(const p of r.list)if(!close.includes(p)&&p!==mine)p.v=Math.min(p.v,Math.max(...close.filter(q=>q!==mine).map(q=>q.v),mine.v))
+ const plain=r.list.filter(p=>p.plain),top=r.list.reduce((x,p)=>p.v>x.v?p:x,mine),best=top.v,weight=body.move?1:.7
+ if(!body.move&&!plain.length)return {score:100,grade:mine.v>-20000||mine.v>=best?'Best':'Blunder',weight}
+ const only=r.list.length<2,foe=other(side),second=Math.max(-30000,...r.list.filter(p=>p!==mine&&(body.move||p.plain)).map(p=>p.v)),slip=['Mistake','Blunder','Miss'],slipped=arc.last?.color===foe&&slip.includes(arc.last.grade)||arc.cast?.color===foe&&slip.includes(arc.cast.grade),out={score:mark(best,mine.v),weight:weight*stakes(best),only}
+ let gift=false,trap=false,taken=false
+ if(body.move){
+  // A piece on offer: may he take it, and what happens to him if he does?
+  const b=board(arc),{m,after}=mine,man=b.get(m.from),land=m.bounce?m.from:m.exit||m.to,prey=b.get(m.victim||m.to),paid=prey?.color===foe?VALUE[T[prey.type]]:0,price=VALUE[T[man.type]],takers=after.attackers(land,foe).map(s=>({s,v:VALUE[T[after.get(s).type]]||9000})).sort((x,y)=>x.v-y.v);taken=paid>0
+  gift=!'pk'.includes(man.type)&&takers.length>0&&price-paid>=200&&(takers[0].v<price-150||!after.attackers(land,side).length)
+  if(gift){const bite=options(after,null,{}).find(x=>x.from===takers[0].s&&x.to===land);if(bite){const next=resolve(after,bite);trap=worth(sketch(next,ride(arc,m),side,arc.hands[side].map(look),body.slots,[]),me,20,Infinity,all*.12)>mine.v+250}}
+ }
+ out.grade=only?'Forced':call(best,mine.v,{second,elo,gift,taken,slipped})
+ if(trap&&['Excellent','Good','Inaccuracy'].includes(out.grade))out.grade='Tricky'
+ if(out.grade==='Miss'&&top.body.move)out.missed=top.body.move.from+' → '+(top.body.move.exit||top.body.move.to)
+ return out
 }
+// The bar: what the whole table is worth to White, in pawns, as far as somebody can know. The men many moves ahead with the cards he
+// holds, the bishoops, the rules, the bombs, the bets and what is about to fall. Hidden cards count as average ones.
+export function balance(arc,viewer,ms=LIMIT()){
+ const b=board(arc),side=b.turn(),me=side==='w'?1:-1,known=c=>arc.open||c===viewer,hands={w:arc.hands.w.map(look),b:arc.hands.b.map(look)},mute=c=>parts(arc.rule?.[c]).some(r=>r.id===CHESS)
+ const cards=c=>mute(c)?0:known(c)?hands[c].reduce((n,id)=>n+hold(id,hands[c].length),0):arc.hands[c].length*45
+ const at=sketch(b,arc,side,known(side)?hands[side]:[],[],known(other(side))?loans(hands[other(side)]):[]);let v=worth(at,me,30,Infinity,ms)*me
+ if(Math.abs(v)>20000){board(arc);return Math.sign(v)*TOP}
+ // The player may hold something that hits from nowhere, and so may the other one.
+ for(const c of ['w','b'])if(!known(c)&&!mute(c))v+=(c==='w'?1:-1)*dangers(at,c==='w'?-1:1,STEPS)*Math.min(.4,arc.hands[c].length/34)*(c===side?1:.5)
+ for(const c of ['w','b']){
+  const bet=arc.bets?.[c]?.active;let own=cards(c)+moneyWorth(arc.coins?.[c]||0)-toll(arc,c,b);if(bet&&known(c))own+=moneyWorth(bet.stake*(bet.pays||2))*.3
+  const p=parts(arc.rule?.[c]).find(r=>r.id===POTATO);if(p?.square&&p.fuse<2)own-=value(b,p.square)*.4
+  v+=c==='w'?own:-own
+ }
+ if(arc.bombs?.length)v+=dread(b,arc,'b')
+ const brink=arc.bare?0:cracks(Math.min(arc.moved?.w||0,arc.moved?.b||0));if(brink)for(const p of b.board().flat())if(p&&p.type!=='k'&&rim(p.square,brink))v-=(p.color==='w'?1:-1)*value(b,p.square)*.35
+ board(arc);return Math.round(Math.max(-TOP,Math.min(TOP,v/100))*10)/10
+}
+export const TOP=25

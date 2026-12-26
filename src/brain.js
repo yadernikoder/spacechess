@@ -1,26 +1,28 @@
 import {options,situation,resolve,load,PEEK,PEACE,parts,under,PACIFIST,HUNGRY,DRUNK,POTATO,BAN,CHESS,rollPrice,WORTH as keep,reaches} from './cards.mjs'
 import {tie} from './cards.mjs'
 import {think as ponder} from './cardsman.mjs'
-import {plan} from './plan.mjs'
-import {context,mayRoll,rescue} from '../server/arcana.mjs'
+import {balance,plan} from './plan.mjs'
+import {appraise,context,mayRoll,rescue} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
 const any=list=>list[Math.floor(Math.random()*list.length)]
 export const levels={
- 1:{name:'Tadpole',pic:'7',ms:120,deepest:1,noise:110},
- 2:{name:'Wolf',pic:'1',ms:450,deepest:7,noise:16},
- 3:{name:'Dragon',pic:'3',ms:1700,deepest:40,noise:0}
+ 1:{name:'Tadpole',pic:'7',ms:140,deepest:1,noise:90,slip:.68,drop:[120,620]},
+ 2:{name:'Wolf',pic:'1',ms:450,deepest:7,noise:24,slip:.24,drop:[50,260]},
+ 3:{name:'Dragon',pic:'3',ms:1700,deepest:40,noise:0,slip:0}
 }
 // The thinking happens beside the page, so nothing on it stutters. Where that is impossible he thinks here, a little shorter.
 let mind,asked=0
 const waiting=new Map()
-function muse(arc,side,want){
- const here=()=>plan(arc,side,{...want,ms:Math.min(want.ms,260)})
- if(typeof document==='undefined')return plan(arc,side,want)
+export const rateBeside=(table,side,body)=>muse(null,side,{table,body,ms:170},'rate').then(v=>v||null)
+export const barBeside=(arc,side)=>muse(arc,side,{ms:170},'bar')
+function muse(arc,side,want,kind='plan'){
+ const here=()=>kind==='rate'?Promise.resolve(appraise(want.table,side,want.body,50)):kind==='bar'?Promise.resolve(balance(arc,side,40)):plan(arc,side,{...want,ms:Math.min(want.ms,260)})
+ if(typeof document==='undefined')return kind==='plan'?plan(arc,side,want):here()
  if(mind===null||typeof Worker==='undefined')return here()
  const lost=()=>{mind=null;for(const [,w] of waiting)w();waiting.clear()}
  try{
   if(!mind){mind=new Worker('./plan-worker.js?v='+(globalThis.__MIND__||0));mind.onerror=lost;mind.onmessage=({data})=>{const w=waiting.get(data.n);waiting.delete(data.n);w?.(data.r)}}
-  return new Promise(done=>{const n=++asked,t=setTimeout(()=>{waiting.delete(n);done(here())},want.ms+4000);waiting.set(n,r=>{clearTimeout(t);done(r||here())});mind.postMessage({n,arc,side,want})})
+  return new Promise(done=>{const n=++asked,t=setTimeout(()=>{waiting.delete(n);done(here())},want.ms+4000);waiting.set(n,r=>{clearTimeout(t);done(r??here())});mind.postMessage({n,kind,arc,side,want})})
  }catch{mind=null;return here()}
 }
 const count=board=>board.board().flat().reduce((n,p)=>p&&p.type!=='k'?n+worth[p.type]*(p.color===board.turn()?1:-1):n,0)
@@ -93,10 +95,13 @@ export async function think(arc,side,level,fish,blind){
  const ms=blind?skill.ms/3:skill.ms
  // On an ordinary board the big engine may suggest a move. Cardsman weighs it against every card.
  const usual=level>2&&!now.free&&!now.trapped&&!now.encore&&!now.law&&plain.length&&!board.wrap&&!board.walls?.length&&!arc.portals?.length&&!arc.zombies?.length&&!arc.mod&&readable(board)
- const [r,tip]=await Promise.all([muse(arc,side,{ms,deepest:skill.deepest,margin:skill.noise*2}),usual?fish.ask(bare(board).fen(),14,Math.min(ms,900)):null])
+ // Now and then he overlooks something, like anybody. The weaker he is, the more often and the worse.
+ const slip=Math.random()<skill.slip
+ const [r,tip]=await Promise.all([muse(arc,side,{ms,deepest:skill.deepest,margin:slip?skill.drop[1]:skill.noise*2}),usual?fish.ask(bare(board).fen(),14,Math.min(ms,900)):null])
  const list=r.list;if(!list.length)return rescue({arc,moves:[]},side)||null
  // A little human, but only among moves whose worth is really known.
  let best=skill.noise&&list[0].v<25000?list.slice(0,24).map(p=>({p,v:p.v+(Math.random()-.5)*2*skill.noise})).sort((x,y)=>y.v-x.v)[0].p:list[0]
+ if(slip&&Math.abs(list[0].v)<20000){const [near,far]=skill.drop,pool=list.filter(p=>p.v<list[0].v-near&&p.v>list[0].v-far&&p.body.move);if(pool.length)best=pool[Math.floor(Math.random()*pool.length)]}
  if(tip?.move&&best.plain){const p=list.find(p=>p.plain&&!p.body.move.exit&&p.body.move.from+p.body.move.to+(p.body.move.promotion||'')===tip.move);if(p&&p.v>best.v-45)best=p}
  // Nothing he has saves him by force.
  if(now.trapped&&best.v<-20000){const o=rescue({arc,moves:[]},side);if(o)return o}

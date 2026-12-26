@@ -6,7 +6,6 @@ import {SlidersHorizontal,Volume2,VolumeX,Box,Grid3x3,BookOpen,ChartColumn,Rotat
 import {SQUARES} from '../chess.js'
 import {Piece,Ghost,Sky as Scenery} from './art'
 import {TRAVEL,GATES,SLASH,ZAP,FIRE,extra} from './timing'
-import {gauge} from './cardsman.mjs'
 import {lite} from './lite'
 import Wheel,{Bolt,ModTag} from './Wheel'
 import {Clock} from './clock'
@@ -177,7 +176,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   return ()=>clearTimeout(timer)
  },[game,timedOut])
  if(game)clocks=game.w||game.b?c=>Math.max(0,left(c)):null
- const measured=!!(room||game)?.evaluation,balance=useMemo(()=>measured?gauge(board,position,owner,position.rot):0,[measured,board,position.hand,position.coins,position.rival])
+ const measured=!!(room||game)?.evaluation,balance=measured?position.bar||0:0
  const before=useRef({}),dealtHand=position.hand
  const hand=tossing&&owner!==cast.color?before.current.hand||dealtHand:dealtHand
  const rivals=position.rival,rivalCount=tossing&&owner===cast.color?before.current.rivals??rivals:rivals

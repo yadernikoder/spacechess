@@ -5,7 +5,7 @@ import * as K from './src/cardsman.mjs'
 import * as C from './src/cards.mjs'
 const T=(fen,w=[],b=[],more)=>({arc:Object.assign(initial(false),{fen,hands:{w,b},coins:{w:50,b:50},mods:[]},more),moves:[],ratings:true}),go=(s,c,from,to,slots=[])=>{assert.equal(playArc(s,c,{slots,move:{from,to}}),undefined);return s.arc.last.grade}
 const M='r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 1'
-assert.equal(go(T(M),'w','f3','f7'),'Best');assert.equal(go(T(M),'w','b1','c3'),'Missed Chance');assert(['Blunder','Terrible','Missed Chance'].includes(go(T('4k3/8/3p4/8/8/8/8/4K1Q1 w - - 0 1'),'w','g1','c5')))
+assert.equal(go(T(M),'w','f3','f7'),'Best');assert.equal(go(T(M),'w','b1','c3'),'Miss');assert(['Blunder','Miss'].includes(go(T('4k3/8/3p4/8/8/8/8/4K1Q1 w - - 0 1'),'w','g1','c5')))
 {// A mate through the side of the board counts as one
  C.tie({id:2},0);const b=C.load('6k1/5ppp/8/8/8/8/8/K7 w - - 0 1');assert(b.wrap);C.tie()}
 {// Money for a strong card is a good deal, the weak one is not, and a man with no money misses nothing

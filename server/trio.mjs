@@ -1,6 +1,6 @@
 import {lay as setTable,kin,made,mate,shore,ALL,xy,SIDES,FULL,HOME,setup,moves,plain,resolve,eaten,usable,aims,between,rebirth,chooses,mirrored,inCheck,kingOf,attacked,table,dues,stumble,depth,look,targets,blast,quad,queenOf,hollow,castable,prowl,tie3,seam3} from '../src/trio.mjs'
 import {judge} from './trio-bot.mjs'
-import {accuracy,book,call,cardWorth,mark} from '../src/cardsman.mjs'
+import {accuracy,book,call,stakes,cardWorth,mark} from '../src/cardsman.mjs'
 import {has,held,sinks,cracks,dayCard,under,parts,payOf,giftOf,rollPrice,askPrice,betGoal,betPays,PAY,SPAN,CASH,MELT,LIGHTNING,WALL,ZOMBIE,agenda,spans,CHECKS,MONEY,INFINITE,SPINNING,BOUNTY,allowed,HAGGLE,ARRIVE,RAISE,GAVEL,HURRY,RUN,STAKES,BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT,OPENED,POTATO,BLIND,FLIP,MUDDLE,COPY,WHEEL,SHRINK,DECOY,BOMB,YEET,SWAP,duo,extensions,deck,volley,isSpell,isFake,disguise,secret,aimed,REDO,TIMER,FISH,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,HOLE,ARMOR,PEEK,REBORN} from '../src/cards.mjs'
 const any=l=>l[Math.floor(Math.random()*l.length)]
 const pool=(a,hand)=>[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!a.timed||hand.some(v=>look(v)===id)&&id!==DOUBLE?[]:id<7||id===DOUBLE?[id,id]:[id]).flatMap(id=>id===dayCard()?[id,id]:[id])
@@ -402,7 +402,7 @@ const glimpse=(a,side)=>{if(dim(a,side)){const old=a.prior[side],board={...old.b
 export function play(a,side,body){
  setTable(a.mode);if(a.portals?.some(p=>p.inf))a.portals=a.portals.filter(p=>!p.inf);joinSides(a)
  const dark=!a.end&&dim(a,side),verdict=dark||a.end||a.market||a.turn!==side?null:body.move?appraise(a,side,body):body.use!=null&&!isFake(a.hands[side][body.use])?rateCast(a,side,body):null,was=a.last,threw=a.cast?.n,error=attempt(a,side,body)
- if(!error&&verdict){a.acc=book(a.acc,side,verdict.score);if(body.move){if(a.last&&a.last!==was)a.last.grade=verdict.grade}else if(a.cast&&a.cast.n!==threw&&!a.cast.bump&&!a.cast.fizz)a.cast.grade=verdict.grade}
+ if(!error&&verdict){a.acc=book(a.acc,side,verdict.score,verdict.weight);if(body.move){if(a.last&&a.last!==was)a.last.grade=verdict.grade}else if(a.cast&&a.cast.n!==threw&&!a.cast.bump&&!a.cast.fizz)a.cast.grade=verdict.grade}
  // A spell or a burnt card may have been the last thing he could still do.
  if(!error)rouse(a)
  // What he tried cannot be done any more, and now he sees why.
@@ -425,15 +425,15 @@ function rateCast(a,side,body){
   }
   const mine=worth(body);if(mine==null)return null;let best=Math.max(mine,keepIt)
   if(aimed(id)&&!spans(id))for(const square of targets(a,side,ids).sort(()=>Math.random()-.5)){if(Date.now()-began>110)break;if(square!==body.square)best=Math.max(best,worth({...body,square})??best)}
-  return {score:mark(best,mine),grade:call(best,mine,keepIt)}
+  return {score:mark(best,mine),weight:.7*stakes(best),grade:call(best,mine,{second:keepIt})}
  }catch(e){console.error('Cardsman stumbled',e?.message);return null}
 }
 // Cardsman's opinion of a move at a big table.
 function appraise(a,side,body){
  try{
   const c=table(a,side),hand=a.hands[side].map(look),ids=(body.slots||[]).map(i=>hand[i]),fits=m=>m.from===body.move.from&&m.to===body.move.to&&m.promotion===body.move.promotion&&(body.move.exit===undefined||m.exit===body.move.exit),price=l=>l.reduce((n,id)=>n+cardWorth(id)*.6,0)
-  const value=(m,l)=>judge(a,side,m,c,true)*100-price(l)+(has(a.mod,MONEY)?eaten(a.board,m).reduce((n,s)=>n+(kin(a.board[s][0],side)?0:BOUNTY[a.board[s][1]]||0),0):0),list=plain(a,side).map(m=>value(m,[])),mine=moves(a,side,ids).find(fits);if(!mine||list.length<2)return null
-  const own=value(mine,ids),best=Math.max(own,...list),score=mark(best,own);return {score,grade:score>98?'Best':score>82?'Good':score>64?'Slight Inaccuracy':score>42?'Bad':score>20?'Blunder':'Terrible'}
+  const value=(m,l)=>judge(a,side,m,c,true)*100-price(l)+(has(a.mod,MONEY)?eaten(a.board,m).reduce((n,s)=>n+(kin(a.board[s][0],side)?0:BOUNTY[a.board[s][1]]||0),0):0),list=plain(a,side).map(m=>value(m,[])),mine=moves(a,side,ids).find(fits);if(!mine)return null;if(list.length<2)return {score:100,weight:0,grade:'Forced'}
+  const own=value(mine,ids),best=Math.max(own,...list),score=mark(best,own);const two=Math.max(-30000,...list.filter(v=>v<own-1e-6||list.filter(x=>x===own).length>1&&v===own));return {score,weight:stakes(best),grade:call(best,own,{second:two,taken:eaten(a.board,mine).length>0})}
  }catch(e){console.error('Cardsman stumbled',e?.message);return null}
 }
 function attempt(a,side,body){

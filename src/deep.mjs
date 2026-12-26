@@ -18,17 +18,28 @@ const PLACE=Array.from({length:7},(_,t)=>Int16Array.from({length:64},(_,s)=>{con
 const LATE=Int16Array.from({length:64},(_,s)=>{const x=s%8,y=s>>3;return (3.5-Math.max(Math.abs(x-3.5),Math.abs(y-3.5)))*16-10})
 // --- the table being looked at
 const B=new Int8Array(64),SHUT=new Uint8Array(64),DUD=new Uint8Array(64),GATE=new Int8Array(64).fill(-1),KING=[-1,-1]
-let M=map(0),LEND=[[],[]],USED=[0,0],GATES=false,PAY=0,ZAP=0,ICE=-1,SAFE=-1,ICEPLY=-1,SUNK=0
+let M=map(0),LEND=[[],[]],USED=[0,0],GATES=false,PAY=0,ZAP=0,ICE=-1,SAFE=-1,ICEPLY=-1,SAFEPLY=-1,SUNK=0,FREE=false,RULE=[null,null],START=0,RULED=0
 let nodes=0,stop=false,ends=0,budget=Infinity,h1=0,h2=0,salt=0,twice=false
 const Z=n=>Int32Array.from({length:n},()=>(Math.random()*4294967296)|0),za=Z(64*16),zb=Z(64*16),zu=Z(128),zv=Z(128),zs=[(Math.random()*1e9)|0,(Math.random()*1e9)|0]
 const xor=(s,p)=>{const i=s*16+p+6;h1^=za[i];h2^=zb[i]}
 // --- memory
 const BITS=18,SIZE=1<<BITS,tKey=new Int32Array(SIZE),tMove=new Int32Array(SIZE),tVal=new Int32Array(SIZE),tInfo=new Int16Array(SIZE)
 const MV=Array.from({length:72},()=>new Int32Array(400)),MS=Array.from({length:72},()=>new Int32Array(400)),KILL=new Int32Array(144),HIST=new Int32Array(2*64*64)
-const count=new Int32Array(72)
+const UND=Array.from({length:72},()=>new Int32Array(8))
 export const spot=()=>({b:new Int8Array(64),shut:new Uint8Array(64),dud:new Uint8Array(64),gate:null,wrap:0,lend:[[],[]],pay:0,zap:0,ice:-1,safe:-1})
+// Rules bind a side for so many of its own moves. START is whose move the first one is.
+const bound=(c,ply)=>{const r=RULE[c];return r&&(ply-(c===START?0:1)>>1)<r.left?r:null}
+// What a promise leaves of the moves. When it leaves nothing, it gives way.
+function obey(q,side,ply,prey){
+ const L=MV[ply],S=MS[ply],w=M.ray[0][0].length+1,mine=ply>1?UND[ply-2][1]:q.at,his=ply>0?Math.abs(UND[ply-1][2]):q.kind;let k=0
+ const fine=i=>{const s=L[i]&63,t=L[i]>>6&63,p=Math.abs(B[s]);if(q.ban===p||q.picks&&ply===0&&!q.picks.includes(s)||q.calm&&B[t]||q.tired&&s===mine||q.onward&&((t>>3)-(s>>3))*side>0)return false
+  if(q.tiny){let dx=Math.abs((t&7)-(s&7));if(q.wrap)dx=Math.min(dx,q.wrap-dx);if(Math.max(dx,Math.abs((t>>3)-(s>>3)))>2)return false}return true}
+ const keep=f=>{let n=0;for(let i=0;i<N;i++)if(f(i))n++;if(!n)return;n=0;for(let i=0;i<N;i++)if(f(i)){const a=L[i],b=S[i];L[n]=a;S[n]=b;n++}N=n}
+ keep(fine);if(!prey){if(q.hungry)keep(i=>B[L[i]>>6&63]!==0);if(q.same&&his)keep(i=>Math.abs(B[L[i]&63])===his)}
+ return N
+}
 function load(at){
- B.set(at.b);SHUT.set(at.shut);DUD.set(at.dud);GATES=!!at.gate;if(at.gate)GATE.set(at.gate);M=map(at.wrap);LEND=at.lend;USED=[0,0];PAY=at.pay;ZAP=at.zap;SUNK=at.sunk||0;ICE=at.ice;SAFE=at.safe;h1=h2=0;KING[0]=KING[1]=-1
+ B.set(at.b);SHUT.set(at.shut);DUD.set(at.dud);GATES=!!at.gate;if(at.gate)GATE.set(at.gate);M=map(at.wrap);LEND=at.lend;USED=[0,0];PAY=at.pay;ZAP=at.zap;SUNK=at.sunk||0;FREE=!!at.free;RULE=at.rules||[null,null];ICE=at.ice;SAFE=at.safe;h1=h2=0;KING[0]=KING[1]=-1
  let salt1=at.wrap*7919+(PAY?31337:0)+(ZAP?7331:0);for(let s=0;s<64;s++){if(B[s]){xor(s,B[s]);if(B[s]===6)KING[0]=s;if(B[s]===-6)KING[1]=s}salt1=Math.imul(salt1^(SHUT[s]*3+DUD[s]*17+(GATES?GATE[s]+1:0)*101+s),16777619)}
  for(const c of [0,1])for(const l of LEND[c])salt1=Math.imul(salt1^(l.a*64+l.b*8+c+1),16777619)
  h1^=salt1;h2^=Math.imul(salt1,40503)
@@ -76,8 +87,8 @@ function go(s,type,side,prey,k,kind){
  for(let d=type===3?4:0,e=type===4?4:8;d<e;d++){const r=M.ray[d][s];for(let i=0;i<r.length;i++){const t=r[i];if(SHUT[t])break;push(s,t,k,side,prey,kind);if(B[t]||type===6||GATES&&GATE[t]>=0)break}}
 }
 function gen(side,ply,prey,cards){
- L=MV[ply];S=MS[ply];N=0;const frozen=ply===ICEPLY?ICE:-1,shell=SAFE;if(ply!==ICEPLY)SAFE=-1
- const own=cards?LEND[c0(side)]:null
+ L=MV[ply];S=MS[ply];N=0;const frozen=ply===ICEPLY?ICE:-1,shell=SAFE;if(ply!==SAFEPLY)SAFE=-1
+ const own=cards&&!bound(c0(side),ply)?.bare?LEND[c0(side)]:null
  for(let s=0;s<64;s++){
   const p=B[s]*side;if(p<=0||DUD[s]&2||s===frozen)continue
   if(p===1){
@@ -86,10 +97,9 @@ function gen(side,ply,prey,cards){
   }else go(s,p,side,prey,0,p)
   if(own&&!(DUD[s]&1))for(let i=0;i<own.length;i++)if(own[i].a===p&&!(USED[c0(side)]>>i&1))go(s,own[i].b,side,prey,i+1,p)
  }
- SAFE=shell;return N
+ SAFE=shell;const q=RULED>ply?bound(c0(side),ply):null;return q?obey(q,side,ply,prey):N
 }
 // Makes a move and says what it won. What was there is kept on a stack.
-const UND=Array.from({length:72},()=>new Int32Array(8))
 let won=0
 function make(code,side,ply){
  const s=code&63,t0=code>>6&63,k=code>>12,p=B[s],kind=p*side,u=UND[ply],c=c0(side);let t=t0;if(GATES&&GATE[t0]>=0&&!B[t0]){const g=GATE[t0];if(!B[g]&&!SHUT[g]&&g!==s)t=g}
@@ -104,7 +114,7 @@ function make(code,side,ply){
 function undo(code,side,ply){const u=UND[ply],c=c0(side);B[u[0]]=u[2];B[u[1]]=u[3];DUD[u[0]]=u[4];DUD[u[1]]=u[5];if(u[2]*side===6)KING[c]=u[0];const k=code>>12;if(k)USED[c]&=~(1<<k-1);h1=u[6];h2=u[7]}
 // What somebody could lose to a step he does not see coming: the most every such card would win from him, one by one.
 export function dangers(at,side,pairs){
- load(at);ICEPLY=-1;const foe=-side;let sum=0
+ set(at,-side);RULED=0;const foe=-side;let sum=0
  for(const [a,b] of pairs){
   let top=0
   for(let s=0;s<64;s++){if(B[s]*foe!==a||DUD[s])continue;L=MV[70];S=MS[70];N=0;go(s,b,foe,true,0,a)
@@ -130,23 +140,24 @@ function calm(side,low,high,ply,score){
 }
 const RED=Array.from({length:32},(_,d)=>Int8Array.from({length:64},(_,i)=>d<3||i<3?0:Math.min(d-2,(.5+Math.log(d)*Math.log(i)/2.1)|0)))
 function search(side,depth,low,high,ply,score,free){
- const c=c0(side),check=hit(KING[c],-side);if(check)depth++
+ const c=c0(side),bare=FREE&&ply===0,check=!bare&&hit(KING[c],-side);if(check)depth++
  if(depth<=0)return calm(side,low,high,ply,score)
  nodes++;if(late())return low;if(ply>60)return score
- const own=twice&&ply===0,open=ICEPLY<0||ply>ICEPLY,a=side>0?h1:h1^zs[0],b=side>0?h2:h2^zs[1],at=a&SIZE-1,pv=high-low>1;let best=-MATE*2,first=0
+ const own=twice&&ply===0,open=ply>ICEPLY&&ply>SAFEPLY,q=RULED>ply?bound(c,ply):null,tag=RULED>ply?Math.imul((ply+1)*64+(ply>1?UND[ply-2][1]:0)+(ply?Math.abs(UND[ply-1][2])*4096:0)+77,-1640531527):0,a=(side>0?h1:h1^zs[0])^tag,b=(side>0?h2:h2^zs[1])^Math.imul(tag,31),at=a&SIZE-1,pv=high-low>1;let best=-MATE*2,first=0
  if(open&&!own&&tKey[at]===b){
   const info=tInfo[at],d=info>>2,f=info&3;let v=tVal[at];if(v>MATE-200)v-=ply;else if(v<200-MATE)v+=ply
   first=tMove[at];if(d>=depth&&!pv&&(f===0||f===1&&v>=high||f===2&&v<=low))return v
  }
  if(free&&!check&&!pv&&!own&&depth>2&&score>=high&&open&&Math.abs(high)<MATE-200){
   let men=0;for(let s=0;s<64&&men<2;s++){const p=B[s]*side;if(p>1&&p<6&&!(DUD[s]&1))men++}
-  if(men>1){const v=-search(-side,depth-3-(depth>6?1:0),-high,1-high,ply+1,-score,false);if(stop)return low;if(v>=high)return v>MATE-200?high:v}
+  if(men>1){UND[ply][1]=-1;UND[ply][2]=0;const v=-search(-side,depth-3-(depth>6?1:0),-high,1-high,ply+1,-score,false);if(stop)return low;if(v>=high)return v>MATE-200?high:v}
  }
  const n=gen(side,ply,false,ply<4);if(first||KILL[ply*2])for(let i=0;i<n;i++){const m=MV[ply][i];if(m===first)MS[ply][i]=2e9;else if(m===KILL[ply*2])MS[ply][i]=Math.max(MS[ply][i],8e5);else if(m===KILL[ply*2+1])MS[ply][i]=Math.max(MS[ply][i],7e5)}
- let legal=0,start=low,mine=0;const thin=!check&&!pv&&depth<3&&score+depth*130+60<low
+ let shy=false,legal=0,start=low,mine=0;const thin=!check&&!pv&&depth<3&&score+depth*130+60<low
  for(let i=0;i<n;i++){
-  const code=pick(ply,i,n),s=code&63,t=code>>6&63,prey=make(code,side,ply),w=won;if(hit(KING[c],-side)){undo(code,side,ply);continue}
-  legal++;const bold=hit(KING[1-c],side),up=score+w+(ZAP&&bold?80:0),quiet=!prey&&!(code>>12)&&!bold
+  const code=pick(ply,i,n),s=code&63,t=code>>6&63,prey=make(code,side,ply),w=won;if(!bare&&hit(KING[c],-side)){undo(code,side,ply);continue}
+  const bold=hit(KING[1-c],side);if(bold&&q?.peace){undo(code,side,ply);shy=true;continue}
+  legal++;const up=score+w+(ZAP&&bold?80:0),quiet=!prey&&!(code>>12)&&!bold
   if(thin&&quiet&&legal>1&&best>-MATE+200){undo(code,side,ply);continue}
   let v
   if(own)v=search(side,depth-1,low,high,ply+1,up,false)
@@ -160,26 +171,31 @@ function search(side,depth,low,high,ply,score,free){
   undo(code,side,ply);if(stop)return best>-MATE*2?best:low
   if(v>best){best=v;mine=code;if(v>low){low=v;if(v>=high){if(!prey&&!(code>>12)){if(KILL[ply*2]!==code){KILL[ply*2+1]=KILL[ply*2];KILL[ply*2]=code}const i=(side>0?0:4096)+s*64+t;HIST[i]=Math.min(5e5,HIST[i]+depth*depth*16)}break}}}
  }
- if(!legal)return check?ply-MATE:0
+ if(!legal)return shy?score:check?ply-MATE:0
  if(open&&!own&&(tKey[at]!==b||(tInfo[at]>>2)<=depth||pv)){let v=best;if(v>MATE-200)v+=ply;else if(v<200-MATE)v-=ply;tKey[at]=b;tMove[at]=mine;tVal[at]=v;tInfo[at]=Math.max(0,depth)<<2|(best>=high?1:best<=start?2:0)}
  return best
+}
+// `next` is whose move it is where the search begins.
+function set(at,next,double){
+ load(at);twice=!!double;START=c0(next);ICEPLY=at.ice>=0?((at.iceSide??-next)===next?0:1):-1;SAFEPLY=at.safe>=0?((at.safeSide??next)===next?1:0):-1
+ RULED=0;for(const c of [0,1])if(RULE[c])RULED=Math.max(RULED,RULE[c].left*2+(c===START?0:1))
 }
 function begin(ms,most=Infinity){nodes=0;stop=false;ends=performance.now()+ms;budget=most;KILL.fill(0);for(let i=0;i<HIST.length;i++)HIST[i]>>=3}
 // The worth of one position for whoever is to move, in hundredths of a pawn.
 export function worth(at,side,depth,most=6000,ms=1000){
- begin(ms,most);load(at);ICEPLY=-1;twice=false;const base=still()*side;let v=base+shape()*side
- for(let d=0;d<=depth;d++){const w=search(side,d,-MATE,MATE,0,base,true);if(stop)break;v=w}
+ begin(ms,most);set(at,side,at.extra);const base=still()*side;let v=base+shape()*side
+ for(let d=at.extra?1:0;d<=depth;d++){const w=search(side,d,-MATE,MATE,0,base,!at.extra);if(stop)break;v=w}
  return v
 }
 // Plans are positions after something was done, and whose turn it is there. Every one is followed deeper and deeper, the best looking first,
 // and the ones that fall behind are dropped on the way. A plan with `coin` is half two moves in a row and half none.
 export function compare(plans,me,{ms=400,deepest=30,margin=0,keep=60}={}){
  begin(ms);const t0=performance.now(),one=(p,d,low,high)=>{
-  load(p.at);const base=still()*me,ice=p.at.ice>=0||p.at.safe>=0;low-=p.base;high-=p.base;twice=false
-  if(p.coin){twice=true;ICEPLY=-1;const x=search(me,d+1,-MATE,MATE,0,base,false);twice=false;if(p.sure)return x+p.base;load(p.at);const y=-search(-me,d,-MATE,MATE,0,-base,false);return (x+y)/2+p.base}
+  low-=p.base;high-=p.base
+  if(p.coin){set(p.at,me,true);const base=still()*me,x=search(me,d+1,-MATE,MATE,0,base,false);if(p.sure)return x+p.base;set(p.at,-me);const y=-search(-me,d,-MATE,MATE,0,-base,false);return (x+y)/2+p.base}
   // A plan that leaves him his move is looked at just as far as one that has made it.
-  if(p.next===me){ICEPLY=ice?1:-1;return search(me,d+1,low,high,0,base,false)+p.base}
-  ICEPLY=ice?0:-1;return -search(-me,d,-high,-low,0,-base,true)+p.base
+  set(p.at,p.next,p.at.extra&&p.next===me);const base=still()*me
+  return p.next===me?search(me,d+1,low,high,0,base,false)+p.base:-search(-me,d,-high,-low,0,-base,true)+p.base
  }
  let list=[...plans],done=0;for(const p of list)p.v=-MATE*2
  for(let d=0;d<=deepest;d++){

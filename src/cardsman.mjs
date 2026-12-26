@@ -20,43 +20,23 @@ export function deals(arc,side){
 }
 // Everything a side owns: men, cards, bishoops and the best offer on the table.
 export function estate(arc,side){return handWorth(arc.hands[side])+moneyWorth(arc.coins?.[side]||0)+Math.max(0,...deals(arc,side).map(d=>d.gain))*.5}
-const chance=cp=>50+50*(2/(1+Math.exp(-.00368208*Math.max(-1500,Math.min(1500,cp))))-1)
-// What a decision is called, by the winning chances it gave away.
-export const call=(best,mine,second=mine)=>{const lost=chance(best)-chance(mine);return best>=15000&&mine<15000?'Missed Chance':lost<.700?chance(mine)-chance(second)>13?'Great':'Best':lost<5?'Good':lost<10?'Slight Inaccuracy':lost<20?'Bad':lost<36?'Blunder':'Terrible'}
+// Winning chances from 0 to 100. A pawn matters less to somebody who is still learning.
+export const chance=(cp,elo=2000)=>50+50*(2/(1+Math.exp(-.00368208*(.68+.32*Math.max(0,Math.min(1,(elo-400)/1600)))*Math.max(-1500,Math.min(1500,cp))))-1)
+// What a decision is called, by the share of the winning chances it gave away.
+export function call(best,mine,{second=mine,elo,gift=false,taken=false,slipped=false}={}){
+ const p=v=>chance(v,elo),lost=p(best)-p(mine),mate=v=>v>=20000
+ if(best>=29998&&mine<best-1||mate(best)&&mine<600)return 'Miss'
+ if(gift&&lost<=2&&second<700&&mine>-50)return 'Brilliant'
+ if(lost<.4)return p(best)-p(second)>=12&&p(second)<70&&!taken?'Great':'Best'
+ if(slipped&&lost>10&&p(best)>=62&&p(mine)>=30)return 'Miss'
+ // Whoever still wins easily has not blundered.
+ const fair=mine>=600?Math.min(lost,5):lost
+ return fair<=2?'Excellent':fair<=5?'Good':fair<=10?'Inaccuracy':fair<=20?'Mistake':'Blunder'
+}
+// In a game that is already decided nearly everything is fine, so it says little about anybody.
+export const stakes=v=>.12+.88*(1-Math.abs(chance(v)-50)/50)
 export const mark=(best,mine)=>Math.max(0,Math.min(100,103.1668*Math.exp(-.04354*Math.max(0,chance(best)-chance(mine)))-3.1669))
 // Adds one decision to somebody's account, and reads the account.
 export const book=(acc,side,score,weight=1)=>{const a=acc?.[side]?.every?.(Number.isFinite)?acc[side]:[0,0,0];return !Number.isFinite(score)?acc:{...acc,[side]:[a[0]+score*weight,a[1]+weight,a[2]+weight/Math.max(8,score)]}}
-export const accuracy=a=>a&&a.every(Number.isFinite)&&a[1]>=1?Math.round((a[0]/a[1]+a[1]/a[2])/2):null
-const LIMIT=()=>typeof document==='undefined'?110:28
-// How good was this move among everything he could have done, cards included?
-export function rate(board,arc,side,now,hand,played){
- const began=Date.now(),foe=side==='w'?'b':'w',stuck=arc.zombies?.map(z=>z.square),rest=[],mod=arc.mod
- const extra=(m,after,ids)=>{let n=-ids.reduce((v,id)=>v+cardWorth(id)*.6,0);const prey=board.get(m.victim||m.to);if(has(mod,MONEY)&&prey&&prey.color===foe)n+=BOUNTY[prey.type]*1.2||0;if(has(mod,CHECKS)){const k=after.board().flat().find(p=>p?.type==='k'&&p.color===foe);if(k&&after.isAttacked(k.square,side))n+=95}if(m.friendly)n+=120;return n}
- const add=(m,ids)=>{const after=resolve(board,m);rest.push({m,ids,after,extra:after?extra(m,after,ids):0,v:after?0:20000})}
- for(const m of options(board,null,now))add(m,[])
- for(const [i,id] of hand.entries())if(hand.indexOf(id)===i&&Date.now()-began<LIMIT()*.4)for(const m of options(board,[id],now))add(m,[id])
- const same=o=>o.ids.join()===played.ids.join()&&o.m.from===played.m.from&&o.m.to===played.m.to&&o.m.promotion===played.m.promotion&&o.m.exit===played.m.exit
- let mine=rest.find(same);if(!mine){add(played.m,played.ids);mine=rest.at(-1)}
- for(const o of rest)if(o.after)o.v=-think(o.after,0,stuck,400)+o.extra
- const deep=o=>{if(o.after&&!o.deep){o.deep=true;o.v=-think(o.after,2,stuck,2600)+o.extra}}
- deep(mine);rest.sort((a,b)=>b.v-a.v);for(const o of rest.slice(0,14)){if(Date.now()-began>LIMIT())break;deep(o)}
- const known=rest.filter(o=>o.deep||!o.after),best=Math.max(mine.v,...known.map(o=>o.v)),second=Math.max(-30000,...known.filter(o=>o!==mine).map(o=>o.v)),out={best,mine:mine.v,score:mark(best,mine.v),only:rest.length<2}
- // What to call it.
- const lost=chance(best)-chance(mine.v),man=board.get(mine.m.from),land=mine.m.bounce?mine.m.from:mine.m.exit||mine.m.to,after=mine.after,paid=CP[board.get(mine.m.victim||mine.m.to)?.color===foe?board.get(mine.m.victim||mine.m.to).type:'k'],takers=after&&man?after.attackers(land,foe).map(s=>CP[after.get(s).type]||9000):[]
- const gift=man&&man.type!=='p'&&man.type!=='k'&&takers.length>0&&CP[man.type]-paid>=200&&(Math.min(...takers)<CP[man.type]-150||!after.attackers(land,side).length)
- out.grade=out.only?undefined:best>=15000&&mine.v<15000?'Missed Chance':gift&&lost<2.500&&mine.v>-120?'Brilliant':lost<.700?mine.v>=15000?'Best':chance(mine.v)-chance(second)>13&&!paid?'Great':'Best':lost<5?'Good':lost<10?'Slight Inaccuracy':lost<20?'Bad':lost<36?'Blunder':'Terrible'
- if(out.grade==='Missed Chance'){const o=known.find(o=>o.v===best);out.missed=o.m.from+' → '+(o.m.exit||o.m.to)}
- return out
-}
-// A spell is judged by what it was aimed at.
-export function aim(board,id,spots,square){
- const worth=s=>{const p=board.get(s);if(!p||board.walls?.duds?.includes(s))return 0;const v=CP[p.type];return id===LIGHTNING?v:id===SHRINK?v-{q:500,r:335,b:320,n:100}[p.type]:id===BOMB?v*.6:id===FROZEN||id===ARMOR?v*.25*(id===FROZEN||board.isAttacked(s,p.color==='w'?'b':'w')?1:.2):id===GHOST?20:id===ZOMBIE?-Math.abs(v-320)*.25:id===REBORN?v:0}
- if(![LIGHTNING,SHRINK,BOMB,FROZEN,ARMOR,ZOMBIE].includes(id)||!spots.length)return null
- return mark(Math.max(...spots.map(worth)),worth(square))
-}
-// The bar beside the board: what a player can know himself. Hidden cards count as average ones.
-export function gauge(board,p,side,stuck){
- const turn=board.turn(),men=think(board,1,stuck,3000)*(turn==='w'?1:-1),way=side==='w'?1:-1,mine=handWorth(p.hand||[])+moneyWorth(p.coins||0),his=p.seen?handWorth(p.seen)+moneyWorth(p.foeCoins||0):handWorth(Array(p.rival||0).fill(18))+moneyWorth(Math.min(60,p.coins||0))
- const all=Math.round((men+way*(mine-his))/10)/10;return Number.isFinite(all)?all:0
-}
+export const accuracy=a=>a&&a.every(Number.isFinite)&&a[1]>=.1?Math.round((a[0]/a[1]+a[1]/a[2])/2):null
 export {INFINITE}

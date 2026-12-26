@@ -1,6 +1,6 @@
 import {Chess} from '../chess.js'
-import {rateCast} from '../src/plan.mjs'
-import {accuracy,book,cardWorth,deals,mark,rate} from '../src/cardsman.mjs'
+import {balance,judge,TOP} from '../src/plan.mjs'
+import {accuracy,book,cardWorth,deals,mark} from '../src/cardsman.mjs'
 import {has,held,goal,sinks,cracks,rim,volley,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,extensions,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,spans,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,MELT,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,SHRINK,DECOY,BOMB,YEET,COPY,WHEEL,duo,castable,targets,edit,blast,quad,queenOf,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,GAVEL,RAISE,LIGHTNING,WALL,ZOMBIE,agenda,MODS,CHECKS,MONEY,INFINITE,SPINNING,tie,seam,BOUNTY,allowed,prowl,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
@@ -203,7 +203,7 @@ export function publicArc(s,side){
  const a=s.arc,foe=a.hands[foeOf(side)],dark=dim(a,side),{last,discard,cast}=a,hidden=cast&&cast.color!==side&&(secret(cast.id)||cast.quiet)&&!cast.bump&&!cast.fizz
  // The enemy's cards leave the server only when the host chose open hands. Secrets never do.
  const mine=a.rule?.[side],his=a.rule?.[foeOf(side)],bare=under(mine,OPENED),open=a.open?null:under(his,OPENED),plain=r=>r&&{...r,card:undefined}
- return {...context(a,side),lost:lost(a.fen.split(' ')[0]),duds:((dark?a.prior.decoys:a.decoys)||[]).map(d=>d.square),rev:a.rev||0,bare:a.bare,acc:s.end?{w:accuracy(a.acc?.w),b:accuracy(a.acc?.b)}:undefined,mod:a.mod,mods:a.mods,lurch:a.lurch,boon:a.boon,rot:a.zombies?.map(z=>z.square).filter(s=>s!==(a.ghost?.side!==side?a.ghost?.square:null)),coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine&&{...plain(mine),also:plain(mine.also)},bareSlot:bare?a.hands[side].indexOf(bare.card):undefined,leak:open&&foe.includes(open.card)?{slot:foe.indexOf(open.card),id:look(open.card)}:undefined,boom:a.boom,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.spins?.[side]),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),dim:dark||undefined,clear:a.clear?.side===side?a.clear.n:undefined,slip:a.slip&&{...a.slip,card:a.open||a.slip.side===side?look(a.slip.card):undefined},toll:a.toll&&(a.open||a.toll.side===side)?a.toll:undefined,last:dark||last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
+ return {...context(a,side),lost:lost(a.fen.split(' ')[0]),duds:((dark?a.prior.decoys:a.decoys)||[]).map(d=>d.square),rev:a.rev||0,bare:a.bare,bar:s.evaluation?a.bar?.[side]:undefined,acc:s.end?{w:accuracy(a.acc?.w),b:accuracy(a.acc?.b)}:undefined,mod:a.mod,mods:a.mods,lurch:a.lurch,boon:a.boon,rot:a.zombies?.map(z=>z.square).filter(s=>s!==(a.ghost?.side!==side?a.ghost?.square:null)),coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine&&{...plain(mine),also:plain(mine.also)},bareSlot:bare?a.hands[side].indexOf(bare.card):undefined,leak:open&&foe.includes(open.card)?{slot:foe.indexOf(open.card),id:look(open.card)}:undefined,boom:a.boom,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.spins?.[side]),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),dim:dark||undefined,clear:a.clear?.side===side?a.clear.n:undefined,slip:a.slip&&{...a.slip,card:a.open||a.slip.side===side?look(a.slip.card):undefined},toll:a.toll&&(a.open||a.toll.side===side)?a.toll:undefined,last:dark||last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
   sold:a.sold,stir:a.stir,market:a.market&&{...a.market,cards:a.market.cards.map(c=>c.mystery&&c.sold!==side?{...c,id:-1}:c),...(a.market.bids?{times:{w:0,b:0,...a.market.times}}:{}),ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],drawn:a.market?undefined:a.drawn?.[side],
   round:Math.min(a.moved?.w||0,a.moved?.b||0),edge:a.holes?.some(h=>h.edge)?a.edge:0,fall:a.fall,crack:cracks(Math.min(a.moved?.w||0,a.moved?.b||0)),rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color,grade:cast.grade}:cast,ply:s.moves.length}
 }
@@ -557,7 +557,7 @@ function handOver(s,side,next){
 }
 const LOST='Something moved'
 // Cardsman's opinion of what somebody is about to do: a move, the aim of a card, a deal with the shop, a card to throw away.
-function appraise(s,side,body){
+export function appraise(s,side,body,time){
  try{
   const a=s.arc,hand=a.hands[side].map(look)
   if(a.market){
@@ -567,10 +567,10 @@ function appraise(s,side,body){
   if(side!==actor(a))return null
   if(Number.isInteger(body.discard)&&a.discard&&hand[body.discard]!=null){const worth=hand.map(cardWorth);return {score:mark(worth[body.discard]*1.500,Math.min(...worth)*1.500),weight:.5}}
   const board=at(a),now=situation(board,hand,context(a))
-  if(body.use!=null)return rateCast(a,side,body)
+  if(body.use!=null)return judge(a,side,body,s.players?.[side]?.elo,time)
   const {move}=body,slots=body.slots??(body.slot==null?[]:[body.slot]);if(!move||a.discard)return null
   const ids=slots.map(i=>hand[i]),m=options(board,ids.length?ids:null,now).find(x=>x.from===move.from&&x.to===move.to&&x.promotion===move.promotion&&(move.exit===undefined||x.exit===move.exit))
-  return m?rate(board,a,side,now,hand,{m,ids}):null
+  return m?judge(a,side,{slots,move},s.players?.[side]?.elo,time):null
  }catch(e){console.error('Cardsman stumbled',e?.message);return null}
 }
 // A blind player's try that was fine as far as he could see, whatever else is going on at the table.
@@ -578,10 +578,11 @@ function looksRight(a,side,{slots,move}){
  if(slots?.length)return true
  const b=load(glimpse(a,side),Object.assign((a.holes||[]).map(h=>h.square),{duds:(a.prior?.decoys||[]).map(d=>d.square)}));return typeof move?.from==='string'&&b.get(move.from)?.color===side&&b._moves({legal:false,square:move.from}).some(m=>'abcdefgh'[m.to&15]+(8-(m.to>>4))===move.to)
 }
-export function playArc(s,side,body){
+// Whoever thinks beside the page brings the opinion along.
+export function playArc(s,side,body,opinion){
  tidy(s.arc)
  const a=s.arc,was=actor(a)+s.moves.length,rules=a.rule
- const verdict=!house.judge||dim(a,side)?null:appraise(s,side,body),turned=a.last,threw=a.cast?.n||0
+ const verdict=opinion!==undefined?opinion:!house.judge||dim(a,side)?null:appraise(s,side,body),turned=a.last,threw=a.cast?.n||0
  let error=act(s,side,body)
  // What he tried cannot be done any more, and now he sees why.
  if(error&&dim(a,side)&&(error===LOST||error==='Invalid move'&&looksRight(a,side,body)||body.use!=null)){a.clear={side,n:(a.stare=(a.stare||0)+1)};error=undefined}
@@ -596,6 +597,12 @@ export function playArc(s,side,body){
  expose(a)
  if(was!==actor(a)+s.moves.length||rules!==a.rule)wind(s)
  if(a.due&&body.use!=null&&a.cast?.id===COIN)a.due+=TOSS
+ if(body.move||body.use!=null||body.swap!=null||body.buy!=null||body.out||body.rule!=null||body.bid!=null||body.discard!=null||body.place!=null)weigh(s)
+}
+// The bar beside the board. Each player's own cards count on his own screen.
+function weigh(s){
+ if(!s.evaluation||!house.judge||s.beside)return
+ try{const a=s.arc,over=s.end&&(s.end.startsWith('White')?TOP:s.end.startsWith('Black')?-TOP:0),ms=typeof document==='undefined'?110:50,w=s.end?over:balance(a,'w',ms);a.bar={w,b:s.end||a.open||s.solo?w:balance(a,'b',ms)}}catch(e){console.error('Cardsman stumbled',e?.message)}
 }
 // The Bullet rule: a fresh fifteen seconds for every move of the player who took it.
 function wind(s){
@@ -608,7 +615,7 @@ export function expire(s,now=Date.now()){
  const a=s.arc;if(a)tidy(a)
  if(!s.end&&a?.market){
   if(a.market.ends&&now<a.market.ends+800)return false
-  a.market.lot!=null?hammer(s):pack(s);a.rev=(a.rev||0)+1
+  a.market.lot!=null?hammer(s):pack(s);a.rev=(a.rev||0)+1;weigh(s)
   return true
  }
  if(s.end||!a?.due||now<a.due+800)return false
@@ -626,7 +633,7 @@ export function expire(s,now=Date.now()){
  s.moves.push('--')
  handOver(s,side,passed(at(a)))
  a.rev=(a.rev||0)+1
- wind(s)
+ wind(s);weigh(s)
  return true
 }
 function act(s,side,body){
