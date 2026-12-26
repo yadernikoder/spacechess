@@ -141,7 +141,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  }},[room.players])
  // The computer sits at a table of its own.
  function startBot(settings){
- const params=new URLSearchParams({bot:String(settings.bot),seconds:String(settings.seconds),evaluation:String(+settings.evaluation),ratings:String(+settings.ratings),...(settings.open?{open:'1'}:{}),...(settings.preget?{preget:'1'}:{})})
+ const params=new URLSearchParams({bot:String(settings.bot),seconds:String(settings.seconds),evaluation:String(+settings.evaluation),ratings:String(+settings.ratings),...(settings.open?{open:'1'}:{}),...(settings.preget?{preget:'1'}:{}),...(Array.isArray(settings.mods)?{mods:settings.mods.join('')}:{})})
  sessionStorage.setItem('spacechess.me',JSON.stringify({name:profile.name,pic:profile.pic}))
  location.assign('?'+params)
  }
@@ -340,7 +340,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  function open3(t){show('');history.replaceState(null,'',location.pathname+'#'+t.code);enter(t)}
  async function host3(settings,guest){block(true);try{const start=await trio({action:'create',seconds:settings.seconds,mode:settings.mode,mods:settings.mods,ratings:settings.ratings,profile});if(start.error)toastMsg(start.error);else{if(guest)ring(guest,start.code);open3({code:start.code,start})}}catch{toastMsg('Connection failed. Try again.')}finally{block(false)}}
  if(three)return <Guard key={three.code}><Trio {...three} party={party(three.code)} who={account} again={code=>open3({code})} send={trio} profile={profile} audio={audio} toggleAudio={flipSound} leave={()=>{history.replaceState(null,'',location.pathname);location.reload()}}/></Guard>
- if(room.arc)return <Guard key={room.code}><Arcana room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={what=>{send({action:'emote',code:room.code,...what}).catch(()=>{})}} invite={()=>copy(true)} party={!ready&&party(room.code)} profileOf={side=>send({action:'card',code:room.code,side})} clocks={time?left:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/></Guard>
+ if(room.arc)return <Guard key={room.code}><Arcana room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={what=>{send({action:'emote',code:room.code,...what}).catch(()=>{})}} invite={()=>copy(true)} party={!ready&&party(room.code)} addBot={bot=>{let host={};try{host=JSON.parse(localStorage.getItem('spacechess.host'))||{}}catch{};startBot({seconds:0,evaluation:false,ratings:false,...host,bot})}} profileOf={side=>send({action:'card',code:room.code,side})} clocks={time?left:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/></Guard>
  return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>
  <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button title="Sound" aria-pressed={audio} onClick={flipSound}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Card stats" onClick={()=>show('stats')}><ChartColumn/></button><button title="Settings" onClick={()=>openHub('style')}><Settings/></button></header>
  {lastGame&&!online&&<button className="primary comeBack" onClick={()=>/^[A-F0-9]{8}$/.test(lastGame)?request('poll',{},lastGame):open3({code:lastGame})}><Swords/>Back to your game</button>}

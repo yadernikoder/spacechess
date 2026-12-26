@@ -2,7 +2,7 @@ import {onPace} from './pace'
 import {initial,playArc,publicArc,expire,actor,mayRoll} from '../server/arcana.mjs'
 import {format,Face as Portrait} from './round'
 import {lazy,memo,Suspense,useState,useMemo,useEffect,useLayoutEffect,useRef} from 'react'
-import {SlidersHorizontal,Volume2,VolumeX,Box,Grid3x3,BookOpen,ChartColumn,RotateCw,Flame,Eye} from 'lucide-react'
+import {SlidersHorizontal,Volume2,VolumeX,Box,Grid3x3,BookOpen,ChartColumn,RotateCw,Flame,Eye,Bot as Robot} from 'lucide-react'
 import {SQUARES} from '../chess.js'
 import {Piece,Ghost,Sky as Scenery} from './art'
 import {TRAVEL,GATES,SLASH,ZAP,FIRE,extra} from './timing'
@@ -137,7 +137,7 @@ function Player({visit,name,color,ms,active,pic,mood,feel,emotes,cool,blind,hush
  <div className="aName">{visit?<button className="aWho" translate="no" onClick={visit}>{name}</button>:<strong>{name}</strong>}{coins!=null&&<Money n={coins}/>}{rule&&<RuleTag rule={rule}/>}{twice>0&&<span className="aTwice" aria-label={twice+' moves left'}>{Array.from({length:twice},(_,i)=><i key={i}/>)}</span>}{hush>0&&<span className="aHush" aria-label={'Clock hidden for '+hush+' moves'}>⏳ {hush}</span>}<Lost men={lost} color={color}/></div>
  {blind?<span className="veil" aria-label="Clock hidden">?:??</span>:<Clock of={ms}/>}{children}</div>
 }
-export default function Arcana({party,profileOf,room,busy,message,send,invite,clocks,audio,toggleAudio,peek,emote}){
+export default function Arcana({party,addBot,profileOf,room,busy,message,send,invite,clocks,audio,toggleAudio,peek,emote}){
  const arc=room?.arc,plank=useWear().board,[guest,meet]=useState(null),[mixer,mix]=useState(false),visiting=c=>profileOf&&room?.players?.[c]?()=>meet(c):undefined
  const [game,set]=useState(()=>{
   if(arc)return null
@@ -996,7 +996,9 @@ export default function Arcana({party,profileOf,room,busy,message,send,invite,cl
  const canBet=phase==='play'&&!risen&&!unveiling&&!deal&&!decree&&!end&&!busy
  const canFeel=c=>arc?c===room.side&&room.ready:true
  const wait=arc&&raw.preget&&ply&&last?.color===owner?lead+TRAVEL:ply&&!arc?Math.min(lead,650):250
- return <div className={'arc'+(pointing?' pointing':'')+(flat?' flat':'')+(deal?' deciding':full?' full':'')} style={{...backVars(skins[owner].back),...pieceVars(['w',skins.w.piece],['b',skins.b.piece]),'--glow':hue||'#d9a764','--lead':lead+'ms'}}><Sky/><Inks/>
+ const waiting=arc&&!room.ready&&!end
+ return <div className={'arc'+(pointing?' pointing':'')+(flat?' flat':'')+(waiting?' waiting':'')+(deal?' deciding':full?' full':'')} style={{...backVars(skins[owner].back),...pieceVars(['w',skins.w.piece],['b',skins.b.piece]),'--glow':hue||'#d9a764','--lead':lead+'ms'}}><Sky/><Inks/>
+ {waiting&&<div className="tWait duelWait">{['w','b'].map(c=>{const p=room.players?.[c];return <div key={c} className={p?'in':''} style={{'--team':c==='w'?'#efe6ff':'#a78bfa'}}><span>{p?<Portrait pic={p.pic}/>:<Piece p={{type:'k',color:c}}/>}</span><strong translate={p?'no':undefined}>{p?p.name:'Waiting…'}</strong>{!p&&addBot&&<><em><Robot/>Add bot</em><div className="botLevels" role="group" aria-label="Add bot">{['Easy','Medium','Hard'].map((n,i)=><button key={n} disabled={busy} onClick={()=>addBot(i+1)}>{n}</button>)}</div></>}</div>})}</div>}
  <div className="arcTop"><a href={location.pathname}>← SpaceChess</a><span className="aTools">
  <button aria-label="Sound" aria-pressed={loud} onClick={()=>{if(toggleAudio)return toggleAudio();localStorage.sound=loud?'off':'on';mute(!loud)}}>{loud?<Volume2/>:<VolumeX/>}</button>
  <button aria-label="Volume" aria-expanded={mixer} onClick={()=>mix(!mixer)}><SlidersHorizontal/></button>

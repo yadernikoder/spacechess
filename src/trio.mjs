@@ -316,7 +316,7 @@ export function aims(a,side,id,from){
  if(id===ARMOR)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!(a.armor||[]).some(v=>v.square===s))
  if(id===GHOST)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!c.walls.duds.has(s)&&!c.dead.has(s))
  if(id===SHRINK)return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&!'kp'.includes(bd[s][1])&&(bd[s][1]!=='n'||c.walls.duds.has(s)||depth(bd[s][0],s)>1&&depth(bd[s][0],s)<LAST))
- if(id===BOMB)return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&bd[s][1]!=='k'&&!(a.bombs||[]).some(b=>b.square===s&&!b.potato&&!b.hidden))
+ if(id===BOMB)return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&bd[s][1]==='p'&&!(a.bombs||[]).some(b=>b.square===s&&!b.potato&&!b.hidden))
  if(id===DECOY)return mineFakes(a,side).length?[]:ALL.filter(s=>depth(side,s)<5&&!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s)))
  return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&bd[s][1]!=='k'&&!(a.ice||[]).some(v=>v.square===s))
 }

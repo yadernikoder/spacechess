@@ -145,7 +145,7 @@ export async function serve(db,req){
   const r=await sql('update games set state=?,rev=rev+1 where code=? and rev=?',JSON.stringify(s),code,row.rev).run()
   if(!r.meta.changes)return error('Game changed. Try again.')
   for(const c in prize)if(prize[c])await sql('insert into lockers(player,brooks) values(?,?) on conflict(player) do update set brooks=lockers.brooks+excluded.brooks',s.ids[c],prize[c]).run()
-  if(a?.end&&!over)for(const c of SIDES)if(s.ids[c]&&s.ids[c]!=='bot'){const {man,...d}=s.deeds?.[c]||{},win=won(c),long=a.ply>=10;await reward(db,s.ids[c],{...d,play:+long,win:+(win&&long),pawn:+(win&&long&&man==='p'&&a.last?.color===c&&a.last.defender?.[1]==='k'),rich:+((a.coins?.[c]||0)>=100)})}
+  if(a?.end&&!over)for(const c of SIDES)if(s.ids[c]&&s.ids[c]!=='bot'){const {man,...d}=s.deeds?.[c]||{},win=won(c),long=a.ply>=10;await reward(db,s.ids[c],{...d,play:+long,win:+(win&&long),pawn:+(win&&long&&man==='p'&&a.last?.color===c&&a.out.some(o=>o.why==='mate'&&o.by===c)),rich:+((a.coins?.[c]||0)>=100)})}
  }
  const others={gaze:{},mood:{},aim:{}}
  if(a&&!a.end){

@@ -143,7 +143,7 @@ function lay(a,side,i){
 export function expire(a,now){
  setTable(a.mode);if(a.portals?.some(p=>p.inf))a.portals=a.portals.filter(p=>!p.inf);joinSides(a)
  if(a.end)return false
- if(a.market){if(now<a.market.ends+800)return false;a.market.lot!=null?hammer(a):pack(a);return true}
+ if(a.market){if(now<a.market.ends+800)return false;a.market.lot!=null?hammer(a):pack(a);rouse(a);return true}
  if(!a.due||now<a.due+800)return false
  const side=a.turn;if(a.undo&&a.undo.color!==side)delete a.undo
  a.last=null;event(a,-2,side);pass(a,side);return true
@@ -231,7 +231,7 @@ function shamble(a,side){
   }).filter(o=>{const k=kingOf(o.bd,side);return k&&!attacked(o.bd,table(a,side).walls,k,foes)})
   if(!list.length)continue
   const food=list.filter(o=>o.prey).flatMap(o=>kin(o.prey[0],side)?[o]:[o,o,o]),o=any(food.length&&Math.random()<.7?food:list),trap=(a.decoys||[]).some(d=>d.square===o.to&&d.trap&&!kin(d.side,side))
-  if(o.prey&&!o.fake)perish(a,o.to,o.prey);a.decoys=(a.decoys||[]).filter(d=>d.square!==o.to);a.bombs=(a.bombs||[]).filter(b=>b.ground||b.square!==o.to)
+  if(o.prey&&!o.fake)perish(a,o.to,o.prey);a.decoys=(a.decoys||[]).filter(d=>d.square!==o.to).map(d=>d.square===from?{...d,square:o.to}:d);a.bombs=(a.bombs||[]).filter(b=>b.ground||b.square!==o.to)
   a.board=o.bd;a.home=a.home.filter(s=>s!==from&&s!==o.to);z.square=o.to
   for(const v of [...(a.armor||[]),...(a.ghosts||[]),...a.bombs.filter(b=>!b.ground)])if(v.square===from)v.square=o.to
   if(trap)a.bombs.push({square:o.to,fuse:0,by:side,ground:true})
@@ -261,6 +261,8 @@ function crumble(a,next){
 }
 // Whether he has anything to play. Ice alone may never end a game: it cracks when nothing else can move.
 function able(a,c){
+ // Blind, and what he remembers leaves him nothing to try: then he sees again.
+ if(dim(a,c)&&!plain(glimpse(a,c),c).length)a.clear={...a.clear,[c]:++a.n}
  if(plain(a,c).length||rescue(a,c))return true
  if(!(a.ice||[]).some(v=>v.side===c))return false
  a.ice=a.ice.filter(v=>v.side!==c);return plain(a,c).length>0
@@ -271,6 +273,11 @@ function doom(a,c){
  deed(a,by,'eat')
  if(c==='r'&&a.hearts>1){a.board={...a.board};delete a.board[at];forget(a,at);revive(a,by);return false}
  a.fallen={...a.fallen,[c]:at};eliminate(a,c,'mate',{by,at});return true
+}
+// The turn never rests with somebody who has nothing left to play.
+function rouse(a){
+ if(a.end||a.market||a.full||a.encore||a.drawn?.[a.turn]!=null)return
+ const c=a.turn;if(!able(a,c)&&!(inCheck(a,c)&&(doom(a,c)||able(a,c))))pass(a,c)
 }
 // The first thing in his hand that gets a king out of check: cards for a move, a spell, or two spells in a row.
 export function rescue(a,side,deep=2,until=Date.now()+400){
@@ -375,7 +382,7 @@ export function play(a,side,body){
  const dark=!a.end&&dim(a,side),verdict=dark||a.end||a.market||a.turn!==side||!body.move?null:appraise(a,side,body),was=a.last,error=attempt(a,side,body)
  if(!error&&verdict){a.acc=book(a.acc,side,verdict.score);if(a.last&&a.last!==was)a.last.grade=verdict.grade}
  // A spell or a burnt card may have been the last thing he could still do.
- if(!error&&!a.end&&!a.market&&!a.full&&!a.encore&&a.drawn?.[a.turn]==null){const c=a.turn;if(!able(a,c)&&!(inCheck(a,c)&&(doom(a,c)||able(a,c))))pass(a,c)}
+ if(!error)rouse(a)
  // What he tried cannot be done any more, and now he sees why.
  if(error&&dark&&(error==='Invalid move'||body.use!=null)){a.clear={...a.clear,[side]:++a.n};return}
  return error

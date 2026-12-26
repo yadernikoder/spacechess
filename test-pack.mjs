@@ -36,7 +36,7 @@ let s
  s=T('4k3/8/8/8/8/8/r7/K6r w - - 0 1',[PRESIDENT,DECOY],[],{decoys:[{square:'d3',side:'w'}],fen:'4k3/8/8/8/8/3Q4/8/K6r w - - 0 1'});ok(go(s,'w','a1','d3',[PRESIDENT,DECOY]));assert.equal(at(s,'a1'),'wq');assert.equal(at(s,'d3'),'wk');assert.equal(s.arc.decoys[0].square,'a1')
 }
 {// Bombs
- s=T('4k3/8/8/2ppp3/8/8/8/K7 w - - 0 1',[BOMB]);ok(use(s,'w',BOMB,{square:'d5'}));let k=['a1','b1'];for(let i=0;i<3;i++){ok(go(s,'w',...k));k.reverse();no(s);assert.equal(publicArc(s,'b').bombs[0].fuse,3-i);ok(go(s,'b',...(i%2?['e7','e8']:['e8','e7'])));no(s)}
+ s=T('4k3/8/8/3n4/8/8/8/K7 w - - 0 1',[BOMB]);assert(use(s,'w',BOMB,{square:'d5'}),'pawns only');s=T('4k3/8/8/2ppp3/8/8/8/K7 w - - 0 1',[BOMB]);ok(use(s,'w',BOMB,{square:'d5'}));let k=['a1','b1'];for(let i=0;i<3;i++){ok(go(s,'w',...k));k.reverse();no(s);assert.equal(publicArc(s,'b').bombs[0].fuse,3-i);ok(go(s,'b',...(i%2?['e7','e8']:['e8','e7'])));no(s)}
  assert.equal(at(s,'c5'),null);assert.equal(at(s,'e5'),null);assert.equal(at(s,'e7'),'bk')
  s=T('4k3/8/8/3p4/8/8/8/K7 w - - 0 1',[BOMB]);ok(use(s,'w',BOMB,{square:'d5'}));ok(go(s,'w','a1','b1'));no(s);ok(go(s,'b','d5','d4'));assert.equal(s.arc.bombs[0].square,'d4','it rides along')
  s=T('4k3/8/8/1pp5/8/1N6/8/K7 w - - 0 1',[BOMB,YEET]);assert(use(s,'w',[BOMB,YEET],{square:'h8'}));ok(use(s,'w',[BOMB,YEET],{square:'b5'}));assert.equal(at(s,'b5'),null);assert.equal(at(s,'c5'),null);assert.equal(at(s,'b3'),'wn')

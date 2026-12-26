@@ -122,7 +122,7 @@ function shamble(a,side){
   })
   const list=prowl(board,from,shut).map(o=>({...o,board:null})).filter(o=>{o.board=after(o);const k=king(o.board);return k&&!o.board.isAttacked(k,foe)});if(!list.length)continue
   const food=list.filter(o=>o.prey).flatMap(o=>o.prey.color===side?[o]:[o,o,o]),pool=food.length&&Math.random()<.7?food:list,o=pool[Math.floor(Math.random()*pool.length)]
-  const duds=(a.decoys||[]).filter(d=>d.square===o.to);a.decoys=(a.decoys||[]).filter(d=>d.square!==o.to)
+  const duds=(a.decoys||[]).filter(d=>d.square===o.to);a.decoys=(a.decoys||[]).filter(d=>d.square!==o.to).map(d=>d.square===from?{...d,square:o.to}:d)
   if(o.prey&&!duds.length)swept(a,[{square:o.to,piece:{type:o.prey.type,color:o.prey.color}}])
   a.fen=o.board.fen();z.square=o.to;a.bombs=(a.bombs||[]).filter(b=>b.ground||b.square!==o.to)
   for(const v of [a.armor,a.ghost,a.ice,...a.bombs.filter(b=>!b.ground),under(a.rule?.[side],POTATO)])if(v?.square===from)v.square=o.to
@@ -245,6 +245,8 @@ function finish(s,board){
  if(board.isInsufficientMaterial()||board.isDrawByFiftyMoves()){s.end='Draw';return}
  if(s.arc.discard&&!s.arc.burner)return
  const now=situation(board,hand,context(s.arc)),check=board.inCheck()
+ // Blind, and what he remembers leaves him nothing to try: then he sees again.
+ if(dim(s.arc,side)&&!s.arc.encore){const seen=at(s.arc,glimpse(s.arc,side));if(!options(seen,null,situation(seen,hand,context(s.arc))).length)s.arc.clear={side,n:(s.arc.stare=(s.arc.stare||0)+1)}}
  if(options(board,null,now).length||(check?rescue(s,side):canPlay(board,hand,[],now,true)))return
  // Ice alone may never end a game: it cracks when nothing else can move.
  for(const block of check?['ice']:['ice','armor','holes'])if(s.arc[block]&&(block!=='holes'||s.arc.holes.some(h=>!h.edge))){if(block==='holes')s.arc.holes=s.arc.holes.filter(h=>h.edge);else delete s.arc[block];return finish(s,at(s.arc))}

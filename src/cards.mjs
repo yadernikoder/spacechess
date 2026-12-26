@@ -39,7 +39,7 @@ export const deck=[
  ['Shrink Ray','*',null,'An enemy piece drops one rank: queen, rook, bishop, knight, pawn.'],
  ['Decoy','*',null,'Put a fake queen on your half. It moves, but can’t capture or give check.'],
  ['Yeet','&',null,'Throw one of your pieces 2 or 3 squares, over anything.'],
- ['Time Bomb','*',null,'Stick a bomb on an enemy piece. After 3 of his moves it blows up everything around it.'],
+ ['Time Bomb','*',null,'Stick a bomb on an enemy pawn. After 3 of his moves it blows up everything around it.'],
  ['Lightning','*',null,'Strikes one enemy piece dead. Not a king, not a queen.'],
  ['Wall','*',null,'Two empty squares side by side are walled up for 3 turns. Only knights jump over.'],
  ['Zombie','*',null,'One of your pieces rots. It walks on its own after your moves, and every enemy it eats rises as yours. It eats your men too.'],
@@ -173,7 +173,7 @@ export function aims(board,id,ctx={},from){
  if(id===GHOST)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k'&&!duds.includes(p.square)&&!ctx.zombies?.includes(p.square)).map(p=>p.square)
  // A knight on the first or the last row cannot become a pawn there.
  if(id===SHRINK)return board.board().flat().filter(p=>p?.color===foe&&!'kp'.includes(p.type)&&!(p.type==='n'&&edge(p.square)&&!duds.includes(p.square))).map(p=>p.square)
- if(id===BOMB)return board.board().flat().filter(p=>p?.color===foe&&p.type!=='k'&&!ctx.lit?.includes(p.square)).map(p=>p.square)
+ if(id===BOMB)return board.board().flat().filter(p=>p?.color===foe&&p.type==='p'&&!ctx.lit?.includes(p.square)).map(p=>p.square)
  if(id===DECOY)return ctx.decoys?.length?[]:SQUARES.filter(s=>!solid(board,s)&&(color==='w'?s[1]<'5':s[1]>'4')&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
  return board.board().flat().filter(p=>p&&p.type!=='k'&&p.color!==color).map(p=>p.square)
 }
