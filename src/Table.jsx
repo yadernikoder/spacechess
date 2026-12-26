@@ -1,5 +1,4 @@
 import {rim} from './cards.mjs'
-import {onPace} from './pace'
 import {BOARDS} from './looks'
 import {useEffect,useRef} from 'react'
 import * as T from 'three'
@@ -8,6 +7,8 @@ import {SQUARES} from '../chess.js'
 import {calm} from './spells'
 import {guise} from './cards.mjs'
 import {PIECES} from './looks'
+import {TRAVEL,SLASH,ZAP,FIRE,GATES,extra} from './timing'
+import {lite,sharp} from './lite'
 
 // Two meshes per piece instead of twenty keeps the animated board smooth.
 function fuse(group){
@@ -77,12 +78,6 @@ export function sculpt(type,white,body,gold){
  return fuse(group)
 }
 const coords=s=>[s.charCodeAt(0)-100.5,4.5-Number(s[1])]
-export let TRAVEL,SLASH,ZAP,FIRE
-onPace(k=>{TRAVEL=520*k;SLASH=620*k;ZAP=520*k;FIRE=140*k})
-// How long a capture takes beyond the slide itself.
-export const extra=(last,style)=>last?.defender&&!last.back?style==='sword'?SLASH:style==='laser'?ZAP:0:0
-// Each player's portals have colours of their own.
-export const GATES={w:['#5cc8ff','#ffa03c'],b:['#7dff9b','#ff6fd8']}
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
 export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,gone,edge,crack,plank,lens,fakes,picks,armor2}){
@@ -91,10 +86,10 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
  useEffect(()=>{
   const canvas=ref.current
   let renderer
-  try{renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})}catch{fallback();return}
+  try{renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})}catch{fallback();return}
   canvas.addEventListener('webglcontextlost',fallback)
-  renderer.setPixelRatio(Math.min(devicePixelRatio,2))
-  renderer.localClippingEnabled=true;renderer.shadowMap.enabled=true
+  renderer.setPixelRatio(sharp(2))
+  renderer.localClippingEnabled=true;renderer.shadowMap.enabled=!lite()
   renderer.shadowMap.type=T.PCFSoftShadowMap
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.1,60)
   const material=(color,metalness=.12)=>new T.MeshStandardMaterial({color,metalness,roughness:.35})

@@ -1,13 +1,13 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {ChevronLeft,ChevronRight,ChevronsLeft,ChevronsRight,Lock,Package,Pause,Play,X} from 'lucide-react'
+import {ChevronLeft,ChevronRight,ChevronsLeft,ChevronsRight,Package,Pause,Play,X} from 'lucide-react'
 import {Chess} from '../chess.js'
 import {deck} from './cards.mjs'
 import {Face as Card,hues} from './Card'
-import {Face,icons} from './round'
+import {Face,plain} from './round'
 import {Piece} from './art'
 import {SKINS} from './skins.mjs'
-import {BANNERS,TITLES,earned} from './titles.mjs'
+import {BANNERS} from './titles.mjs'
 import {Inks,TINTS,keepWear,pieceVars,useWear} from './looks'
 import {BoardChip,Look,SkyChip,KINDS} from './Locker'
 import {GROUPS,setVolume,volumes} from './volume'
@@ -22,7 +22,7 @@ const Line=({list})=>{
 }
 export function ProfileCard({data}){
  const {about={},stats:s,elo,username}=data,top=Object.entries(s.played).filter(([id])=>deck[id]).sort((a,b)=>b[1]-a[1])[0],fav=deck[about.fav]?about.fav:null
- return <div className="pCard"><div className={'banner b-'+(about.banner||BANNERS[0])}/><div className="pTop"><div className="avatar"><Face pic={about.pic||'0'}/></div><div><strong translate="no">{about.name||username}</strong>{about.title&&TITLES[about.title]&&<em>{TITLES[about.title][0]}</em>}</div><span className="pElo">{elo}</span></div>
+ return <div className="pCard"><div className={'banner b-'+(about.banner||BANNERS[0])}/><div className="pTop"><div className="avatar"><Face pic={about.pic||'0'}/></div><div><strong translate="no">{about.name||username}</strong></div><span className="pElo">{elo}</span></div>
   {about.bio&&<p className="bio" translate="no">{about.bio}</p>}
   <div className="pBody">{fav!=null&&<div className="pFav"><Card id={fav} color="w"/></div>}<div className="pStats">
    <dl>{[['Wins',s.wins],['Losses',s.losses],['Draws',s.draws],['Streak',s.streak],['Best streak',s.best],['Best rating',s.top]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -44,9 +44,8 @@ function EditProfile({data,save}){
  const store=async()=>{wait(true);try{const r=await save(edit);say(r?.error||'Saved')}catch(e){say(e.message)}finally{wait(false)}}
  return <div className="hubProfile">{image&&<Crop image={image} close={()=>crop(null)} done={pic=>{put({pic});crop(null)}}/>}<ProfileCard data={{...data,about:edit}}/><div className="fields">
   <label>Name<input maxLength={16} value={edit.name} onChange={e=>put({name:e.target.value.replace(/[^a-zA-Z0-9 _-]/g,'')})}/></label>
-  <div className="field">Picture<div className="faces">{icons.map((x,i)=><button key={x} aria-label={'Picture '+(i+1)} aria-pressed={String(i)===edit.pic} onClick={()=>put({pic:String(i)})}>{x}</button>)}<label className="photoPick" aria-label="Choose your own picture">+<input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{photo(e.target.files?.[0]);e.target.value=''}}/></label></div></div>
+  <div className="field">Picture<div className="faces ownFace"><span className="avatar"><Face pic={edit.pic}/></span><label className="photoPick">Upload photo<input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{photo(e.target.files?.[0]);e.target.value=''}}/></label>{!plain(edit.pic)&&<button onClick={()=>put({pic:'0'})}>Remove</button>}</div></div>
   <div className="field">Banner<div className="swatches">{BANNERS.map(b=><button key={b} aria-label={'Banner '+b} aria-pressed={edit.banner===b} className={'banner b-'+b} onClick={()=>put({banner:b})}/>)}</div></div>
-  <div className="field">Title<div className="titles"><button aria-pressed={!edit.title} onClick={()=>put({title:''})}>None</button>{Object.keys(TITLES).map(id=>{const have=earned(id,data.stats);return <button key={id} disabled={!have} aria-pressed={edit.title===id} onClick={()=>put({title:id})}>{!have&&<Lock/>}{have?TITLES[id][0]:'???'}</button>})}</div></div>
   <label>Bio<textarea rows={2} maxLength={120} value={edit.bio} onChange={e=>put({bio:e.target.value})}/></label>
   <div className="field">Favorite card<div className="favRow">{deck.map((c,id)=>id===10?null:<button key={id} aria-label={c[0]} aria-pressed={edit.fav===id} onClick={()=>put({fav:edit.fav===id?null:id})}><Card id={id} color="w"/></button>)}</div></div>
   <div className="saveRow"><button className="primary" disabled={busy||!edit.name.trim()} onClick={store}>Save profile</button><span role="status">{note}</span></div></div></div>

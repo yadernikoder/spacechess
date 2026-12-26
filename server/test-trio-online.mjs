@@ -21,7 +21,7 @@ const state=()=>JSON.parse(lite.prepare('select state from games where code=?').
 }
 {// Resigning ends it, the last one standing is paid one brook for ten bishoops, the others one for twenty five. Once.
  lite.exec('delete from lockers;delete from limits');code=(await call('r','create',{seconds:0})).code;await call('b','join');await call('g','join')
- change(s=>s.a.coins={r:100,b:50,g:74});await call('b','resign');assert(!state().paid);const r=await call('g','resign');assert.equal(r.v.end.winner,'r')
+ change(s=>{s.a.coins={r:100,b:50,g:74};s.paired=true});await call('b','resign');assert(!state().paid);const r=await call('g','resign');assert.equal(r.v.end.winner,'r')
  for(let i=0;i<3;i++)await call('r','poll');assert.equal((await call('r','poll')).paid,10);assert.deepEqual(lite.prepare('select player,brooks from lockers order by player').all().map(x=>[x.player,x.brooks]),[['b',2],['g',2],['r',10]])
 }
 {// Time runs out for one player only, and a Bullet turn just passes

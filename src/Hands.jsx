@@ -1,3 +1,4 @@
+import {sharp} from './lite'
 import {useLayoutEffect,useRef} from 'react'
 import {calm} from './spells'
 import {GLOVES} from './looks'
@@ -102,7 +103,7 @@ export default function Hands({api,skins}){
  useLayoutEffect(()=>{
   let frame=0
   const make=(el,turned)=>{
-   const g=el.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);el.width=W*dpr;el.height=H*dpr;g.scale(dpr,dpr)
+   const g=el.getContext('2d'),dpr=sharp(2);el.width=W*dpr;el.height=H*dpr;g.scale(dpr,dpr)
    return {el,g,turned,acts:[],keys:[],spot:null}
   }
   const seats={near:make(near.current,false),far:make(far.current,true)}

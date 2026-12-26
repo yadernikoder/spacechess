@@ -1,5 +1,5 @@
 import {parse} from '../src/skins.mjs'
-import {earned,BANNERS} from '../src/titles.mjs'
+import {BANNERS} from '../src/titles.mjs'
 const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'
 // A card game is kept as a row of still pictures: the board, the move, the cards that went with it, a card played alone, and whose deed it was.
 export function film(s){
@@ -59,9 +59,8 @@ export async function handleHistory(db,id,body){
  }
  // Saving a profile.
  const v=body.about||{},text=(t,n)=>String(t??'').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,n),pic=String(v.pic??'')
- const about={name:text(v.name,16).replace(/[^a-zA-Z0-9 _-]/g,'').trim(),pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0',bio:text(v.bio,120),banner:BANNERS.includes(v.banner)?v.banner:BANNERS[0],fav:Number.isInteger(v.fav)&&v.fav>=0&&v.fav<100?v.fav:null,title:''}
+ const about={name:text(v.name,16).replace(/[^a-zA-Z0-9 _-]/g,'').trim(),pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0',bio:text(v.bio,120),banner:BANNERS.includes(v.banner)?v.banner:BANNERS[0],fav:Number.isInteger(v.fav)&&v.fav>=0&&v.fav<100?v.fav:null}
  if(!about.name)return fail('Pick a name first')
- if(v.title){const {stats:s}=await stats(db,id);if(!earned(v.title,s))return fail('You have not earned that title yet');about.title=v.title}
  for(let tries=0;tries<4;tries++){
   const row=await db.prepare('select brooks,data from lockers where player=?').bind(id).first()
   if(!row)await db.prepare("insert into lockers(player,brooks,data) values(?,0,'{}') on conflict(player) do nothing").bind(id).run()

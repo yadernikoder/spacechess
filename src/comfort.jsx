@@ -5,6 +5,7 @@ import {Piece} from './art'
 import {sfx} from './sfx'
 import {say} from './lang'
 import {pace,setPace} from './pace'
+import {gfx,setGfx} from './lite'
 const typing=e=>/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)||e.ctrlKey||e.metaKey||e.altKey
 // Somebody in another tab hears that it is his turn, and sees it on the tab itself.
 export function useCall(on){
@@ -61,5 +62,7 @@ export const DrawOffer=({name,busy,answer})=><div className="drawOffer" role="st
 export const Rematch=({mine,theirs,busy,ask})=><button className={'primary again'+(theirs&&!mine?' wanted':'')} disabled={busy||mine} onClick={ask}><Repeat/>{mine?'Waiting…':'Rematch'}{theirs>0&&!mine&&<i>{theirs}</i>}</button>
 export function Speed(){
  const [v,set]=useState(pace)
- return <div className="pref langRow speedRow"><b>Animations</b><span>{[['normal','Normal'],['fast','Fast'],['off','Off']].map(([k,n])=><button key={k} aria-pressed={v===k} onClick={()=>{setPace(k);set(k)}}>{n}</button>)}</span></div>
+ const [g,paint]=useState(gfx)
+ return <><div className="pref langRow speedRow"><b>Animations</b><span>{[['normal','Normal'],['fast','Fast'],['off','Off']].map(([k,n])=><button key={k} aria-pressed={v===k} onClick={()=>{setPace(k);set(k)}}>{n}</button>)}</span></div>
+ <div className="pref langRow speedRow"><b>Graphics</b><span>{[['auto','Auto'],['high','High'],['low','Light']].map(([k,n])=><button key={k} aria-pressed={g===k} onClick={()=>{setGfx(k);paint(k)}}>{n}</button>)}</span></div></>
 }

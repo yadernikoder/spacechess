@@ -72,7 +72,7 @@ Red:'Красные',Blue:'Синие',Green:'Зелёные','Arcana · 3 playe
 'Second Life':'Вторая жизнь',
 'Create 2v2 lobby':'Создать лобби 2v2',
 'Create Boss lobby':'Создать битву с боссом',
-'Rematch':'Реванш','Animations':'Анимации','Fast':'Быстрые','offers a draw':'предлагает ничью','Offer a draw':'Предложить ничью','Back to your game':'Вернуться в игру','Your turn!':'Твой ход!','Add bot':'Добавить бота',Remove:'Убрать','Out of time':'Время вышло',Resigned:'Сдался','King eaten':'Король съеден','Traded a card':'Обменял карту',Trade:'Обмен',
+"Graphics":"Графика","High":"Высокая","Light":"Лёгкая","Auto":"Авто","Play online":"Играть онлайн","Looking for an opponent":"Ищем соперника","Looking for players":"Ищем игроков","Find opponent":"Найти соперника","Find players":"Найти игроков","Normal chess":"Обычные шахматы","Online game":"Онлайн-игра","NORMAL CHESS":"ОБЫЧНЫЕ ШАХМАТЫ","Upload photo":"Загрузить фото",'Rematch':'Реванш','Animations':'Анимации','Fast':'Быстрые','offers a draw':'предлагает ничью','Offer a draw':'Предложить ничью','Back to your game':'Вернуться в игру','Your turn!':'Твой ход!','Add bot':'Добавить бота',Remove:'Убрать','Out of time':'Время вышло',Resigned:'Сдался','King eaten':'Король съеден','Traded a card':'Обменял карту',Trade:'Обмен',
 White:'Белые',Black:'Чёрные',WHITE:'БЕЛЫЕ',BLACK:'ЧЁРНЫЕ',VS:'ПРОТИВ',vs:'против',
 // Table
 Laugh:'Смех',Sweat:'Пот','Slam the table':'Удар по столу',Wave:'Помахать',Point:'Указать пальцем','Thumbs down':'Палец вниз','Drum fingers':'Барабанить пальцами',HA:'ХА',

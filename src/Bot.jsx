@@ -25,7 +25,7 @@ export default function Bot({open,stage}){
   return {code:'BOT',side:'w',ready:true,solo:true,gaze:look.current,emote:mood.current,ratings:s.ratings,evaluation:s.evaluation,end:s.end,moves:[],
    players:{w:{...me.current,wear:look0.current},b:levels[level]},arc:structuredClone(publicArc(s,'w'))}
  }
- const [room,show]=useState(view),[now,tick]=useState(Date.now)
+ const [room,show]=useState(view)
  const refresh=()=>show(view())
  const felt=useRef(0),feel=(kind,arg=0)=>{if(Date.now()-felt.current<30000)return;felt.current=Date.now();mood.current=(Math.floor(mood.current/1e5)+1)*1e5+kind*1000+arg;show(r=>({...r,emote:mood.current}))}
  const turn=()=>actor(table.current.arc)
@@ -55,7 +55,6 @@ export default function Bot({open,stage}){
  useEffect(()=>{
   if(!table.current.clock)return
   const t=setInterval(()=>{
-   tick(Date.now())
    const s=table.current
    if(!s.end&&left(turn())<=0){s.end=(turn()==='w'?'Black':'White')+' wins on time';refresh()}
   },100)
@@ -160,5 +159,5 @@ export default function Bot({open,stage}){
  },[key,room.end])
  function emote({kind}){if(kind&&Math.random()<.45)setTimeout(()=>feel(2+Math.floor(Math.random()*5)),kind===5?5600:2400)}
  const k=table.current.clock
- return <Guard><Arcana room={room} busy={false} message="" send={send} emote={emote} invite={()=>{}} clocks={k?{w:left('w'),b:left('b')}:null}/></Guard>
+ return <Guard><Arcana room={room} busy={false} message="" send={send} emote={emote} invite={()=>{}} clocks={k?left:null}/></Guard>
 }

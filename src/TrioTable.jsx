@@ -3,7 +3,8 @@ import * as T from 'three'
 import {sculpt} from './Table'
 import {shore,ALL,xy,depth,SIDES} from './trio.mjs'
 import {calm} from './spells'
-export const TINT={r:'#ff6170',b:'#55a8ff',g:'#54d98a',y:'#ffd257'}
+import {lite,sharp} from './lite'
+import {TINT} from './tint'
 const PAINT={r:0xc9303f,b:0x2f7fdc,g:0x2c9d58,y:0xe0a81c},SPIN={r:0,y:Math.PI,b:-Math.PI/2,g:Math.PI/2},SLIDE=520
 const place=s=>{const [x,y]=xy(s);return [x-6.5,(SIDES.length===4?6.5:5)-y]}
 const ease=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
@@ -14,7 +15,7 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
   const canvas=ref.current;let renderer
   try{renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})}catch{fallback();return}
   canvas.addEventListener('webglcontextlost',fallback)
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+  renderer.setPixelRatio(sharp(1.75));renderer.shadowMap.enabled=!lite();renderer.shadowMap.type=T.PCFSoftShadowMap
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.1,90),men=new T.Group(),marks=new T.Group(),mat=(color,metalness=.12)=>new T.MeshStandardMaterial({color,metalness,roughness:.36})
   scene.add(men,marks,new T.HemisphereLight(0xfff4fc,0x9673b0,1.7))
   const angle=SPIN[side]+(flip?Math.PI:0),turn=new T.Vector3(0,1,0),sun=new T.DirectionalLight(0xffedcf,2.4)

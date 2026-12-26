@@ -4,7 +4,7 @@ import {act,boss,shop} from './trio-bot.mjs'
 import {seatsOf,plain} from '../src/trio.mjs'
 import {COIN,TOSS} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
-import {reward,streak} from './social.mjs'
+import {reward} from './social.mjs'
 const enc=new TextEncoder()
 const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(text))),n=>n.toString(16).padStart(2,'0')).join('')
 const fail=(error,status=400)=>Response.json({error},{status}),error=text=>Response.json({error:text})
@@ -27,7 +27,7 @@ export async function serve(db,req){
  async function player(){
   const name=typeof profile?.name==='string'?profile.name.replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,16):'',pic=String(profile?.pic??'')
   const wear=parse(await sql('select data from lockers where player=?',id).first('data')).wear
-  return {name:name||'Knight',wear,streak:await streak(db,id),pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
+  return {name:name||'Knight',wear,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
  }
  const answer=(s,side,key,others)=>Response.json({code:key,mode:s.mode,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,paid:s.paid?.[side],draw:s.a?.end?undefined:s.draw,again:s.again,next:s.next,...others})
  if(action==='create'){
@@ -136,8 +136,8 @@ export async function serve(db,req){
  if(changed&&a&&t){if(a.end||a.market)t.start=0;else if(!t.start)t.start=now}
  let prize
  const won=c=>a.end.team?a.end.team.includes(c):a.end.winner===c
- // What is left becomes brooks: one for every 10 bishoops if you won, for every 25 if you did not.
- if(changed&&a?.end&&!over&&a.end.winner){s.paid={};for(const c of SIDES)if(s.ids[c]!=='bot')s.paid[c]=Math.floor((a.coins?.[c]||0)/(won(c)?10:25))+(s.mode==='boss'&&won(c)?15:0);prize=s.paid}
+ // A game the search made pays, a lobby does not, and the boss always does. What is left becomes brooks: one for every 10 bishoops if you won, for every 25 if you did not.
+ if((s.paired||s.mode==='boss')&&changed&&a?.end&&!over&&a.end.winner){s.paid={};for(const c of SIDES)if(s.ids[c]!=='bot')s.paid[c]=Math.floor((a.coins?.[c]||0)/(won(c)?10:25))+(s.mode==='boss'&&won(c)?15:0);prize=s.paid}
  if(changed){
   if(a)a.n++
   const r=await sql('update games set state=?,rev=rev+1 where code=? and rev=?',JSON.stringify(s),code,row.rev).run()

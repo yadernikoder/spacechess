@@ -1,4 +1,5 @@
 // How a won game ends: the beaten king leaves the board in the winner's own style. Only for the eyes.
+import {sharp} from './lite'
 import {useImperativeHandle,useLayoutEffect,useRef,useState} from 'react'
 import {Piece} from './art'
 import {EYES} from './Crop'
@@ -50,7 +51,7 @@ function Show({style,piece,at,near,pic,head,gesture,hide,quake,shout,ink,end}){
    })
   }
   if(style==='thunder'||style==='laser'){
-   const c=sky.current,g=c.getContext('2d'),dpr=Math.min(devicePixelRatio||1,1.5);c.width=innerWidth*dpr;c.height=innerHeight*dpr;g.scale(dpr,dpr)
+   const c=sky.current,g=c.getContext('2d'),dpr=sharp(1.5);c.width=innerWidth*dpr;c.height=innerHeight*dpr;g.scale(dpr,dpr)
    const line=(pts,w,col)=>{g.lineWidth=w;g.strokeStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}
    if(style==='thunder'){
     let bolts=[],born=-1e9;const fork=(x,y,tx,ty,n,w)=>{const pts=[[x,y]];for(let i=1;i<n;i++)pts.push([between(x,tx,i/n)+(Math.random()-.5)*w,between(y,ty,i/n)+(Math.random()-.5)*w*.3]);pts.push([tx,ty]);return pts}

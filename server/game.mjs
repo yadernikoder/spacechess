@@ -3,7 +3,7 @@ import {initial,publicArc,playArc,expire,actor} from './arcana.mjs'
 import {COIN,TOSS,GAVEL} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
 import {film,record} from './history.mjs'
-import {deeds,reward,streak} from './social.mjs'
+import {deeds,reward} from './social.mjs'
 export async function handleGame(db,id,body){
  const {action,code,ply,move,cheats,casual,profile,seconds}=body
  const error=(error)=>Response.json({error})
@@ -13,12 +13,12 @@ export async function handleGame(db,id,body){
  const name=typeof profile?.name==='string'?profile.name.replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,16):''
  const pic=String(profile?.pic??'')
  const wear=parse(await db.prepare('select data from lockers where player=?').bind(id).first('data')).wear
- return {name:name||'Knight',elo,wear,streak:await streak(db,id),pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
+ return {name:name||'Knight',elo,wear,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
  }
  // The same two again, on the same terms, with the colors changed round.
  async function again(s){
   const ms=s.ms||0,next=crypto.randomUUID().slice(0,8).toUpperCase(),begin=Date.now()+(s.arc?0:7000),clock=ms?{w:ms,b:ms,start:begin}:null,ids={w:s.ids.b,b:s.ids.w},players={w:s.players.b,b:s.players.w}
-  for(const c of ['w','b'])players[c]={...players[c],elo:await db.prepare('select elo from ratings where id=?').bind(ids[c]).first('elo')??1200,streak:await streak(db,ids[c])}
+  for(const c of ['w','b'])players[c]={...players[c],elo:await db.prepare('select elo from ratings where id=?').bind(ids[c]).first('elo')??1200}
   await db.prepare('insert into games values(?,?,0)').bind(next,JSON.stringify({evaluation:s.evaluation,ratings:s.ratings,cheats:s.cheats,casual:s.casual,signed:true,ms,arc:s.arc?initial(!!ms,s.arc.open===true,s.arc.preget===true):null,w:ids.w,b:ids.b,ids,players,clock,begin,moves:[]})).run()
   return next
  }
@@ -115,9 +115,9 @@ export async function handleGame(db,id,body){
  }
  // Nobody's clock runs while the dealer is at the table.
  if(changed&&t&&s.arc&&s.b&&!s.end)t.start=s.arc.market?0:t.start||now+((s.arc.sold?.n||0)>sold?GAVEL:0)
- // What is left at the end of an Arcana game becomes brooks: one for every 10 bishoops if you won, for every 25 if you lost.
+ // Only against somebody the search found, not in a lobby: what is left at the end of an Arcana game becomes brooks: one for every 10 bishoops if you won, for every 25 if you lost.
  let prize
- if(changed&&open&&s.arc&&/^(White|Black) wins/.test(s.end)&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){const c=s.end[0].toLowerCase(),n=q=>Math.floor((s.arc.coins?.[q]||0)/(q===c?10:25));prize=s.paid={w:n('w'),b:n('b')}}
+ if(s.paired&&changed&&open&&s.arc&&/^(White|Black) wins/.test(s.end)&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){const c=s.end[0].toLowerCase(),n=q=>Math.floor((s.arc.coins?.[q]||0)/(q===c?10:25));prize=s.paid={w:n('w'),b:n('b')}}
  if(changed){
  if(s.arc&&s.b)film(s)
  const update=db.prepare('update games set state=?,rev=rev+1 where code=? and rev=?').bind(JSON.stringify(s),code,row.rev)
@@ -132,5 +132,5 @@ export async function handleGame(db,id,body){
  const emote=s.arc?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('emote:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??0:undefined
  const aim=emote&&Math.floor(emote%1e5/1000)===5?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('aim:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??undefined:undefined
  const hidden=s.arc?.veil?.side===side&&!s.end
- return Response.json({gaze,emote,aim,code,side,clock:hidden?null:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,draw:s.end?undefined:s.draw,again:s.again&&Object.keys(s.again).join(''),next:s.next,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid&&(s.paid.side?s.paid:{side,n:s.paid[side]})})
+ return Response.json({gaze,emote,aim,code,side,clock:hidden?null:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,paired:s.paired===true,draw:s.end?undefined:s.draw,again:s.again&&Object.keys(s.again).join(''),next:s.next,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid&&(s.paid.side?s.paid:{side,n:s.paid[side]})})
 }

@@ -1,3 +1,4 @@
+import {sharp,lite} from './lite'
 import {pace} from './pace'
 // One full-screen particle layer for every card effect. It sleeps when nothing is alive.
 let canvas,ctx,frame=0,tether=null,past=0,width=0,height=0
@@ -16,7 +17,7 @@ function sprite(color){
 export function attach(el){
  canvas=el;ctx=el.getContext('2d')
  const fit=()=>{
-  const q=Math.min(devicePixelRatio||1,1.5)
+  const q=sharp(1.5)
   width=innerWidth;height=innerHeight
   el.width=width*q;el.height=height*q;ctx.setTransform(q,0,0,q,0,0)
  }
@@ -24,7 +25,7 @@ export function attach(el){
  return ()=>{removeEventListener('resize',fit);cancelAnimationFrame(frame);frame=0;bits=[];tether=null;canvas=null}
 }
 function wake(){if(!frame&&canvas&&!calm()){past=performance.now();frame=requestAnimationFrame(draw)}}
-function add(b){if(bits.length<1100)bits.push({age:0,vx:0,vy:0,drag:0,lift:0,...b})}
+function add(b){if(bits.length<(lite()?260:1100))bits.push({age:0,vx:0,vy:0,drag:0,lift:0,...b})}
 export function setTether(fn){tether=fn;wake()}
 function draw(now){
  const dt=Math.min(.04,(now-past)/1000);past=now

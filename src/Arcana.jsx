@@ -1,15 +1,15 @@
 import {onPace} from './pace'
 import {initial,playArc,publicArc,expire,actor,mayRoll} from '../server/arcana.mjs'
 import {format,Face as Portrait} from './round'
-import {memo,useState,useMemo,useEffect,useLayoutEffect,useRef} from 'react'
+import {lazy,memo,Suspense,useState,useMemo,useEffect,useLayoutEffect,useRef} from 'react'
 import {SlidersHorizontal,Volume2,VolumeX,Box,Grid3x3,BookOpen,ChartColumn,RotateCw,Flame,Eye} from 'lucide-react'
 import {SQUARES} from '../chess.js'
 import {Piece,Ghost,Sky as Scenery} from './art'
-import {Table,TRAVEL,GATES,SLASH,ZAP,FIRE,extra} from './Table'
+import {TRAVEL,GATES,SLASH,ZAP,FIRE,extra} from './timing'
+import {lite} from './lite'
+import {Clock} from './clock'
 import Auction,{Sold} from './Auction'
 import {emotesOwned,useWear,GLOVES,Inks,backVars,pieceVars,worn,Brook} from './looks'
-import KillCam,{killFor} from './KillCam'
-import Blaze from './Blaze'
 import {rim} from './cards.mjs'
 import Mates,{SHOW,showFor} from './mates'
 import Stunts,{BURN_TIME,EmoteArt,LASER,LAST,POINT,REST,SLAM,SNAPS,THINK,emoteName} from './Emotes'
@@ -41,6 +41,9 @@ import {attach,burst,calm,dust,ring,setTether} from './spells'
 import {preload,setSound,sfx,hush,shoutOut,voice} from './sfx'
 import {SHRINK,DECOY,BOMB,duo,castable,targets,FLIP,REBORN,under,payOf,partners,TWINS,loaded,deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,reaches,PEEK,look,aimed as aimedCard,aims,secret} from './cards.mjs'
 
+// The 3D table is big, so it is fetched only by those who look at it.
+const table3=()=>import('./Table'),Table=lazy(()=>table3().then(m=>({default:m.Table})))
+export const flatFirst=()=>(localStorage.arcView||(lite()?'flat':''))==='flat'
 const Sky=memo(Scenery)
 const names={w:'White',b:'Black',r:'rook',n:'knight',p:'pawn',q:'queen',k:'king'}
 const pieces={...names,b:'bishop'}
@@ -100,11 +103,11 @@ function Reading({combos,glove}){
 }
 // What the server is told when the pointer is over the deck instead of a card.
 const DECK=30
-function Rival({fire,glove,reading,count,gaze,pic,color,thinking,mood,hand,grab,tint,due,held,shown,skin}){
+function Rival({glove,reading,count,gaze,pic,color,thinking,mood,hand,grab,tint,due,held,shown,skin}){
  const [turned,flip]=useState(null),[near,approach]=useState(null)
  const digs=gaze===DECK,at=!reading&&!digs&&gaze>=0&&gaze%10<count?count-1-gaze%10:-1,middle=(count-1)/2
  return <div className={'aRival'+(reading?' reading':'')+(at>=0||digs?' peering':'')+(held?' holding':'')+(thinking?' thinking':'')} aria-hidden={hand?undefined:true} style={{...skin,'--look':digs?-1:at<0?0:(at-middle)/Math.max(1,middle||1)}}>
- <div className="aHead"><Blaze n={fire}/><div key={mood?.n} className={'aPic'+(mood?' feel'+mood.kind:'')}>{pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>}</div>{due&&<Fuse due={due} foe/>}</div>{reading>0&&<Reading key={reading} combos={reading===21} glove={glove}/>}
+ <div className="aHead"><div key={mood?.n} className={'aPic'+(mood?' feel'+mood.kind:'')}>{pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>}</div>{due&&<Fuse due={due} foe/>}</div>{reading>0&&<Reading key={reading} combos={reading===21} glove={glove}/>}
  <div className={'aBacks'+(hand?' open':'')+(grab?' grab':'')} style={{'--hue':tint}} data-grab={grab?'':undefined} onClick={()=>{if(grab&&!hand&&!grab.each)grab()}}>{hand?hand.map((_,k)=>{
   // He holds his cards facing the other way, so his first card is on your right.
   const i=k,slot=hand.length-1-k,id=hand[slot]
@@ -116,13 +119,13 @@ function Rival({fire,glove,reading,count,gaze,pic,color,thinking,mood,hand,grab,
    onContextMenu={e=>{e.preventDefault();sfx('flip',0,.85);approach(slot);flip(v=>v===slot?null:slot)}}><div className="cFlip"><Face id={id} color={color}/><Reverse id={id} color={color}/></div></button>
  }):Array.from({length:count||0},(_,i)=>{const slot=count-1-i,known=shown?.slot===slot,bare=known&&shown.stay;return <div key={slot} data-slot={slot} onClick={()=>grab?.(slot)} className={(i===at?'up':'')+(bare?' bare':known?' known':'')} style={{'--t':(middle-i)*4+'deg','--d':-((i-middle)**2)*2+'px'}}>{known?<div className="cFlip"><Face id={shown.id} color={color}/><Reverse id={shown.id} color={color}/></div>:<Back/>}</div>})}</div><div className={'foeDeck'+(digs?' up':'')} onPointerEnter={e=>{if(e.pointerType==='mouse')flick(2)}}><Back/><Back/><Back/></div></div>
 }
-function Player({fire,visit,name,color,ms,active,pic,mood,feel,emotes,cool,blind,hush,twice,coins,rule,lost,children}){
+function Player({visit,name,color,ms,active,pic,mood,feel,emotes,cool,blind,hush,twice,coins,rule,lost,children}){
  const [open,toggle]=useState(false),face=pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>
  const look='aSeal'+(mood?' feel'+mood.kind:'')
- return <div className={'aPlayer'+(active?' on':'')}><div className="sealBox"><Blaze n={fire}/>{feel?<button key={mood?.n} className={look} aria-label="Emotes" aria-expanded={open} onClick={()=>toggle(!open)}>{face}{cool>0&&<svg className="cooling" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" pathLength="1" style={{animationDuration:REST+'ms',animationDelay:cool-REST+'ms'}} key={mood?.n}/></svg>}</button>:<div className={look}>{face}</div>}</div>
+ return <div className={'aPlayer'+(active?' on':'')}><div className="sealBox">{feel?<button key={mood?.n} className={look} aria-label="Emotes" aria-expanded={open} onClick={()=>toggle(!open)}>{face}{cool>0&&<svg className="cooling" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" pathLength="1" style={{animationDuration:REST+'ms',animationDelay:cool-REST+'ms'}} key={mood?.n}/></svg>}</button>:<div className={look}>{face}</div>}</div>
  {open&&<div className="aMoods">{(emotes||['point']).map(id=><button key={id} aria-label={emoteName[id]} disabled={cool>0} onClick={()=>{toggle(false);feel(EMOTES.indexOf(id))}}><EmoteArt id={id}/></button>)}</div>}
  <div className="aName">{visit?<button className="aWho" translate="no" onClick={visit}>{name}</button>:<strong>{name}</strong>}{coins!=null&&<Money n={coins}/>}{rule&&<RuleTag rule={rule}/>}{twice>0&&<span className="aTwice" aria-label={twice+' moves left'}>{Array.from({length:twice},(_,i)=><i key={i}/>)}</span>}{hush>0&&<span className="aHush" aria-label={'Clock hidden for '+hush+' moves'}>⏳ {hush}</span>}<Lost men={lost} color={color}/></div>
- {blind?<span className="veil" aria-label="Clock hidden">?:??</span>:<span className={ms!=null&&ms<=10000?'low':''}>{format(ms)}</span>}{children}</div>
+ {blind?<span className="veil" aria-label="Clock hidden">?:??</span>:<Clock of={ms}/>}{children}</div>
 }
 export default function Arcana({party,profileOf,room,busy,message,send,invite,clocks,audio,toggleAudio,peek,emote}){
  const arc=room?.arc,plank=useWear().board,[guest,meet]=useState(null),[mixer,mix]=useState(false),visiting=c=>profileOf&&room?.players?.[c]?()=>meet(c):undefined
@@ -154,15 +157,15 @@ export default function Arcana({party,profileOf,room,busy,message,send,invite,cl
   return ()=>clearTimeout(t)
  },[tossing,castN])
  const phase=tossing||raw.market?'wait':!arc?game.phase:!room.ready||room.side!==mover?'wait':arc.discard?'discard':'play'
- const [now,tick]=useState(Date.now)
- const left=color=>game[color]-(game.start&&mover===color?Math.max(0,now-game.start):0)
+ const [,tick]=useState(0)
+ const left=color=>game[color]-(game.start&&mover===color?Math.max(0,Date.now()-game.start):0)
  const timedOut=game?.start&&left(mover)<=0
  useEffect(()=>{
   if(!game?.start||timedOut)return
-  const timer=setInterval(()=>tick(Date.now()),100)
-  return ()=>clearInterval(timer)
- },[game?.start,timedOut])
- if(game)clocks=game.w||game.b?{w:Math.max(0,left('w')),b:Math.max(0,left('b'))}:null
+  const timer=setTimeout(()=>tick(n=>n+1),Math.max(0,left(mover))+20)
+  return ()=>clearTimeout(timer)
+ },[game,timedOut])
+ if(game)clocks=game.w||game.b?c=>Math.max(0,left(c)):null
  const material=board.board().flat().reduce((total,p)=>p?total+({p:1,n:3,b:3,r:5,q:9,k:0}[p.type])*(p.color==='w'?1:-1):total,0)
  const before=useRef({}),dealtHand=position.hand
  const hand=tossing&&owner!==cast.color?before.current.hand||dealtHand:dealtHand
@@ -173,7 +176,7 @@ export default function Arcana({party,profileOf,room,busy,message,send,invite,cl
  const turnKey=ply+':'+!!position.discard+':'+(position.cast?.n||0)+':'+hand.join(),[raised,raise]=useState({key:'',list:[]}),[from,pick]=useState(''),[choice,ask]=useState(null),promote=choice?.key===turnKey?choice.list:null
  // Raised cards belong to one turn, so a new hand never reads old slots.
  const slots=useMemo(()=>raised.key===turnKey?raised.list:[],[raised,turnKey]),arm=list=>raise({key:turnKey,list})
- const [flat,view]=useState(()=>localStorage.arcView==='flat')
+ const [flat,view]=useState(flatFirst)
  const state=position,veil=state.veil
  // While the enemy thinks, his moves are his business: only the mover's options are worked out.
  const mine=phase==='play'
@@ -930,21 +933,10 @@ export default function Arcana({party,profileOf,room,busy,message,send,invite,cl
  const picks=!end&&phase==='play'?position.law?.picks:null
  const loser=end&&/^(White|Black) wins/.test(end)?end.startsWith('White')?'b':'w':null
  const who=c=>room?.players?.[c]?.name||names[c]
- // The board as it was before the last move, for the film.
- const past=useRef({ply,men:null,was:null});if(past.current.ply!==ply){past.current={ply,was:past.current.men,men:null}}past.current.men=scene.board().flat().filter(Boolean)
- const [film,roll]=useState(null)
  // A checkmate ends the way the winner likes it.
- const victor=loser?loser==='w'?'b':'w':null,finale=victor&&/checkmate|eating/.test(end)&&!late.current&&!calm()&&SHOW[skins[victor].mate]?skins[victor].mate:null,shot=victor&&/checkmate|eating/.test(end)&&!late.current&&!calm()&&last&&last.color===victor&&!last.snipe&&!last.back&&!last.swap&&!!past.current.was,ends2=finale?showFor(finale):shot?900:0,after=ends2+(shot?killFor():0),mater=useRef(),[felled,fell]=useState(null);endWait.current=after
- const cuts=useRef();useEffect(()=>()=>clearTimeout(cuts.current),[])
- const filmOf=()=>{
-  const xy=q=>{const x=q.charCodeAt(0)-97,y=8-q[1];return flipped?{x:7-x,y:7-y}:{x,y}},{from,to,victim}=last,goal=last.exit||to,prey=last.defender&&(victim||to),k=board.board().flat().find(p=>p?.type==='k'&&p.color===loser)?.square
-  const men=past.current.was.filter(p=>p.square!==from&&p.square!==prey).map(p=>({key:p.square,...xy(p.square),king:p.square===k,art:<Piece p={{type:p.type,color:p.color}}/>})),hero=past.current.was.find(p=>p.square===from);if(!hero)return null
-  if(prey)men.push({key:'prey',...xy(prey),lost:true,art:<Piece p={last.defender}/>});men.push({key:'hero',...xy(from),hero:true,art:<Piece p={{type:last.promotion||hero.type,color:hero.color}}/>})
-  return {cols:8,rows:8,men,from:xy(from),to:xy(goal),prey:!!prey,king:k?xy(k):xy(goal),falls:!!k,cut:(x,y)=>!!position.edge&&Math.min(x,y,7-x,7-y)<position.edge}
- }
+ const victor=loser?loser==='w'?'b':'w':null,finale=victor&&/checkmate|eating/.test(end)&&!late.current&&!calm()&&SHOW[skins[victor].mate]?skins[victor].mate:null,after=finale?showFor(finale):0,mater=useRef(),[felled,fell]=useState(null);endWait.current=after
  useEffect(()=>{
-  if(!end){late.current=false;fell(null);roll(null);return}
-  if(shot){const t=setTimeout(()=>roll(filmOf()),lead+TRAVEL+320+ends2+120);cuts.current=t}
+  if(!end){late.current=false;fell(null);return}
   if(!finale)return
   const eaten=end.includes('eating'),q=eaten?last?.victim||last?.exit||last?.to:board.board().flat().find(p=>p?.type==='k'&&p.color===loser)?.square,far=seat(victor)==='far'
   if(!q)return
@@ -970,13 +962,13 @@ export default function Arcana({party,profileOf,room,busy,message,send,invite,cl
  <button aria-label="Books" onClick={()=>read(true)}><BookOpen/></button>
  <button aria-label="Card stats" onClick={()=>openStats(true)}><ChartColumn/></button>
  {arc?room.ready&&!end&&<>{!room.solo&&<DrawButton offered={room.draw===room.side} busy={busy} ask={()=>send('draw',{yes:true})}/>}<button disabled={busy} onClick={()=>confirm('Resign this game?')&&send('resign')}>Resign</button></>:<button onClick={()=>{if(confirm('Restart this match?'))location.reload()}}>Restart</button>}</span>{mixer&&<div className="mixer"><Volumes/><Speed/></div>}</div>{arc&&!end&&room.draw&&room.draw!==room.side&&<DrawOffer name={who(room.draw)} busy={busy} answer={yes=>send('draw',{yes})}/>}{guest&&<Visit load={()=>profileOf(guest)} close={()=>meet(null)}/>}
- {(!arc||room.ready)&&<Rival fire={room?.players?.[top]?.streak} glove={skins[arc?top:owner==='w'?'b':'w'].glove} skin={backVars(skins[arc?top:owner==='w'?'b':'w'].back)} due={due&&!end&&mover!==owner?due:null} held={gaze>=10&&gaze<20} reading={gaze>=20&&gaze<DECK&&!end?gaze:0} shown={known||position.leak&&{...position.leak,stay:true}} grab={reach&&!locked?release:null} tint={hue} hand={enemyHand} count={rivalCount} gaze={gaze} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
+ {(!arc||room.ready)&&<Rival glove={skins[arc?top:owner==='w'?'b':'w'].glove} skin={backVars(skins[arc?top:owner==='w'?'b':'w'].back)} due={due&&!end&&mover!==owner?due:null} held={gaze>=10&&gaze<20} reading={gaze>=20&&gaze<DECK&&!end?gaze:0} shown={known||position.leak&&{...position.leak,stay:true}} grab={reach&&!locked?release:null} tint={hue} hand={enemyHand} count={rivalCount} gaze={gaze} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
  <div className="arcLayout">
- <div className="aSide"><Player fire={room?.players?.[top]?.streak} visit={visiting(top)} name={who(top)} color={top} ms={clocks?.[top]} active={!end&&acting===top} twice={pair(top)} pic={room?.players?.[top]?.pic} blind={hidden} hush={hush(top)} mood={feelings[top]} feel={canFeel(top)?express(top):null} emotes={emotesOwned()} cool={coolOf(top)} {...purse(top)} lost={position.lost?.[top]}>{top===owner?<Bets bets={position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player>
+ <div className="aSide"><Player visit={visiting(top)} name={who(top)} color={top} ms={()=>clocks?.(top)} active={!end&&acting===top} twice={pair(top)} pic={room?.players?.[top]?.pic} blind={hidden} hush={hush(top)} mood={feelings[top]} feel={canFeel(top)?express(top):null} emotes={emotesOwned()} cool={coolOf(top)} {...purse(top)} lost={position.lost?.[top]}>{top===owner?<Bets bets={position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player>
  {(room||game).evaluation&&<div className="arcMeter" aria-label={'Material '+material}><div style={{width:(50+45*Math.tanh(material/6))+'%'}}/>{material!==0&&<b>{material>0?'+':''}{material}</b>}</div>}
- <Player fire={room?.players?.[low]?.streak} visit={visiting(low)} name={who(low)} color={low} ms={clocks?.[low]} active={!end&&acting===low} twice={pair(low)} pic={room?.players?.[low]?.pic} blind={hidden} hush={hush(low)} mood={feelings[low]} feel={canFeel(low)?express(low):null} emotes={emotesOwned()} cool={coolOf(low)} {...purse(low)} lost={position.lost?.[low]}>{low===owner?<Bets bets={end?null:position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player></div>
+ <Player visit={visiting(low)} name={who(low)} color={low} ms={()=>clocks?.(low)} active={!end&&acting===low} twice={pair(low)} pic={room?.players?.[low]?.pic} blind={hidden} hush={hush(low)} mood={feelings[low]} feel={canFeel(low)?express(low):null} emotes={emotesOwned()} cool={coolOf(low)} {...purse(low)} lost={position.lost?.[low]}>{low===owner?<Bets bets={end?null:position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player></div>
  <div className="aStage" ref={stage}>
- {!flat&&<Table pointing={!!pointing} plank={plank} {...{board:scene,check:board.inCheck(),pits:position.pits?.filter(q=>!rim(q,position.edge||0)).join()||undefined,edge:sunk,crack:falling?0:position.crack,gates:shownGates||undefined,armor:state.shell,bombs:end?undefined:state.bombs,flipped:turned,from:shownFrom,moves:shownMoves,last:last?.snipe?null:last,fakes:state.decoys?.join(),picks:picks?.join(),armor2:state.shell2,tap,hue,lead,loser,gone:finale?felled||'':null,undone,fog,banned,owner,skins}} golden={state.shield} ice={state.frost} ghost={state.ghost?.square} api={table} lens={lens} glow={played.length?hues[played.at(-1)]:null} mask={veneer} active={!!slots.length||!!state.encore} disabled={locked&&!pointing} fallback={()=>view(true)}/>}
+ {!flat&&<Suspense fallback={null}><Table pointing={!!pointing} plank={plank} {...{board:scene,check:board.inCheck(),pits:position.pits?.filter(q=>!rim(q,position.edge||0)).join()||undefined,edge:sunk,crack:falling?0:position.crack,gates:shownGates||undefined,armor:state.shell,bombs:end?undefined:state.bombs,flipped:turned,from:shownFrom,moves:shownMoves,last:last?.snipe?null:last,fakes:state.decoys?.join(),picks:picks?.join(),armor2:state.shell2,tap,hue,lead,loser,gone:finale?felled||'':null,undone,fog,banned,owner,skins}} golden={state.shield} ice={state.frost} ghost={state.ghost?.square} api={table} lens={lens} glow={played.length?hues[played.at(-1)]:null} mask={veneer} active={!!slots.length||!!state.encore} disabled={locked&&!pointing} fallback={()=>view(true)}/></Suspense>}
  <div className={'aBoard '+(flat?'flatBoard':'srBoard')+(spell!=null&&!aiming&&!reach?' spellBoard':'')}>
  {(turned?[...SQUARES].reverse():SQUARES).map((s,i)=>{
  const swapped=last?.swap&&last.from===s,flung=last?.back&&last.from===s,warped=last?.exit===s&&log.length>0,landing=(last?.to===s&&!last.back&&!last.exit||swapped||flung)&&log.length>0,direction=turned?-100:100,start=landing?s===last.from?last.to:last.from:''
@@ -1022,7 +1014,7 @@ export default function Arcana({party,profileOf,room,busy,message,send,invite,cl
  {stall&&stock.current&&stock.current.lot==null&&<Market key={stall.n} market={stock.current} ends={lastEnds.current} leaving={stall.leaving} busy={busy} buyer={buyer} choose={serve} buy={deal3} burn={burnWare} leave={leaveShop} spots={wares}
   seats={[owner,rival].map(c=>({color:c,name:who(c),mine:!arc||c===owner,coins:c===owner?position.coins:arc?position.foeCoins:raw.coins?.[c]||0,hand:c===owner?hand:arc?null:raw.hands[c].map(look),banned:!!under(c===owner?position.rule:arc?null:raw.rule?.[c],CHESS)}))}/>}
  <Guard quiet><Memes on={!!(room||game).ratings} last={last} ply={ply} fen={position.fen} plain={!pits&&!state.portal&&!state.shield&&!ctx.trapped} end={end} hold={after} lead={lead+(last?.ids?.length?250:0)} spot={spot} stage={stage} report={(n,g)=>grade(v=>({...v,[n]:g}))}/></Guard>
- <Stunts api={stunts}/><Mates api={mater}/>{film&&<KillCam {...film} close={()=>roll(null)}/>}<Hands api={hands} skins={{near:skins[arc?room.side:owner].glove,far:skins[arc?(room.side==='w'?'b':'w'):owner].glove}}/>
+ <Stunts api={stunts}/><Mates api={mater}/><Hands api={hands} skins={{near:skins[arc?room.side:owner].glove,far:skins[arc?(room.side==='w'?'b':'w'):owner].glove}}/>
  <canvas className="spells" ref={layer} aria-hidden="true"/>
  </div>
 }

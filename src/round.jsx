@@ -1,9 +1,10 @@
 import {loudness} from './volume'
 import {useEffect,useRef} from 'react'
-export const icons=['🦊','🐺','🐯','🐉','🦉','🐼','🦅','🐸','🐱','🤠']
+// Nobody has to pick a picture. Without one he is a plain figure.
+export const plain=pic=>!String(pic).startsWith('data:image/jpeg;')
 export function Face({pic}){
  if(pic==='boss')return <span className="photo bossFace">👹</span>
- return String(pic).startsWith('data:image/jpeg;')?<img className="photo" src={pic} alt=""/>:<span>{icons[Number(pic)]||icons[0]}</span>
+ return !plain(pic)?<img className="photo" src={pic} alt=""/>:<svg className="nobody" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="18.500" r="8.500"/><path d="M7 46Q7 30 24 30Q41 30 41 46Z"/></svg>
 }
 export function Duel({pair,close}){
  return <button className="duel" onClick={close}>
