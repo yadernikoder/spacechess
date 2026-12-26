@@ -24,4 +24,8 @@ const F='r3k2r/pp3ppp/8/8/8/2N5/PPP2PPP/R3K2R w KQkq - 0 1'
 {const go=(fen,from,to)=>{const s=T(fen,[]);assert.equal(playArc(s,'w',{slots:[],move:{from,to}}),undefined);return s.arc.last.grade}
  const one=[go('3q2k1/5ppp/8/8/8/8/3R1PPP/6K1 w - - 0 1','g2','g3'),go('6k1/5ppp/3q4/8/4N3/8/5PPP/4R1K1 w - - 0 1','g2','g3')],two=go('6k1/5ppp/3q4/8/4N3/8/3R1PPP/6K1 w - - 0 1','g2','g3'),hung=go('rnbqkbnr/ppp1pppp/8/3p4/8/4P3/PPPP1PPP/RNBQKBNR w KQkq - 0 1','d1','g4');console.log('only move missed',one,'one of two',two,'queen given away',hung)
  assert.deepEqual(one,['Miss','Miss']);assert.notEqual(two,'Miss');assert.equal(hung,'Blunder')}
+// The bait may be a man left where he stands, and the answer any card, not only a strike.
+{const go=(fen,w,from,to)=>{const s=T(fen,w);assert.equal(playArc(s,'w',{slots:[],move:{from,to}}),undefined);return s.arc.last.grade},B='4r1k1/pp2p1pp/3B4/8/8/8/PPP2PPP/R5K1 w - - 0 1',M='4r1k1/ppp1p2p/8/3N4/8/4B3/PPP2PPP/6K1 w - - 0 1'
+ const yes=[go(B,[C.LIGHTNING],'h2','h3'),go(M,[3],'d5','f6')],no=[go(B,[],'h2','h3'),go(M,[2],'d5','f6'),go(M,[],'d5','f6'),go('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',[C.LIGHTNING,C.SHRINK,3],'e2','e4')];console.log('bait',yes,'none',no)
+ assert(yes.every(g=>g==='Brilliant'));assert(!no.includes('Brilliant'))}
 console.log('Ratings passed')

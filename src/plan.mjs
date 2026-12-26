@@ -129,26 +129,29 @@ export function judge(arc,side,body,elo,all=LIMIT()){
  if(burst>calm+40&&burst<20000&&mine.m&&mine.next!==me&&Math.abs(mine.v)<20000){const used=mine.body.slots,p=mine;p.v+=Math.min(burst-calm,later({...ride(arc,p.m),fen:p.after.fen(),extra:false,hands:{...arc.hands,[side]:arc.hands[side].filter((_,i)=>!used.includes(i))}},side,all*.45))}
  board(arc)
  for(const p of r.list)if(!close.includes(p)&&p!==mine)p.v=Math.min(p.v,Math.max(...close.filter(q=>q!==mine).map(q=>q.v),mine.v))
- // A man put where he can be taken: what do the cards do once somebody has taken him and left his post?
+ // A man who can be taken, whether he was put there or left there: what do the cards do once somebody has taken him and left his post?
  let bait=0
  if(mine.m&&mine.next!==me&&Math.abs(mine.v)<20000&&!arc.bare){
-  const {m,after}=mine,foe=other(side),man=board(arc).get(m.from),land=m.bounce?m.from:m.exit||m.to,used=mine.body.slots,hands={...arc.hands,[side]:arc.hands[side].filter((_,i)=>!used.includes(i))}
-  if(man&&!'pk'.includes(man.type)&&hands[side].some(id=>isSpell(look(id)))&&after.attackers(land,foe).length){
-   const t={...ride(arc,m),fen:after.fen(),extra:false,hands},answers=plan({...t,hands:{...hands,[foe]:[]}},foe,{ms:Math.max(30,all*.25),deepest:6,spells:false,margin:30}).list.filter(p=>p.m),bite=answers.find(p=>p.m.to===land&&!p.m.exit),refuse=answers.find(p=>p.m.to!==land)
+  const {m,after}=mine,foe=other(side),land=m.bounce?m.from:m.exit||m.to,used=mine.body.slots,hands={...arc.hands,[side]:arc.hands[side].filter((_,i)=>!used.includes(i))},paid=board(arc).get(m.victim||m.to)?.color===foe?value(board(arc),m.victim||m.to):0
+  const offered=after.board().flat().filter(p=>p?.color===side&&!'pk'.includes(p.type)&&VALUE[T[p.type]]-paid>=200).map(p=>({s:p.square,takers:after.attackers(p.square,foe),v:VALUE[T[p.type]]})).filter(p=>p.takers.length&&(!after.attackers(p.s,side).length||p.takers.some(q=>(VALUE[T[after.get(q).type]]||9000)<p.v-150))).map(p=>p.s)
+  if(offered.length&&hands[side].length){
+   const t={...ride(arc,m),fen:after.fen(),extra:false,hands},answers=plan({...t,hands:{...hands,[foe]:[]}},foe,{ms:Math.max(30,all*.25),deepest:6,spells:false,margin:30}).list.filter(p=>p.m),bite=answers.find(p=>!p.m.exit&&offered.includes(p.m.to)&&(p.m.to===land||p.v>=answers[0].v-60)),refuse=answers.find(p=>!offered.includes(p.m.to))
    if(bite&&bite.v<20000){
-    const list=plan({...ride(t,bite.m),fen:bite.after.fen(),extra:false},side,{ms:Math.max(90,all*.6),deepest:6}).list,still=list.find(p=>p.plain),blow=list.find(p=>p.spell!=null)
+    const list=plan({...ride(t,bite.m),fen:bite.after.fen(),extra:false},side,{ms:Math.max(90,all*.6),deepest:6}).list,still=list.find(p=>p.plain),blow=list.find(p=>p.spell!=null||p.body.slots?.length)
     // Whoever set it up on purpose has found the very use the card was kept for, so its price hardly counts.
-    const back=blow?[blow.body.use,...(blow.body.boost||[])].reduce((n,i)=>n+hold(look(hands[side][i]),hands[side].length),0)*.8:0
+    const back=blow?(blow.body.slots||[blow.body.use,...(blow.body.boost||[])]).reduce((n,i)=>n+hold(look(hands[side][i]),hands[side].length),0)*.8:0
     if(still&&blow&&Math.abs(blow.v)<20000)blow.v+=back
     if(still&&blow&&blow.v>still.v+200){
      // He cannot see the card, so he may well take. With open hands he will do what is best for him.
-     const calmly=refuse&&Math.abs(refuse.v)<20000?-refuse.v:blow.v,sound=arc.open?Math.min(blow.v,calmly):(blow.v+calmly)/2
-     if(sound>mine.v){mine.v=sound;bait=blow.v-still.v}
+     const calmly=refuse&&Math.abs(refuse.v)<20000?-refuse.v:blow.v,won=Math.min(blow.v,3000),sound=arc.open?Math.min(won,calmly):(won+calmly)/2
+     if(sound>mine.v){mine.v=sound;bait=won-still.v}
     }
    }
   }
   board(arc)
  }
+ // Cards can cost him a man of his own outright.
+ const army=b=>b.reduce((n,x)=>n+(x*me>1&&x*me<6?VALUE[x*me]:0),0),given=mine.at&&!mine.coin?army(sketch(board(arc),arc,side,[],[],[]).b)-army(mine.at.b):0
  const plain=r.list.filter(p=>p.plain),top=r.list.reduce((x,p)=>p.v>x.v?p:x,mine),best=top.v,weight=body.move?1:.7
  if(!body.move&&!plain.length)return {score:100,grade:mine.v>-20000||mine.v>=best?'Best':'Blunder',weight}
  const only=r.list.length<2,foe=other(side),second=Math.max(-30000,...r.list.filter(p=>p!==mine&&(body.move||p.plain)).map(p=>p.v)),slip=['Mistake','Blunder','Miss'],slipped=arc.last?.color===foe&&slip.includes(arc.last.grade)||arc.cast?.color===foe&&slip.includes(arc.cast.grade),out={score:mark(best,mine.v),weight:weight*stakes(best),only}
@@ -157,9 +160,10 @@ export function judge(arc,side,body,elo,all=LIMIT()){
   // A piece on offer: may he take it, and what happens to him if he does?
   const b=board(arc),{m,after}=mine,man=b.get(m.from),land=m.bounce?m.from:m.exit||m.to,prey=b.get(m.victim||m.to),paid=prey?.color===foe?VALUE[T[prey.type]]:0,price=VALUE[T[man.type]],takers=after.attackers(land,foe).map(s=>({s,v:VALUE[T[after.get(s).type]]||9000})).sort((x,y)=>x.v-y.v);taken=paid>0
   gift=!'pk'.includes(man.type)&&takers.length>0&&price-paid>=200&&(takers[0].v<price-150||!after.attackers(land,side).length)
-  if(bait&&price-paid>=200)gift=true
+  if(bait)gift=true
   if(gift&&!bait){const bite=options(after,null,{}).find(x=>x.from===takers[0].s&&x.to===land);if(bite){const next=resolve(after,bite);trap=worth(sketch(next,ride(arc,m),side,arc.hands[side].map(look),body.slots,[]),me,20,Infinity,all*.12)>mine.v+250}}
  }
+ if(given>=300&&(mine.spell!=null||mine.body.slots?.length))gift=true
  // Was there one way only? The others are measured on their own, for next to a favourite they are just known to be no better.
  let next=best
  if(!only&&top!==mine&&best>=300&&best<20000&&best-mine.v>=200){
