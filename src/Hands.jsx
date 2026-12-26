@@ -1,10 +1,10 @@
-import {sharp} from './lite'
+import {lite,sharp} from './lite'
 import {useLayoutEffect,useRef} from 'react'
 import {calm} from './spells'
 import {GLOVES} from './looks'
 // Gloved hands with real joints. Every finger is a chain of points, a pose is a set of chains,
 // and a gesture is a list of moments: where the hand is, how it is turned and how the fingers lie.
-const radii={index:[16,15,13.500,11.500],middle:[16.500,15.500,14,12],ring:[16,15,13.500,11.500],pinky:[14.500,13,12,10],thumb:[21,18,15.500,13]}
+const radii={index:[14.500,13.200,12,9.800],middle:[15,13.700,12.500,10.200],ring:[14.500,13,11.800,9.600],pinky:[12.800,11.400,10.300,8.600],thumb:[20,16.500,14.800,12]}
 const pose=(index,middle,ring,pinky,thumb,grip)=>({index,middle,ring,pinky,thumb,grip})
 const palmed=(...f)=>({...pose(...f,[-58,-182]),palm:true})
 export const poses={
@@ -35,63 +35,99 @@ const blend=(a,b,k)=>Object.fromEntries([...fingers.map(f=>[f,a[f].map((p,i)=>[m
 // The outline of a tapering finger: circles at the joints joined by their tangents.
 function tube(path,pts,rs,grow=0,dx=0,dy=0){
  pts.forEach(([x,y],i)=>{
-  const r=rs[i]+grow
+  const r=Math.max(.5,rs[i]+grow)
   path.moveTo(x+dx+r,y+dy);path.arc(x+dx,y+dy,r,0,7);path.closePath()
   if(!i)return
-  const [a,b]=pts[i-1],q=rs[i-1]+grow,l=Math.hypot(x-a,y-b)||1,nx=-(y-b)/l,ny=(x-a)/l
+  const [a,b]=pts[i-1],q=Math.max(.5,rs[i-1]+grow),l=Math.hypot(x-a,y-b)||1,nx=-(y-b)/l,ny=(x-a)/l
   path.moveTo(a+dx-nx*q,b+dy-ny*q);path.lineTo(x+dx-nx*r,y+dy-ny*r);path.lineTo(x+dx+nx*r,y+dy+ny*r);path.lineTo(a+dx+nx*q,b+dy+ny*q);path.closePath()
  })
  return path
 }
-// Only the hand: the palm closes in a soft heel, and nothing hangs below it.
-const palm=new Path2D('M-46 -92Q-34 -114 -12 -113Q14 -118 32 -104Q50 -98 53 -72Q58 -36 45 -4Q38 19 2 21Q-33 21 -43 -1Q-58 -26 -57 -56Q-55 -78 -46 -92Z')
-const star=(x,y,r)=>`M${x} ${y-r}Q${x+r*.16} ${y-r*.16} ${x+r} ${y}Q${x+r*.16} ${y+r*.16} ${x} ${y+r}Q${x-r*.16} ${y+r*.16} ${x-r} ${y}Q${x-r*.16} ${y-r*.16} ${x} ${y-r}Z`
-// A hand without a glove, for the film.
-const BARE=['#ffdcbc','#eeb184','#c98258','#fff3e4']
-const inner=new Path2D('M-46 8Q-64 -16 -62 -62Q-60 -104 -30 -118Q18 -140 58 -138Q80 -128 72 -98Q52 -62 49 -22Q45 19 4 21Q-32 23 -46 8Z')
+// A finger is not a pipe: it bends softly through its joints, swells at them and thins between.
+function limb(pts,rs){
+ const n=lite()?3:6,out=[],wide=[],at=i=>pts[Math.max(0,Math.min(pts.length-1,i))]
+ for(let i=0;i<pts.length-1;i++){
+  const [a,b,c,d]=[at(i-1),at(i),at(i+1),at(i+2)]
+  for(let k=0;k<n;k++){
+   const t=k/n,u=t*t,v=u*t,q=j=>{const soft=.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*u+(3*b[j]-a[j]-3*c[j]+d[j])*v);return mix(b[j]+(c[j]-b[j])*t,soft,.62)}
+   out.push([q(0),q(1)]);wide.push(mix(rs[i],rs[i+1],t)*(1-.055*Math.sin(Math.PI*t)))
+  }
+ }
+ out.push(pts.at(-1));wide.push(rs.at(-1));return [out,wide]
+}
+// The back of the hand and the wrist, and the inside of it.
+const back=new Path2D('M-46 -100Q-34 -113 -20 -112Q-10 -119 2 -114Q14 -117 23 -108Q38 -106 46 -92Q52 -72 48 -44Q44 -14 36 12Q33 40 36 108H-30Q-29 46 -31 22Q-42 4 -49 -22Q-56 -58 -46 -100Z')
+const inner=new Path2D('M-31 108Q-28 44 -34 20Q-52 -14 -50 -60Q-50 -100 -28 -116Q16 -134 56 -132Q74 -124 68 -98Q54 -62 50 -24Q45 6 36 24Q30 50 32 108Z')
 const swipes=[new Path2D('M-66 -176Q-22 -246 72 -226Q0 -222 -50 -160Z'),new Path2D('M-76 -196Q-104 -120 -34 -44Q-74 -118 -50 -190Z')]
+const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),tone=(a,b,k)=>{const x=rgb(a),y=rgb(b);return `rgb(${x.map((v,i)=>Math.round(mix(v,y[i],k)))})`}
 export function paint(g,p,prop,skin){
- const bare=skin==='bare',[light,dark,shade,shiny,,,,trim]=bare?BARE:GLOVES[skin]||GLOVES['']
+ const bare=!skin||skin==='bare'||!GLOVES[skin],[light,mid,shade,shiny,,,,trim]=GLOVES[bare?'':skin],edge=bare?'#7a3f2a':INK,rim=bare?2:3.500
  g.clearRect(0,0,W,H);g.save();g.translate(OX,OY);g.lineJoin=g.lineCap='round'
- const fill=(path,style)=>{g.fillStyle=style;g.fill(path)},line=(path,w,style=INK)=>{g.lineWidth=w;g.strokeStyle=style;g.stroke(path)}
- const glove=g.createLinearGradient(-90,-200,60,40);glove.addColorStop(0,light);glove.addColorStop(1,dark)
+ const fill=(path,style)=>{g.fillStyle=style;g.fill(path)},line=(path,w,style=edge,alpha=1)=>{g.globalAlpha=alpha;g.lineWidth=w;g.strokeStyle=style;g.stroke(path);g.globalAlpha=1}
+ const steps=lite()?3:6
  if(prop==='card'){
   g.save();g.translate(p.grip[0]+2,p.grip[1]-22);g.rotate(-.2)
-  const card=new Path2D();card.roundRect(-46,-64,92,128,9);line(card,9);fill(card,'#7d1d39');g.lineWidth=4;g.strokeStyle='#efcf9b';g.stroke(card)
+  const card=new Path2D();card.roundRect(-46,-64,92,128,9);line(card,7,INK);fill(card,'#7d1d39');g.lineWidth=4;g.strokeStyle='#efcf9b';g.stroke(card)
   const moon=new Path2D();moon.arc(0,0,22,.6,5.300);moon.arc(9,-4,17,4.900,.9,true);fill(moon,'#f3d5a4');g.restore()
  }
+ // Roundness: the same shape again and again, thinner, brighter and nearer to the light.
+ const round=(pts,rs)=>{for(let k=0;k<=steps;k++){const t=k/steps;fill(tube(new Path2D(),pts,rs,-t*rs[0]*.62,-t*3.400,-t*2.200),t<.55?tone(shade,mid,t/.55):tone(mid,light,(t-.55)/.45))}}
  const finger=name=>{
-  const pts=p[name],rs=radii[name],shape=tube(new Path2D(),pts,rs)
-  fill(tube(new Path2D(),pts,rs,6),INK);g.save();g.clip(shape)
-  // Flat shade along one side, a hard shine along the other.
-  fill(shape,shade);g.translate(-6,-3);fill(shape,glove);g.translate(6,3)
-  g.restore()
-  const [a,b]=[pts[1],pts[2]],shine=new Path2D();shine.moveTo(a[0]-rs[1]*.4,a[1]-rs[1]*.1);shine.lineTo(b[0]-rs[2]*.4,b[1]-rs[2]*.1);line(shine,4.500,shiny)
+  const pts=p[name],rs=radii[name],[path,wide]=limb(pts,rs),shape=tube(new Path2D(),path,wide)
+  fill(tube(new Path2D(),path,wide,rim),edge);g.save();g.clip(shape);round(path,wide)
   const [c,d]=[pts[2],pts[3]],l=Math.hypot(d[0]-c[0],d[1]-c[1])||1,ux=(d[0]-c[0])/l,uy=(d[1]-c[1])/l,r=rs[3]
-  if(bare){const nail=new Path2D();nail.ellipse(d[0]+ux*3,d[1]+uy*3,r*.62,r*.8,Math.atan2(uy,ux)+Math.PI/2,0,7);fill(nail,'#ffe9dc');line(nail,2.500,shade)}
-  else{const band=new Path2D(),bx=c[0]+(d[0]-c[0])*.42,by=c[1]+(d[1]-c[1])*.42,q=rs[2]*.92;band.moveTo(bx-uy*q,by+ux*q);band.lineTo(bx+uy*q,by-ux*q);line(band,8,INK);line(band,4,trim)}
+  // Folds of the skin over the joints.
+  for(const [i,folds] of [[1,p.palm?[0]:[-4,0,4]],[2,p.palm?[0]:[-2.500,2]]]){
+   const [a,b,e]=[pts[i-1],pts[i],pts[i+1]],m=Math.hypot(e[0]-a[0],e[1]-a[1])||1,vx=(e[0]-a[0])/m,vy=(e[1]-a[1])/m,q=rs[i]*(p.palm?.8:.52)
+   for(const o of folds){const f=new Path2D();f.moveTo(b[0]+vx*o-vy*q,b[1]+vy*o+vx*q);f.quadraticCurveTo(b[0]+vx*(o+(o<0?-2.500:2.500)),b[1]+vy*(o+(o<0?-2.500:2.500)),b[0]+vx*o+vy*q,b[1]+vy*o-vx*q);line(f,1.700,edge,bare?.34:.3)}
+  }
+  if(bare){
+   const pad=g.createRadialGradient(d[0],d[1],1,d[0],d[1],r*1.900);pad.addColorStop(0,'#f0907866');pad.addColorStop(1,'#f0907800');fill(shape,pad)
+   // A nail is only seen on a finger that points away from the wrist.
+   if(!p.palm&&uy<.35){
+    const turn=Math.atan2(uy,ux)+Math.PI/2;g.save();g.translate(d[0]+ux*r*.18,d[1]+uy*r*.18);g.rotate(turn)
+    const nail=new Path2D();nail.roundRect(-r*.56,-r*.86,r*1.120,r*1.500,[r*.52,r*.52,r*.4,r*.4]);fill(nail,'#f9c4b4');g.save();g.clip(nail);fill(new Path2D(`M${-r} ${-r}H${r}V${-r*.5}Q0 ${-r*.78} ${-r} ${-r*.5}Z`),'#fff1ea');g.restore();line(nail,1.300,'#b56a50',.7);line(new Path2D(`M${-r*.26} ${-r*.35}V${r*.3}`),2,'#ffffff',.55);g.restore()
+   }
+  }else{const bx=c[0]+(d[0]-c[0])*.3,by=c[1]+(d[1]-c[1])*.3,q=rs[2]*.95,band=new Path2D();band.moveTo(bx-uy*q,by+ux*q);band.lineTo(bx+uy*q,by-ux*q);line(band,3.500,trim)}
+  g.restore()
  }
+ // Where a finger starts there is no line, only skin.
+ const root=(f,far=1.250)=>{const [a,b]=p[f],r=radii[f][0],near=new Path2D();near.arc(a[0],a[1],r*far,0,7);g.save();g.clip(near);const [path,wide]=limb([a,b],radii[f].slice(0,2));round(path,wide);g.restore()}
+ const skinned0=g.createLinearGradient(-56,-90,64,-20);skinned0.addColorStop(0,light);skinned0.addColorStop(.6,mid);skinned0.addColorStop(1,shade)
+ const skin4=(x,y)=>{const k=Math.max(0,Math.min(1,((x+56)*120+(y+90)*70)/19300));return k<.6?tone(light,mid,k/.6):tone(mid,shade,(k-.6)/.4)}
+ // The other end of it sinks into the palm.
+ const melt=(f,size)=>{const [a,b]=p[f],r=radii[f][0],m=Math.hypot(b[0]-a[0],b[1]-a[1])||1,x=a[0]-(b[0]-a[0])/m*r*.75,y=a[1]-(b[1]-a[1])/m*r*.75,h=g.createRadialGradient(x,y,r*.5,x,y,r*size),c=skin4(x-26,y);h.addColorStop(0,c);h.addColorStop(.6,c);h.addColorStop(1,c.replace(')',',0)').replace('rgb','rgba'));g.save();g.clip(inner);g.fillStyle=h;g.fillRect(x-60,y-60,120,120);g.restore()}
+ const body=shape=>{line(shape,rim*2);fill(shape,skinned0)}
+ const soften=(path,style,top,a)=>{for(const w of lite()?[top,top*.45]:[top,top*.72,top*.46,top*.24])line(path,w,style,a)}
+ const fade=()=>{g.globalCompositeOperation='destination-out';const out=g.createLinearGradient(0,34,0,98);out.addColorStop(0,'#0000');out.addColorStop(1,'#000');g.fillStyle=out;g.fillRect(-90,34,190,120);g.globalCompositeOperation='source-over'}
+ const cuff=()=>{if(bare)return fade();const c=new Path2D('M-40 22Q2 34 44 20L46 44Q2 58 -41 46Z');g.globalCompositeOperation='destination-out';g.fillRect(-80,44,180,120);g.globalCompositeOperation='source-over';line(c,7);fill(c,trim);line(new Path2D('M-38 38Q2 50 44 36'),2,edge,.35)}
  if(p.palm){
   // The two fast ones leave a streak behind.
-  if(p.smear>0){g.globalAlpha=p.smear*.75;for(const q of swipes){fill(q,shiny);line(q,3,light)}g.globalAlpha=1}
-  line(inner,12);fill(inner,glove);g.save();g.clip(inner);fill(new Path2D('M90 -150V60H-20Q40 30 40 -30Q42 -90 60 -150Z'),shade);g.restore()
-  const joint=f=>{const [a,b]=p[f],q=radii[f];g.save();const near=new Path2D();near.arc(a[0],a[1],q[0]+4,0,7);g.clip(near);fill(tube(new Path2D(),[a,b],q),glove);g.restore()}
-  finger('index');joint('index');finger('pinky');finger('ring');finger('middle');joint('middle')
-  finger('thumb')
-  // The ball of the thumb runs into the palm.
-  const [t,u]=p.thumb,ball=new Path2D();ball.ellipse(t[0]+6,t[1]+14,29,41,.12,0,7);g.save();g.clip(inner);fill(ball,glove);line(new Path2D(`M${t[0]-24} ${t[1]-14}Q${t[0]-32} ${t[1]+22} ${t[0]-10} ${t[1]+48}`),4,shade);g.restore();joint('thumb')
-  line(new Path2D('M-46 -36Q-38 -18 -30 -2'),4,shiny);g.restore();return
+  if(p.smear>0){g.globalAlpha=p.smear*.75;for(const q of swipes){fill(q,bare?'#fff3e4':shiny);line(q,3,light)}g.globalAlpha=1}
+  body(inner);g.save();g.clip(inner);soften(new Path2D('M72 -120Q56 -62 52 -22Q46 8 38 24V108'),shade,34,.16)
+  if(bare){const flush=g.createRadialGradient(30,-14,4,30,-14,46);flush.addColorStop(0,'#ef8f7455');flush.addColorStop(1,'#ef8f7400');g.fillStyle=flush;g.fillRect(-90,-140,190,250)}
+  for(const q of ['M46 -88Q12 -84 -36 -58','M58 -74Q26 -72 -14 -34','M54 -80Q4 -56 2 20'])line(new Path2D(q),2.200,edge,.42)
+  g.restore()
+  finger('index');melt('index',1.500);finger('pinky');finger('ring');finger('middle');melt('middle',1.500)
+  finger('thumb');root('thumb',1.350)
+  melt('thumb',1.900);const [t]=p.thumb;soften(new Path2D(`M${t[0]-25} ${t[1]-16}Q${t[0]-32} ${t[1]+20} ${t[0]-10} ${t[1]+52}`),edge,5,.12)
+  cuff();g.restore();return
  }
  for(const f of fingers)finger(f)
- line(palm,12);for(const f of fingers.slice(0,4)){const pts=p[f],rs=radii[f];g.save();const near=new Path2D();near.arc(pts[0][0],pts[0][1],rs[0]+3,0,7);g.clip(near);fill(tube(new Path2D(),pts.slice(0,2),rs),glove);g.restore()}
- const root=new Path2D();root.arc(p.thumb[0][0]-4,p.thumb[0][1],19,0,7);fill(root,glove)
- // The palm, with a shaded edge, the thumb's muscle and the tendons.
- fill(palm,glove);g.save();g.clip(palm);fill(new Path2D('M70 -120V60H-60Q14 26 36 -30Q46 -74 30 -120Z'),shade);g.globalAlpha=.5;line(new Path2D('M-48 -36Q-20 -30 -24 4'),5,shade);g.globalAlpha=1;g.restore()
- line(new Path2D('M-27 -86L-21 -58M-1 -92L0 -60M24 -86L18 -60'),4,shade);line(new Path2D('M-45 -66Q-49 -40 -42 -14'),4,shiny)
- if(!bare){fill(new Path2D(star(-2,-30,20)),INK);fill(new Path2D(star(-2,-30,14)),trim)}
+ body(back);for(const f of fingers.slice(0,4))root(f)
+ // The web between thumb and first finger, then everything under the skin.
+ {const [t,u]=p.thumb,m=Math.hypot(u[0]-t[0],u[1]-t[1])||1,dx=(u[0]-t[0])/m,dy=(u[1]-t[1])/m,r=radii.thumb[0]*.9,nx=-dy,ny=dx,up=ny<0?1:-1,far=.62,q=[mix(t[0],u[0],far),mix(t[1],u[1],far)],U=[q[0]+nx*up*r,q[1]+ny*up*r],D=[q[0]-nx*up*r,q[1]-ny*up*r]
+ const top=`M-53 -88Q${t[0]-14+nx*up*r*.9} ${t[1]+ny*up*r*.9} ${U[0]} ${U[1]}`,low=`Q${t[0]-nx*up*r*1.200} ${t[1]-ny*up*r*1.200} -31 20`
+ const ball=new Path2D(top+`L${D[0]} ${D[1]}${low}L-20 0L-30 -80Z`),blend=g.createLinearGradient(t[0]+dx*4,t[1]+dy*4,q[0],q[1]);const at=skin4(t[0]-16,t[1]);blend.addColorStop(0,at);blend.addColorStop(.35,at);blend.addColorStop(1,at.replace(')',',0)').replace('rgb','rgba'))
+ fill(ball,blend);g.save();g.clip(ball);fill(back,skinned0);g.restore();line(new Path2D(top),rim);line(new Path2D(`M${D[0]} ${D[1]}${low}`),rim)}
+ g.save();g.clip(back)
+ soften(new Path2D('M50 -96Q54 -60 49 -36Q44 -8 37 14Q34 44 37 108'),shade,34,.15)
+ for(const [a,b,c,d] of [[-22,-84,-12,-20],[-4,-92,-2,-22],[15,-88,7,-20],[32,-76,15,-16]])soften(new Path2D(`M${a} ${b}Q${mix(a,c,.6)} ${mix(b,d,.5)} ${c} ${d}`),shade,7,.09)
+ for(const [f,k] of [['index',1],['middle',1.100],['ring',1],['pinky',.85]]){const [x,y]=p[f][0],h=g.createRadialGradient(x-3,y+7,1,x,y+9,15*k);h.addColorStop(0,bare?'#ffe9d6cc':shiny+'88');h.addColorStop(.5,bare?'#f4a98a44':light+'44');h.addColorStop(1,light+'00');g.fillStyle=h;g.fillRect(x-20,y-12,40,42);line(new Path2D(`M${x-7*k} ${y+15}Q${x} ${y+20} ${x+7*k} ${y+15}`),1.500,edge,.2)}
+ g.restore();cuff()
  if(prop==='coin'){
-  const [x,y]=p.thumb[3],c=new Path2D();c.ellipse(x-4,y-17,31,10,-.12,0,7);const rim=new Path2D();rim.ellipse(x-4,y-11,31,10,-.12,0,7)
-  line(rim,8);line(c,8);fill(rim,'#a86a0c');fill(c,'#ffd866');const inner=new Path2D();inner.ellipse(x-4,y-17,21,6,-.12,0,7);line(inner,2.500,'#c98412')
+  const [x,y]=p.thumb[3],c=new Path2D();c.ellipse(x-4,y-15,29,9.500,-.12,0,7);const under=new Path2D();under.ellipse(x-4,y-10,29,9.500,-.12,0,7)
+  line(under,5,INK);line(c,5,INK);fill(under,'#a86a0c');fill(c,'#ffd866');const ring=new Path2D();ring.ellipse(x-4,y-15,20,5.800,-.12,0,7);line(ring,2,'#c98412')
  }
  g.restore()
 }

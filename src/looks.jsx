@@ -3,7 +3,7 @@ import {useEffect,useState} from 'react'
 export const TINTS=['#8fb4ff','#b57bff','#ff5fae','#ffcf4a']
 // Gloves: light, dark, shade, shine, the three colours of the sleeve, and the trim.
 export const GLOVES={
- '':['#a274ee','#6b3fc0','#4a2794','#d9c2ff','#3a2f86','#231b5c','#140f3a','#f6cf62'],
+ '':['#ffdfc6','#f3bb95','#cf8660','#fff3e4','#3a2f86','#231b5c','#140f3a','#f6cf62'],
  ember:['#ff8a4a','#c93a1c','#8a1f12','#ffd2a8','#5a1a1a','#351010','#1c0808','#ffd866'],
  moss:['#8fcf5a','#4a8a2c','#2d5a1c','#dcf7b8','#2f4a24','#1c3018','#0e1a0d','#f0d98a'],
  frost:['#b8ecff','#5aa8dc','#3673ab','#ffffff','#2c5a86','#1a3a5e','#0c2038','#e6f7ff'],
