@@ -551,7 +551,7 @@ console.log('Random starts passed')
    if(a.drawn?.[side]!=null){ok(playArc(t,side,{place:-1}));continue}
    if(me.offer){for(const r of [me.offer,me.offer.also])if(r)seen[r.id]=(seen[r.id]||0)+1;doubles+=!!me.offer.also;ok(playArc(t,side,{rule:true}));continue}
    if(a.discard){ok(playArc(t,side,{discard:0}));continue}
-   const board=load(a.fen,a.holes?.map(h=>h.square)),ctx=situation(board,me.hand,context(a,side)),spells=me.hand.flatMap((id,i)=>C.isSpell(id)&&C.castable(board,[me.hand[i]],ctx)?[i]:[])
+   const board=load(a.fen,Object.assign((a.holes||[]).map(h=>h.square),{duds:(a.decoys||[]).map(d=>d.square)})),ctx=situation(board,me.hand,context(a,side)),spells=me.hand.flatMap((id,i)=>C.isSpell(id)&&C.castable(board,[me.hand[i]],ctx)?[i]:[])
    if(spells.length&&Math.random()<.4){const i=any(spells),id=me.hand[i];if((C.grabs(id)||C.reaches(id))&&!a.hands[side==='w'?'b':'w'].length)continue;ok(playArc(t,side,{use:i,pick:0,square:any(C.aims(board,id,ctx)),squares:pairUp(C,board,id,ctx)}),deck[id][0]);continue}
    let slots=[],l=options(board,null,ctx);const cards=me.hand.map((_,i)=>i).filter(i=>!C.isSpell(me.hand[i])),i=any(cards);if(i!=null&&Math.random()<.4){const k=options(board,[me.hand[i]],ctx);if(k.length){l=k;slots=[i]}}
    if(!l.length)for(const i of cards){const k=options(board,[me.hand[i]],ctx);if(k.length){l=k;slots=[i]}}
@@ -586,7 +586,7 @@ console.log('Random starts passed')
    if(a.drawn?.[side]!=null){ok(playArc(t,side,{place:-1}));continue}
    if(me.offer){ok(playArc(t,side,{rule:true}));continue}
    if(a.discard){ok(playArc(t,side,{discard:0}));continue}
-   const board=load(me.fen,a.holes?.map(h=>h.square)),ctx=situation(board,me.hand,context(a,side)),spells=me.hand.flatMap((id,i)=>C.isSpell(id)&&C.castable(board,[me.hand[i]],ctx)?[i]:[]);blind+=!!me.dim
+   const board=load(me.fen,Object.assign((a.holes||[]).map(h=>h.square),{duds:me.duds})),ctx=situation(board,me.hand,context(a,side)),spells=me.hand.flatMap((id,i)=>C.isSpell(id)&&C.castable(board,[me.hand[i]],ctx)?[i]:[]);blind+=!!me.dim
    if(spells.length&&Math.random()<.4){const i=any(spells),id=me.hand[i];if(C.reaches(id)&&!a.hands[side==='w'?'b':'w'].length)continue;born+=id===REBORN;ok(playArc(t,side,{use:i,pick:0,square:any(C.aims(board,id,ctx)),squares:pairUp(C,board,id,ctx)}),deck[id][0]);continue}
    let slots=[],l=options(board,null,ctx);const cards=me.hand.map((_,i)=>i).filter(i=>!C.isSpell(me.hand[i]))
    for(const i of cards)if(!l.length||Math.random()<.2){const k=options(board,[me.hand[i]],ctx);if(k.length){l=k;slots=[i]}}

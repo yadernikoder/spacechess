@@ -431,3 +431,4 @@ button.aSeal .photo{border-radius:50%}
 .triFlat .aBomb{position:absolute}
 .demo i.boom{background:#ff8a3d!important;box-shadow:0 0 14px #ff5a2c}.demo i .bombArt{width:86%;height:86%;display:block;margin:7%;position:relative;z-index:3}.demo b.tiny .piece{animation:pop .3s}
 @media(min-width:1001px){.tFoe .aLost{flex-wrap:wrap;height:auto;row-gap:1px;max-width:var(--seat)}}
+.lounge .wrap{pointer-events:none}

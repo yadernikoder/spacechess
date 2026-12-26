@@ -136,7 +136,7 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
  a=T({c7:'bn'},{},'r',{rule:{b:{id:COPY,left:5}}});ok(go(a,'h1','h2'));assert(moves(a,'b').every(m=>a.board[m.from]==='bk'))
  a=T({f5:'rr'},{},'g',{rule:{r:{id:WHEEL,left:5}},hands:{r:[],b:[],g:[]}});ok(go(a,'n8','n9'));assert(a.rule.r.picks.length);assert(moves(a,'r').every(m=>a.rule.r.picks.includes(m.from)))
  // Blind: he sees the table as he left it, and stumbles into the truth
- a=initial();a.rule={r:{id:BLIND,left:5}};ok(go(a,'h2','h4'));ok(go(a,'b7','d7'));ok(go(a,'m8','k8'));assert.equal(view(a,'r').board.b7,'bp');assert(!view(a,'r').board.d7);assert.equal(view(a,'r').last,null);ok(go(a,'h4','h5'));assert.equal(view(a,'r').board.d7,'bp')
+ a=initial();a.rule={r:{id:BLIND,left:5,turns:2}};ok(go(a,'h2','h4'));a.rule.r.turns=2;ok(go(a,'b7','d7'));ok(go(a,'m8','k8'));assert.equal(view(a,'r').board.b7,'bp');assert(!view(a,'r').board.d7);assert.equal(view(a,'r').last,null);ok(go(a,'h4','h5'));assert.equal(view(a,'r').board.d7,'bp')
  a=initial();a.offer={r:{id:OPENED}};ok(play(a,'r',{rule:true}));assert(view(a,'b').leak.r.id!=null);assert(!view(a,'r').leak.r)
  a=initial();a.offer={r:{id:POTATO,square:'d1',piece:'r'}};ok(play(a,'r',{rule:true}));assert.equal(view(a,'r').bombs.length,1);assert.equal(view(a,'b').bombs.length,0)
  // Whatever a client would allow, the server takes

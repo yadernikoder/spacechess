@@ -61,8 +61,12 @@ let s
  s=T(null,[],[],{rule:{b:{id:WHEEL,left:5}}});ok(go(s,'w','e2','e4'));no(s);const {picks}=s.arc.rule.b;assert.equal(picks.length,3);const now=situation(load(s.arc.fen),[],context(s.arc));assert(options(load(s.arc.fen),null,now).every(m=>picks.includes(m.from)))
  s=T('4k3/8/8/8/8/1P6/P6P/R3K3 w - - 0 1',[],[],{rule:{w:{id:POTATO,left:5,square:'a2',piece:'p',fuse:1}}});ok(go(s,'w','h2','h3'));assert.equal(at(s,'a2'),null);assert.equal(at(s,'a1'),null);assert.equal(at(s,'b3'),null);assert.equal(at(s,'h3'),'wp')
 }
-{// In the dark for two moves only, alone or as half of a double
- for(const also of [undefined,{id:COPY}]){s=T(null);s.arc.offer={w:{id:C.BLIND,...(also?{also}:{})}};ok(playArc(s,'w',{rule:true}));no(s);for(const [w,b] of [[['b1','c3'],['b8','c6']],[['c3','b1'],['c6','b8']]]){assert(C.under(s.arc.rule.w,C.BLIND));ok(go(s,'w',...w));no(s);ok(go(s,'b',...b));no(s)}assert(!C.under(s.arc.rule?.w,C.BLIND));if(also)assert.equal(s.arc.rule.w.left,3);assert(!publicArc(s,'w').dim)}
+{// In the dark for his next two moves, alone or as half of a double
+ for(const also of [undefined,{id:COPY}]){
+  s=T(null);s.arc.offer={w:{id:C.BLIND,...(also?{also}:{})}};ok(playArc(s,'w',{rule:true}));no(s);const seen=[]
+  for(const [w,b] of [[['b1','c3'],['b8','c6']],[['c3','b1'],['c6','b8']],[['b1','c3'],['b8','c6']],[['c3','b1'],['c6','b8']]]){seen.push(!!publicArc(s,'w').dim);ok(go(s,'w',...w));no(s);ok(go(s,'b',...b));no(s)}
+  assert.deepEqual(seen,[false,true,true,false]);if(also)assert.equal(s.arc.rule.w.left,1)
+ }
 }
 {// Going back brings the fakes back to where they were
  s=T(null,[DECOY,REDO],[]);ok(use(s,'w',DECOY,{square:'e4'}));ok(go(s,'w','e4','e5'));s.arc.hands.b=[];s.arc.discard=false;ok(go(s,'b','a7','a6'));s.arc.hands.w=[REDO];s.arc.discard=false;ok(use(s,'w',REDO));assert.equal(at(s,'e4'),'wq');assert.deepEqual(s.arc.decoys.map(d=>d.square),['e4'])

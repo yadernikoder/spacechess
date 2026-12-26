@@ -131,26 +131,13 @@ export default function Game({account,elo,username,signOut,send,trio}){
  const elo=room.players[side].elo
  if(profile.elo!==elo){saveProfile(p=>({...p,elo}));}
  }},[room.players])
- function startLocal(settings){
- if(settings.arcana){
- const params=new URLSearchParams({arcana:'1',seconds:String(settings.seconds),evaluation:String(+settings.evaluation),ratings:String(+settings.ratings),...(settings.open?{open:'1'}:{}),...(settings.preget?{preget:'1'}:{}),...(settings.bot?{bot:String(settings.bot)}:{})})
- if(settings.bot)sessionStorage.setItem('spacechess.me',JSON.stringify({name:profile.name,pic:profile.pic}))
+ // The computer sits at a table of its own.
+ function startBot(settings){
+ const params=new URLSearchParams({bot:String(settings.bot),seconds:String(settings.seconds),evaluation:String(+settings.evaluation),ratings:String(+settings.ratings),...(settings.open?{open:'1'}:{}),...(settings.preget?{preget:'1'}:{})})
+ sessionStorage.setItem('spacechess.me',JSON.stringify({name:profile.name,pic:profile.pic}))
  location.assign('?'+params)
- return
  }
- limit(settings.seconds)
- showBar(true);showLabels(true)
- fresh(settings.seconds,settings)
- }
- function fresh(localSeconds,settings={cheats,casual,ratings:room.ratings}){
- const ms=localSeconds*1000
- const standoff=intro??((settings.ratings??(settings.cheats||settings.casual))&&movies)
- const start=Date.now()+(standoff?6700:0)
- offset.current=0;tick(Date.now())
- replace({...empty,...settings,epoch:Date.now(),clock:ms?{w:ms,b:ms,start}:null})
- if(standoff)beginDuel(pair)
- }
- let allowed=!result&&!startIn&&!expired&&cursor===null&&(!online||ready&&turn===side)
+ let allowed=online&&!result&&!startIn&&!expired&&cursor===null&&(!online||ready&&turn===side)
  let legal=useMemo(()=>select?chess.moves({square:select,verbose:true}):[],[select,chess]),rating=grades[pos-1]
  function toastMsg(t){say(t);clearTimeout(toast.current);toast.current=setTimeout(()=>say(''),2800)}
  function cine(text,p,color,tag,grade){
@@ -310,6 +297,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  effect(()=>{const k=e=>{if(e.key==='Escape')think(null)};addEventListener('keydown',k);return()=>removeEventListener('keydown',k)},[])
  function tap(sq){
  if(dreaming){if(chess.get(sq)?.color===side&&plan?.from!==sq)think({from:sq});else if(plan&&!plan.to&&sq!==plan.from)think({...plan,to:sq});else think(null);return}
+ if(!online)return
  if(!allowed){toastMsg(startIn?'Wait for the countdown':cursor!==null?'Return to live play':result||(!ready?'Share your lobby code first':'Waiting for your friend'));return}
  if(scene?.grade)play(null)
  if(legal.some(m=>m.to===sq))move(select,sq)
@@ -322,7 +310,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  return <div className={'player '+(active?'active':'')}><div className={'avatar '+(b?'dark ':'')+(online&&shown?'opens':'')} {...(online&&shown?{role:'button',tabIndex:0,'aria-label':'Profile of '+user.name,onClick:()=>meet(s),onKeyDown:e=>e.key==='Enter'&&meet(s)}:{})}>{shown?<Face pic={user.pic}/>:<Piece p={{type:b?'n':'k',color:b?'b':'w'}}/>}</div><div className="identity"><b translate={online&&shown?'no':undefined}>{shown?user.name:online?((side==='b')===b?'You':ready?'Friend':'Waiting for friend'):(b?'Black':'White')}</b><small>{shown?(b?'Black':'White')+' · '+user.elo+(online&&s===side?' · You':''):active?'To move':'Local player'}</small></div><div className="captured">{hist.filter(m=>m.color===(b?'b':'w')&&m.captured).map((m,i)=><Piece key={i} p={{type:m.captured,color:b?'w':'b'}}/>)}</div><span className={'clock '+(time&&left(s)<=10000?'low':'')}><Clock3 size={17}/>{format(left(s))}</span></div>
  }
  function copy(link){let v=link?location.origin+location.pathname+'#'+room.code:room.code;navigator.clipboard.writeText(v).then(()=>toastMsg(link?'Invite link copied':'Code copied'),()=>prompt('Copy invitation',v))}
- const reset=()=>online?replace({...empty,epoch:Date.now()}):fresh(seconds)
+ const reset=()=>replace({...empty,epoch:Date.now()})
  const boardTiles=useMemo(()=>(
  <div className={'board'+(burst?' rumble':'')+(analyze?' lively':'')}>{Array.from({length:64},(_,i)=>{
  let x=i%8,y=i>>3,sq='abcdefgh'[black?7-x:x]+(black?y+1:8-y),p=chess.get(sq),dest=previous?.to===sq,valid=legal.some(m=>m.to===sq)
@@ -343,21 +331,21 @@ export default function Game({account,elo,username,signOut,send,trio}){
  <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button title="Sound" aria-pressed={audio} onClick={flipSound}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Card stats" onClick={()=>show('stats')}><ChartColumn/></button><button title="Settings" onClick={()=>openHub('style')}><Settings/></button></header>
  {lastGame&&!online&&<button className="primary comeBack" onClick={()=>/^[A-F0-9]{8}$/.test(lastGame)?request('poll',{},lastGame):open3({code:lastGame})}><Swords/>Back to your game</button>}
  {online&&!over&&room.draw&&room.draw!==side&&<DrawOffer name={pair[room.draw]?.name} busy={busy} answer={yes=>request('draw',{yes})}/>}
- {!online&&<div className="setup"><button onClick={()=>openHub('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>{setShelf('board');show('locker')}}><Package/>Locker</button><button onClick={()=>show('time')}><Clock3/>{seconds?format(seconds*1000):'Untimed'}</button></div>}
- <main className={withBar?'':'plain'}><section>{player(!black)}
+ {!online&&<div className="setup"><button onClick={()=>openHub('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>{setShelf('board');show('locker')}}><Package/>Locker</button></div>}
+ <main className={(withBar?'':'plain')+(online?'':' lounge')}><section>{online&&player(!black)}
  <div className="wrap">{withBar&&<Evaluation chess={chess} black={black}/>}
  {boardTiles}
  {analyze&&previous&&cursor===null&&!result&&<Trail key={pos} move={previous} black={black}/>}
  {analyze&&scene?.grade&&previous&&cursor===null&&!result&&<Reaction key={scene.id} move={previous} black={black} scene={scene} marks={marks}/>}
- {burst&&<KingBurst square={burst.square} color={burst.color} black={black}/>}</div>{player(black)}</section>
+ {burst&&<KingBurst square={burst.square} color={burst.color} black={black}/>}</div>{online&&player(black)}</section>
  <aside><article className="lobby"><Castle/><div className="intro"><small><Swords size={16}/> {online?'NORMAL LOBBY':'MULTIPLAYER'}</small><h1>{online?'Lobby '+room.code:'Play with friends'}</h1></div>
  {online?<><button className="primary" onClick={()=>copy(true)}><Link2/>Copy invite link</button><button onClick={()=>copy(false)}><Copy/>Copy code</button></>:<><button className="primary" onClick={()=>show('create')} disabled={busy}><Plus/>Create lobby</button><button onClick={()=>show('join')}><Users/>Join lobby</button></>}</article>
- <article className="history"><h2><History/>Move history<button title="Move ratings" onClick={()=>show('ratings')}><Info/></button></h2>
+ {online&&<article className="history"><h2><History/>Move history<button title="Move ratings" onClick={()=>show('ratings')}><Info/></button></h2>
  <div ref={log} className="log">{!n?<div className="blank"><Swords size={37}/><b>{online&&!ready?'Waiting for a friend':'No moves yet'}</b><span>{online&&!ready?'Share your invite link to start.':'White makes the first move.'}</span></div>:Array.from({length:Math.ceil(n/2)},(_,i)=><div className="row" key={i}>{i+1}.{[2*i,2*i+1].map(j=>{let g=grades[j]?.grade;return moves[j]&&<button key={j} title={grades[j]?.detail} className={j===pos-1?'current':''} onClick={()=>visit(j+1)}>{moves[j]} {withRatings&&<small className="rated" style={{color:colors[g]}}>{g&&<Mark grade={g} marks={marks}/> } {grades[j]?.missed?'Missed Chance · '+grades[j].missed:g||'…'}</small>}{withRatings&&grades[j]?.extra?.filter(v=>v!=='Best'||['Bad','Terrible','Slight Inaccuracy','Blunder','Worst'].includes(g)).map(v=><small key={v} style={{color:colors[v]}}>{v==='Best'&&<Mark grade={v} marks={marks}/>}{v}</small>)}</button>})}</div>)}</div>
- <nav>{[ChevronsLeft,ChevronLeft,ChevronRight,ChevronsRight].map((I,i)=><button key={i} title={['Start','Previous','Next','Latest'][i]} disabled={i<2?!pos:pos===n} onClick={()=>visit([0,pos-1,pos+1,n][i])}><I/></button>)}</nav></article>
- <footer>{online&&over&&<Rematch mine={!!room.again?.includes(side)} theirs={room.again?.replace(side,'').length||0} busy={busy} ask={()=>request('rematch')}/>}{online&&ready&&!result&&cursor===null&&<DrawButton offered={room.draw===side} busy={busy} ask={()=>request('draw',{yes:true})}/>}{!online&&!result&&cursor===null&&<button className="resign" onClick={()=>show('resign')}><Flag/>Resign</button>}<button title="Flip board" onClick={()=>flip(!rev)}><RotateCw/>Flip</button><button className={online&&ready&&!result&&cursor===null?'resign':''} onClick={()=>cursor!==null?visit(n):show(online?(ready&&!result?'resign':'leave'):'reset')}>{online?<Flag/>:<RefreshCw/>}{cursor!==null?'Live':online?(ready&&!result?'Resign':'Leave'):'New game'}</button></footer>
+ <nav>{[ChevronsLeft,ChevronLeft,ChevronRight,ChevronsRight].map((I,i)=><button key={i} title={['Start','Previous','Next','Latest'][i]} disabled={i<2?!pos:pos===n} onClick={()=>visit([0,pos-1,pos+1,n][i])}><I/></button>)}</nav></article>}
+ {online&&<footer>{online&&over&&<Rematch mine={!!room.again?.includes(side)} theirs={room.again?.replace(side,'').length||0} busy={busy} ask={()=>request('rematch')}/>}{online&&ready&&!result&&cursor===null&&<DrawButton offered={room.draw===side} busy={busy} ask={()=>request('draw',{yes:true})}/>}<button title="Flip board" onClick={()=>flip(!rev)}><RotateCw/>Flip</button><button className={online&&ready&&!result&&cursor===null?'resign':''} onClick={()=>cursor!==null?visit(n):show(online?(ready&&!result?'resign':'leave'):'')}>{online?<Flag/>:<RefreshCw/>}{cursor!==null?'Live':online?(ready&&!result?'Resign':'Leave'):'New game'}</button></footer>}
  </aside></main>
- {!burst&&!ending&&(msg||offline||result||cursor!==null)&&<button className="toast" onClick={()=>cursor!==null?visit(n):result?show(online?'leave':'reset'):say('')}>{msg||(offline?'Reconnecting…':result||'Reviewing • Return to game')}</button>}
+ {!burst&&!ending&&(msg||offline||result||cursor!==null)&&<button className="toast" onClick={()=>cursor!==null?visit(n):result?show('leave'):say('')}>{msg||(offline?'Reconnecting…':result||'Reviewing • Return to game')}</button>}
  {hub&&<Hub key={hub} tab={hub} send={send} bank={bank} self={{name:profile.name,pic:profile.pic}} save={keepProfile} locker={kind=>{openHub('');setShelf(kind);show('locker')}} sound={<button className="pref" aria-pressed={audio} onClick={flipSound}>Sound<span>{audio?'On':'Off'}</span></button>} game={<> {(analyze||cheats)&&<>{[['Stockfish 19 eval bar',bar,showBar],['Move ratings',labels,showLabels],['Meme cutscenes',movies,toggle]].filter(([label])=>label==='Stockfish 19 eval bar'?cheats:analyze).map(([label,value,change])=><button className="pref" key={label} aria-pressed={value} onClick={()=>{if(label==='Meme cutscenes')localStorage.movies=value?'off':'on';change(!value)}}>{label}<span>{value?'On':'Off'}</span></button>)}<p className="hint">These switches only affect your screen.</p></>}
  <div className="pref langRow"><b>Language</b><span translate="no">{[['en','English'],['ru','Русский']].map(([k,n])=><button key={k} aria-pressed={lang()===k} onClick={()=>lang()!==k&&setLang(k)}>{n}</button>)}</span></div>
  <Speed/>
@@ -369,14 +357,12 @@ export default function Game({account,elo,username,signOut,send,trio}){
  {modal==='stats'&&<Stats close={()=>show('')}/>}
  {modal==='locker'&&<Locker start={shelf} close={()=>show('')} bank={bank}/>}
  {modal&&modal!=='stats'&&modal!=='locker'&&<div className="overlay" onClick={()=>show('')}><article onClick={e=>e.stopPropagation()}><button title="Close" className="close" onClick={()=>show('')}><X/></button>
- <h2>{{time:'Time control',cinema:'Cutscene theater',ratings:'Move ratings',join:'Join lobby',promotion:'Promote pawn',reset:'New local game?',resign:'Resign game?',leave:'Leave lobby?',create:'Create lobby'}[modal]}</h2>
- {modal==='create'?<Lobby local={startLocal} seconds={seconds} busy={busy} replacing={!!(n||time)} error={msg} create={settings=>settings.trio?host3(settings):request('create',settings)}/>:modal==='time'?<><p>Choose a clock for your next local game or online lobby.</p><div className="times">{[0,10,30,60,180,300,600].map(t=><button key={t} aria-pressed={seconds===t} onClick={()=>limit(t)}>{t?format(t*1000):'Untimed'}</button>)}</div>
- <button className="primary" onClick={()=>n||time?show('reset'):fresh(seconds)}>Start local game</button>
- <button onClick={()=>{show('create')}}>Create lobby</button><button onClick={()=>show('')}>Done</button></>:
- modal==='join'?<form onSubmit={e=>{e.preventDefault();const id=code.trim().split(/#|[?&]lobby=/).at(-1).toUpperCase();if(/^T[A-F0-9]{7}$/.test(id))open3({code:id});else request('join',{},id)}}><p>{n?'Joining replaces the local game. ':''}Enter a lobby code or invite link.</p><input autoFocus placeholder="Lobby code" value={code} onChange={e=>input(e.target.value)}/><button className="primary" disabled={busy||!code.trim()}>Join lobby</button></form>:
+ <h2>{{cinema:'Cutscene theater',ratings:'Move ratings',join:'Join lobby',promotion:'Promote pawn',resign:'Resign game?',leave:'Leave lobby?',create:'Create lobby'}[modal]}</h2>
+ {modal==='create'?<Lobby local={startBot} seconds={seconds} busy={busy} error={msg} create={settings=>settings.trio?host3(settings):request('create',settings)}/>:
+ modal==='join'?<form onSubmit={e=>{e.preventDefault();const id=code.trim().split(/#|[?&]lobby=/).at(-1).toUpperCase();if(/^T[A-F0-9]{7}$/.test(id))open3({code:id});else request('join',{},id)}}><p>Enter a lobby code or invite link.</p><input autoFocus placeholder="Lobby code" value={code} onChange={e=>input(e.target.value)}/><button className="primary" disabled={busy||!code.trim()}>Join lobby</button></form>:
  modal==='ratings'?<><p>Enable move ratings in Create lobby to see feedback after each move. Stockfish 19 Lite compares all legal moves in a short search. The deeper evaluation bar can disagree. Positive bar scores favor White. A missed mate or a dropped piece takes priority over Worst. Hover over a move for its engine rank.</p><a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener" style={{color:'#cbb2ff'}}>Stockfish source · GPL v3</a>{Object.keys(colors).map((g,i)=><p key={g}><b style={{color:colors[g]}}><Mark grade={g} marks={marks}/> {g}</b> · {guide[g][2]}</p>)}</>:
  modal==='cinema'?<><button onClick={()=>finale('b')}>RESIGNATION</button><button onClick={()=>finale(null)}>STALEMATE</button>{[['MISSED CHANCE!','k','Missed Chance'],['THAT HURT.','p','Terrible'],['WHAT A MOVE!','p','Great'],['SAC THE BISHOP!','b','Brilliant'],['SAC THE ROOK!','r','Brilliant'],['SAC THE QUEEN!','q','Brilliant'],['SAC THE KNIGHT!','n','Brilliant'],['OH NO. MY PIECE!','b','Blunder'],['WONDERFUL!','q','Wonderful'],['DOUBLE TROUBLE!','n','Fork'],['WORST MOVE!','p','Worst'],['CHECKMATE!','k','Checkmate']].map(([text,type,tag])=><button key={text} onClick={()=>cine(text,{type,color:'w'},colors[tag]||'#ffdb89',tag+' '+(marks[tag]||''))}>{text}</button>)}</>:modal==='promotion'?<nav>{['q','r','b','n'].map(t=><button key={t} title={names[t]} onClick={()=>move(promotion.from,promotion.to,t)}><Piece p={{type:t,color:turn}}/></button>)}</nav>:
- <><p>{modal==='resign'?(online?'Your friend wins this game.':(turn==='w'?'White':'Black')+' resigns and the other side wins.'):online?'Return to local play.':'This will replace your current game.'}</p><button className="primary" disabled={busy} onClick={()=>{show('');if(modal==='resign'&&!online){pick('');set({...room,clock:time?{...time,[turn]:remaining,start:0}:null,end:(turn==='w'?'Black':'White')+' wins by resignation'})}else if(modal==='resign')request(modal);else reset()}}>Confirm</button></>}
+ <><p>{modal==='resign'?'Your friend wins this game.':'You go back to the main screen.'}</p><button className="primary" disabled={busy} onClick={()=>{show('');if(modal==='resign'&&!online){pick('');set({...room,clock:time?{...time,[turn]:remaining,start:0}:null,end:(turn==='w'?'Black':'White')+' wins by resignation'})}else if(modal==='resign')request(modal);else reset()}}>Confirm</button></>}
  </article></div>}
  {startIn>0&&!duel&&<div className="toast count">Starts in {Math.ceil(startIn/1000)}</div>}
  {ending&&<Finale ending={ending} close={()=>finish(null)}/>}

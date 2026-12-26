@@ -1,4 +1,3 @@
-import Arcana from './Arcana'
 import Guard from './Guard'
 import Bot from './Bot'
 import {useEffect,useState} from 'react'
@@ -62,11 +61,11 @@ function App(){
  {create&&<label>Confirm password<div><LockKeyhole/><input type={reveal?'text':'password'} name="confirm" required placeholder="Repeat password" autoComplete="new-password"/></div></label>}
  {message&&<div className="authError" role="alert">{message}</div>}
  <button className="primary" disabled={pending}>{pending?'Please wait…':create?'Create account':'Log in'}</button>
- </form><button onClick={()=>location.assign("?arcana")}>✦ Arcana · Local card duel</button>
- <button onClick={()=>location.assign("?arcana&bot=2")}>✦ Arcana · Play vs computer</button>
+ </form>
+ <button onClick={()=>location.assign("?bot=2")}>✦ Arcana · Play vs computer</button>
  <button className="switchLogin langPick" type="button" translate="no" onClick={()=>setLang(lang()==='ru'?'en':'ru')}>{lang()==='ru'?'English':'Русский'}</button>
  <button className="switchLogin" type="button" disabled={pending} onClick={()=>{signup(!create);show(false);alert('')}}>{create?'Already registered? Log in':'Create an account'}</button>
  {create&&<small>Use a nickname and a unique password. There is no email recovery.</small>}</div>
  </article></main></>
 }
-createRoot(document.getElementById('root')).render(<Guard>{new URLSearchParams(location.search).has("arcana")?new URLSearchParams(location.search).has("bot")?<Bot/>:<Arcana/>:<App/>}</Guard>)
+createRoot(document.getElementById('root')).render(<Guard>{new URLSearchParams(location.search).has("bot")?<Bot/>:<App/>}</Guard>)

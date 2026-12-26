@@ -66,7 +66,7 @@ function answer(a,side,yes){
  const deal=a.offer?.[side];if(!deal)return 'No rule to answer'
  a.offer={...a.offer,[side]:undefined};if(!yes)return
  a.rule={...a.rule,[side]:{...deal,left:SPAN,seed:Math.floor(Math.random()*1e6)}}
- const dark=under(a.rule[side],BLIND);if(dark)dark.turns=2
+ const dark=under(a.rule[side],BLIND);if(dark)Object.assign(dark,{turns:2,fresh:true})
  const show=under(a.rule[side],OPENED);if(show){show.slot=Math.floor(Math.random()*5);a.rule[side].slot=show.slot}
  const hot=under(deal,POTATO);if(hot&&a.board[hot.square]?.[0]===side)a.bombs=[...(a.bombs||[]),{square:hot.square,fuse:2,by:side,potato:true}]
  earn(a,side,payOf(deal,a.hands[side].length));if(under(deal,CHESS)){a.hands[side]=[];delete a.full}
@@ -186,7 +186,7 @@ function pass(a,side){
   const fee=Math.min(a.coins?.[side]||0,dues(a,side));if(fee){earn(a,side,-fee);a.toll={n:++a.n,side,fee}}
   const bet=a.bets?.[side]?.active;if(bet&&--bet.left<=0){if(bet.kind==='clean'&&bet.done)settle(a,side,!bet.lost);else settle(a,side,false)}
   a.turns={...a.turns,[side]:(a.turns?.[side]||0)+1};a.spins={...a.spins,[side]:0};a.offer={...a.offer,[side]:undefined}
-  {const b=under(a.rule?.[side],BLIND);if(b&&--b.turns<=0){const {also,...first}=a.rule[side];a.rule={...a.rule,[side]:first.id!==BLIND?first:also?{...also,left:first.left,seed:first.seed}:undefined}}}
+  {const b=under(a.rule?.[side],BLIND);if(b?.fresh)delete b.fresh;else if(b&&--b.turns<=0){const {also,...first}=a.rule[side];a.rule={...a.rule,[side]:first.id!==BLIND?first:also?{...also,left:first.left,seed:first.seed}:undefined}}}
   if(a.rule?.[side]&&--a.rule[side].left<=0)a.rule={...a.rule,[side]:undefined}
  }
  for(const b of a.bombs||[]){if(b.potato){if(b.by===side)b.fuse=b.moved?2:b.fuse-1}else if((b.of&&a.alive.includes(b.of)?b.of:a.alive.includes(b.by)?b.by:side)===side)b.fuse--;delete b.moved}
@@ -234,7 +234,7 @@ function nope(a,side){
 const spooked=(a,g)=>{a.ghosts=a.ghosts.filter(v=>v!==g);event(a,GHOST,g.side,{bump:g.square})}
 // What a player sees: no hidden pawns of the others.
 // Whoever agreed to be blind sees the table as he left it, until he has made his own move.
-const dim=(a,side)=>a.turn===side&&!!under(a.rule?.[side],BLIND)&&!!a.prior?.[side]&&!a.clear?.[side]
+const dim=(a,side)=>a.turn===side&&!!under(a.rule?.[side],BLIND)&&!under(a.rule[side],BLIND).fresh&&!!a.prior?.[side]&&!a.clear?.[side]
 const glimpse=(a,side)=>{if(dim(a,side)){const old=a.prior[side],board={...old.board};for(const g of old.ghosts||[])if(g.side!==side)delete board[g.square];return {...a,board,decoys:old.decoys,duds:undefined}}const hidden=(a.ghosts||[]).filter(g=>g.side!==side);if(!hidden.length)return a;const board={...a.board};hidden.forEach(g=>delete board[g.square]);return {...a,board}}
 export function play(a,side,body){
  const dark=!a.end&&dim(a,side),error=attempt(a,side,body)

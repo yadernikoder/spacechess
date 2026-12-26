@@ -108,7 +108,7 @@ function expose(a){
 }
 // The table as one side may know it. A ghost pawn is simply missing from the enemy's board.
 // Who agreed to be blind sees the table as it was before the enemy's last move, until he has made his own.
-const dim=(a,side)=>!!under(a.rule?.[side],BLIND)&&turnOf(a)===side&&a.prior?.side===foeOf(side)&&!a.clear
+const dim=(a,side)=>!!under(a.rule?.[side],BLIND)&&!under(a.rule[side],BLIND).fresh&&turnOf(a)===side&&a.prior?.side===foeOf(side)&&!a.clear
 export function glimpse(a,side){
  const dark=dim(a,side),fen=dark?passed(load(a.prior.fen)).fen():a.fen,ghost=dark?a.prior.ghost:a.ghost
  if(!ghost||ghost.side===side)return fen
@@ -300,7 +300,7 @@ function answer(s,side,yes){
  if(under(deal,CHESS)){a.hands[side]=[];a.discard=false}
  const bomb=under(a.rule[side],POTATO);if(bomb)bomb.fuse=2
  // Nobody can stay in the dark for long.
- const dark=under(a.rule[side],BLIND);if(dark)dark.turns=2
+ const dark=under(a.rule[side],BLIND);if(dark)Object.assign(dark,{turns:2,fresh:true})
  spin(a,side)
  for(let i=0;i<giftOf(deal);i++)bonus(a,side)
  if(!a.discard)finish(s,at(a))
@@ -396,7 +396,7 @@ function handOver(s,side,next){
  a.moved={w:0,b:0,...a.moved};a.moved[side]++
  visit(a)
  a.offer={...a.offer,[side]:undefined}
- {const b=under(a.rule?.[side],BLIND);if(b&&--b.turns<=0)drop(a,side,BLIND)}
+ {const b=under(a.rule?.[side],BLIND);if(b?.fresh)delete b.fresh;else if(b&&--b.turns<=0)drop(a,side,BLIND)}
  if(a.rule?.[side]&&--a.rule[side].left<=0)delete a.rule[side]
  const turns=a.moved[opponent]
  if(turns&&turns%SPAN===0&&a.offered?.[opponent]!==turns){a.offered={...a.offered,[opponent]:turns};a.offer={...a.offer,[opponent]:propose(a,opponent)}}
