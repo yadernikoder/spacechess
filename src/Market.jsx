@@ -17,9 +17,9 @@ export function Patience({ends}){
  return <div className={'fuse patience'+(hot?' hot':'')} role="timer" aria-label={secs+' seconds left'} style={{'--left':left/HAGGLE}}><div><i/></div><b key={hot?secs:0}>{secs}</b></div>
 }
 // The dealer takes the middle of the table and everything waits. Both players see the same three cards.
-export default function Market({market,ends,seats,buyer,choose,busy,buy,burn,leave,spots,leaving}){
- const [turned,flip]=useState(null),[want,pick]=useState(null),box=useRef(),held=useRef(0)
- const me=seats.find(p=>p.color===buyer),out=!!market.out[buyer],stuffed=me.hand?.length>=5
+export default function Market({market,ends,seats,buyer,choose,busy,buy,swap,burn,leave,spots,leaving}){
+ const [turned,flip]=useState(null),aside=market.cards.findIndex(c=>c.held&&c.sold===buyer),want=aside<0?null:aside,box=useRef(),held=useRef(0)
+ const me=seats.find(p=>p.color===buyer),out=!!market.out[buyer]
  useLayoutEffect(()=>{
   box.current.focus({preventScroll:true});voice(19)
   if(calm())return
@@ -28,22 +28,19 @@ export default function Market({market,ends,seats,buyer,choose,busy,buy,burn,lea
   q('.cloth').animate([{clipPath:'inset(0 50% 0 50%)'},{clipPath:'inset(-40px -40px -40px -40px)'}],{duration:420,delay:180,fill:'backwards',easing:'ease-out'})
   box.current.querySelectorAll('.ware').forEach((el,i)=>{el.animate([{transform:`translate(${(1-i)*110}px,-120px) rotate(${(i-1)*-40+200}deg) scale(.3)`,opacity:0},{transform:'none',opacity:1}],{duration:440,delay:640+i*190,fill:'backwards',easing:'cubic-bezier(.2,1.2,.4,1)'});sfx('flip',660+i*190,1.05+i*.1)})
  },[])
- useEffect(()=>{pick(null)},[buyer,market.cards.map(c=>c.sold).join()])
- useEffect(()=>{const k=e=>{if(e.key==='Escape')pick(null)};addEventListener('keydown',k);return ()=>removeEventListener('keydown',k)},[])
  // Remember where the wares lie, so that a sold one can be carried off from there.
  useLayoutEffect(()=>{spots.current=[...box.current.querySelectorAll('.ware')].map(el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})})
  const hold=(i,c)=>e=>{if(e.pointerType==='mouse')return;clearTimeout(held.current);held.current=setTimeout(()=>{if(c.id>=0)flip(v=>v===i?null:i);held.current=-1},430)}
- const take=i=>{if(stuffed){sfx('flip');pick(v=>v===i?null:i)}else buy(i)}
  return <div className={'bazaar'+(leaving?' leaving':'')} ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Black market"><div className="bazaarIn">
   <Dealer/><div className="cloth"><Patience ends={ends}/>
   <div className="wares">{market.cards.map((c,i)=>{
-   const poor=me.coins<c.price,off=!!c.sold||poor||out||busy||leaving||me.banned
+   const poor=me.coins<c.price,off=!!c.sold||want!=null||poor||out||busy||leaving||me.banned
    return <div className="wareSpot" key={i}><button className={'ware'+(c.sold?' sold':'')+(turned===i?' read':'')+(want===i?' wanted':'')} aria-disabled={off} aria-label={label(c.id)+', '+c.price+' bishoops'+(c.sold?', sold':'')+(turned===i?'. '+(deck[c.id]?.[3]||''):'')}
     onPointerDown={hold(i,c)} onPointerUp={()=>{if(held.current!==-1)clearTimeout(held.current)}} onContextMenu={e=>{e.preventDefault();if(held.current===-1||c.sold||c.id<0)return;sfx('flip',0,.85);flip(v=>v===i?null:i)}}
-    onClick={()=>{if(held.current===-1){held.current=0;return}if(!off)take(i)}}>
+    onClick={()=>{if(held.current===-1){held.current=0;return}if(!off)buy(i)}}>
     {c.id<0?<div className="cFlip mystery"><Back/><b>?</b></div>:<div className="cFlip"><Face id={c.id} color={buyer}/><Reverse id={c.id} color={buyer}/></div>}{c.sold?<em>{c.burned?'BURNED':seats.find(p=>p.color===c.sold)?.mine?'YOURS':'SOLD'}</em>:<span className={'tag'+(poor?' poor':'')}><Money n={c.price}/></span>}</button>
-    {c.sold===buyer&&!c.burned&&!out&&!leaving&&<button className="burnIt" aria-label={'Burn '+label(c.id)+' for '+CASH+' bishoops'} disabled={busy} onClick={()=>burn(i)}><Flame/>+{CASH}</button>}</div>})}</div>
-  {want!=null&&!out&&<div className="swapRow" role="group" aria-label="Swap a card">{[...me.hand,market.cards[want].id].map((id,i,all)=><button key={i} className={'toss'+(i===all.length-1?' fresh':'')} aria-label={'Burn '+label(id)} onClick={()=>{buy(want,i);pick(null)}}>{id<0?<div className="cFlip mystery"><Back/><b>?</b></div>:<Face id={id} color={buyer}/>}<b><Flame/></b></button>)}</div>}
+    {c.sold===buyer&&!c.burned&&!c.held&&!out&&!leaving&&<button className="burnIt" aria-label={'Burn '+label(c.id)+' for '+CASH+' bishoops'} disabled={busy} onClick={()=>burn(i)}><Flame/>+{CASH}</button>}</div>})}</div>
+  {want!=null&&!out&&<div className="swapRow" role="group" aria-label="Swap a card">{[...me.hand,market.cards[want].id].map((id,i,all)=><button key={i} className={'toss'+(i===all.length-1?' fresh':'')} aria-label={'Burn '+label(id)} disabled={busy} onClick={()=>swap(want,i)}>{id<0?<div className="cFlip mystery"><Back/><b>?</b></div>:<Face id={id} color={buyer}/>}<b><Flame/></b></button>)}</div>}
   <div className="bidders">{seats.map(p=>{const gone=!!market.out[p.color],act=p.mine
    return <div key={p.color} className={'bidder'+(gone?' gone':'')+(p.color===buyer?' on':'')} onClick={act&&p.color!==buyer?()=>{sfx('flip',0,1.2);choose(p.color)}:undefined}><strong>{p.name}</strong>{p.coins!=null&&<Money n={p.coins}/>}{gone?<em>OUT</em>:act?<button className="imOut" disabled={busy||leaving} onClick={e=>{e.stopPropagation();sfx('page',0,1.4);leave(p.color)}}>I’m out</button>:<i className="mulling" aria-label="Deciding"><u/><u/><u/></i>}</div>})}</div>
   </div></div></div>

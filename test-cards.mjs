@@ -36,7 +36,7 @@ import {castable,load,situation,canPlay,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN} from
 import {initial,playArc,publicArc,context} from './server/arcana.mjs'
 const pairUp=(C,board,id,ctx,a=C.aims(board,id,ctx)[0])=>{return a?[a,C.aims(board,id,ctx,a)[C.spans(id)?0:1]]:[]}
 const table=(fen,w=[],b=[],timed)=>{const s={arc:{...initial(timed),hands:{w,b}},moves:[]};if(fen)s.arc.fen=fen;return s}
-const {house:HOUSE}=await import('./server/arcana.mjs');HOUSE.judge=false;HOUSE.lots=0;HOUSE.shop=false
+const {house:HOUSE}=await import('./server/arcana.mjs');HOUSE.judge=HOUSE.strip=false;HOUSE.lots=0;HOUSE.shop=false
 ;(await import('./server/arcana.mjs')).house.dark=false
 const shoo=s=>{const m=s.arc.market;if(m)for(const c of ['w','b'])if(s.arc.market)playArc(s,c,{out:true,market:m.n})}
 const go=(s,side,from,to,slots=[])=>playArc(s,side,{slots,move:{from,to}})
@@ -411,7 +411,13 @@ console.log('Random starts passed')
  // Everything else waits
  assert.equal(go(s,'w','e2','e4'),'The dealer is here');assert(playArc(s,'w',{reroll:0}));assert(playArc(s,'w',{bet:0,stake:5}))
  assert(playArc(s,'b',{buy:0,market:99}));ok(playArc(s,'b',{buy:0,market:n}));assert.deepEqual(s.arc.hands.b,[m.cards[0].id]);assert.equal(s.arc.coins.b,200-m.cards[0].price);assert.equal(playArc(s,'w',{buy:0,market:n}),'Already sold')
- s.arc.hands.w=[1,2,3,4,5];assert.equal(playArc(s,'w',{buy:1,market:n}),'Choose a card to swap');assert(playArc(s,'w',{buy:1,market:n,swap:7}));ok(playArc(s,'w',{buy:1,market:n,swap:2}));assert.deepEqual(s.arc.hands.w,[1,2,4,5,m.cards[1].id]);assert.equal(s.arc.coins.w,200-m.cards[1].price+10,'the swapped card pays');assert.equal(V(s,'b').market.cards[1].sold,'w')
+ s.arc.hands.w=[1,2,3,4,5];{// The first click takes it off the table, then he picks what goes. Nobody can snatch it meanwhile, and closing time keeps it for him
+  const t=structuredClone(s);ok(playArc(t,'w',{buy:1,market:n}));assert.deepEqual(t.arc.hands.w,[1,2,3,4,5]);assert.equal(t.arc.coins.w,200-m.cards[1].price);assert.equal(playArc(t,'b',{buy:1,market:n}),'Already sold');assert(playArc(t,'w',{buy:2,market:n}));assert(playArc(t,'w',{swap:6,market:n}))
+  const u=structuredClone(t),x=structuredClone(t);ok(playArc(t,'w',{swap:2,market:n}));assert.deepEqual(t.arc.hands.w,[1,2,4,5,m.cards[1].id]);assert.equal(t.arc.coins.w,210-m.cards[1].price);assert(playArc(t,'w',{swap:2,market:n}))
+  ok(playArc(u,'w',{swap:5,market:n}));assert.deepEqual(u.arc.hands.w,[1,2,3,4,5]);assert(u.arc.market.cards[1].burned)
+  ok(playArc(x,'w',{out:true,market:n}));ok(playArc(x,'b',{out:true,market:n}));assert(!x.arc.market);assert.equal(V(x,'w').drawn,m.cards[1].id);ok(playArc(x,'w',{place:0}));assert.equal(x.arc.hands.w[0],m.cards[1].id)
+ }
+ assert(playArc(s,'w',{buy:1,market:n,swap:7}));ok(playArc(s,'w',{buy:1,market:n,swap:2}));assert.deepEqual(s.arc.hands.w,[1,2,4,5,m.cards[1].id]);assert.equal(s.arc.coins.w,200-m.cards[1].price+10,'the swapped card pays');assert.equal(V(s,'b').market.cards[1].sold,'w')
  s.arc.coins.w=0;s.arc.hands.w=[];assert.equal(playArc(s,'w',{buy:2,market:n}),'Not enough bishoops');ok(playArc(s,'w',{out:true,market:n}));rich();assert.equal(playArc(s,'w',{buy:2,market:n}),'You are out');assert(s.arc.market)
  s.arc.undo={color:'b',id:1,slots:[0],arc:{}};ok(playArc(s,'b',{out:true,market:n}));assert(!s.arc.market);assert(!s.arc.undo,'sales are final');assert(s.arc.due,'and the fuse burns again');assert.equal(playArc(s,'b',{buy:2,market:n}),'The dealer is gone')
  s.arc.rule={};delete s.arc.due;ok(go(s,'w','e2','e4'))

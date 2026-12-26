@@ -1,13 +1,27 @@
-import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,PEEK,REBORN,SHRINK,DECOY,BOMB,LIGHTNING,WALL,ZOMBIE,castable,PEACE,passed,aims,parts,under,PACIFIST,HUNGRY,DRUNK,POTATO,BAN,CHESS,rollPrice,WORTH as keep,isFake,look} from './cards.mjs'
+import {options,situation,resolve,load,PEEK,PEACE,parts,under,PACIFIST,HUNGRY,DRUNK,POTATO,BAN,CHESS,rollPrice,WORTH as keep,reaches} from './cards.mjs'
 import {tie} from './cards.mjs'
 import {think as ponder} from './cardsman.mjs'
+import {plan} from './plan.mjs'
 import {context,mayRoll,rescue} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
 const any=list=>list[Math.floor(Math.random()*list.length)]
 export const levels={
- 1:{name:'Tadpole',pic:'7',depth:2,ms:80,looks:3,slack:170,daring:.5},
- 2:{name:'Wolf',pic:'1',depth:7,ms:260,looks:8,slack:35,daring:.12},
- 3:{name:'Dragon',pic:'3',depth:15,ms:900,looks:18,slack:0,daring:0}
+ 1:{name:'Tadpole',pic:'7',ms:120,deepest:1,noise:110},
+ 2:{name:'Wolf',pic:'1',ms:450,deepest:7,noise:16},
+ 3:{name:'Dragon',pic:'3',ms:1700,deepest:40,noise:0}
+}
+// The thinking happens beside the page, so nothing on it stutters. Where that is impossible he thinks here, a little shorter.
+let mind,asked=0
+const waiting=new Map()
+function muse(arc,side,want){
+ const here=()=>plan(arc,side,{...want,ms:Math.min(want.ms,260)})
+ if(typeof document==='undefined')return plan(arc,side,want)
+ if(mind===null||typeof Worker==='undefined')return here()
+ const lost=()=>{mind=null;for(const [,w] of waiting)w();waiting.clear()}
+ try{
+  if(!mind){mind=new Worker('./plan-worker.js?v='+(globalThis.__MIND__||0));mind.onerror=lost;mind.onmessage=({data})=>{const w=waiting.get(data.n);waiting.delete(data.n);w?.(data.r)}}
+  return new Promise(done=>{const n=++asked,t=setTimeout(()=>{waiting.delete(n);done(here())},want.ms+4000);waiting.set(n,r=>{clearTimeout(t);done(r||here())});mind.postMessage({n,arc,side,want})})
+ }catch{mind=null;return here()}
 }
 const count=board=>board.board().flat().reduce((n,p)=>p&&p.type!=='k'?n+worth[p.type]*(p.color===board.turn()?1:-1):n,0)
 const gain=(board,m)=>{if(m.swap)return 0;if(m.friendly)return 60-worth[m.captured];const p=board.get(m.victim||m.to)||m.exit&&!m.push&&board.get(m.exit);const q=m.exit&&!m.push&&(m.victim||board.get(m.to))?board.get(m.exit):null;return (p?worth[p.type]:0)+(q?worth[q.type]:0)+(m.promotion?worth[m.promotion]-100:0)}
@@ -68,115 +82,29 @@ export async function think(arc,side,level,fish,blind){
   const i=deals.map((b,i)=>({i,v:((b.arg==='q'?.1:b.arg==='r'?.18:odds[b.kind])||0)*b.pays+Math.random()*.4})).sort((a,b)=>b.v-a.v)[0].i
   return {bet:i,stake:coins>=200?50:coins>=90?25:10}
  }
- const now=situation(board,hand,context(arc,side)),spell=id=>{const i=hand.indexOf(id);return i>=0&&castable(board,[id],now)?i:-1}
- const depth=Math.max(1,blind?Math.ceil(skill.depth/3):skill.depth),ms=blind?skill.ms/3:skill.ms
- const plain=options(board,null,now),caught=now.trapped
+ const now=situation(board,hand,context(arc,side)),plain=options(board,null,now)
  const send=(slots,m)=>({slots,move:{from:m.from,to:m.to,exit:m.exit,promotion:m.promotion}})
- if(caught){
-  // Only a card helps now. The best move with one, or whatever spell does it.
-  const ways=[],walk=slots=>{for(const i of extensions(hand,slots)){if(!slots.length&&isSpell(hand[i])||slots.length>2)continue;const next=[...slots,i];for(const m of options(board,next.map(k=>hand[k]),now))ways.push({slots:next,m,v:-rough(resolve(board,m))-next.length*45});walk(next)}}
-  walk([]);if(ways.length){const o=ways.sort((x,y)=>y.v-x.v)[0];return send(o.slots,o.m)}
-  const o=rescue({arc,moves:[]},side);if(o)return o
- }
- if(now.encore)return send([],plain.map(m=>({m,v:-rough(resolve(board,m))+Math.random()*20})).sort((x,y)=>y.v-x.v)[0].m)
  // The bomb is about to go off: walk it somewhere safe.
  const bomb=under(arc.rule?.[side],POTATO)
  if(bomb?.fuse===1&&Math.random()<(bomb.piece==='p'?.5:.95)){
   const out=plain.filter(m=>m.from===bomb.square).map(m=>({m,v:-rough(resolve(board,m))})).sort((x,y)=>y.v-x.v)[0]
   if(out)return send([],out.m)
  }
- if(spell(TIMER)>=0)return {use:spell(TIMER)}
- if(spell(FAKE)>=0)return {use:spell(FAKE)}
- if(spell(MIRROR)>=0)return {use:spell(MIRROR)}
- for(const id of [FROZEN,GHOST])if(spell(id)>=0&&Math.random()<.7){
-  const list=aims(board,id)
-  // Freeze the most valuable piece, or hide the pawn that has come furthest.
-  const score=s=>id===FROZEN?worth[board.get(s).type]+(board.attackers(s,side).length?250:0):(side==='w'?Number(s[1]):9-Number(s[1]))+Math.random()
-  return {use:spell(id),square:list.sort((a,b)=>score(b)-score(a))[0]}
- }
- for(const id of [LIGHTNING,SHRINK,BOMB])if(spell(id)>=0){
-  const list=aims(board,id,now).filter(s=>!(arc.decoys||[]).some(d=>d.square===s)||Math.random()<.5).sort((a,b)=>worth[board.get(b).type]-worth[board.get(a).type]);if(list.length)return {use:spell(id),square:list[0]}
- }
- if(spell(DECOY)>=0&&Math.random()<.5){const list=aims(board,DECOY,now);if(list.length)return {use:spell(DECOY),square:any(list)}}
- if(spell(ARMOR)>=0){
-  const foe=side==='w'?'b':'w',hit=aims(board,ARMOR,now).filter(s=>board.isAttacked(s,foe)&&worth[board.get(s).type]>=300).sort((a,b)=>worth[board.get(b).type]-worth[board.get(a).type])
-  if(hit.length)return {use:spell(ARMOR),square:hit[0]}
- }
- if(spell(REBORN)>=0){const [q]=aims(board,REBORN,now);if(q&&(board.get(q)||Math.random()<.4))return {use:spell(REBORN),square:q}}
- if(spell(HOLE)>=0){
-  const spots=aims(board,HOLE,now),dig=s=>load(arc.fen,[...board.walls||[],s])
-  const save=board.inCheck()&&spots.find(s=>!dig(s).inCheck())
-  if(save)return {use:spell(HOLE),square:save}
-  // Otherwise the square the enemy would miss the most.
-  if(!board.inCheck()&&Math.random()<.35){const list=spots.map(s=>({s,n:passed(dig(s)).moves().length-dig(s).moves().length})).sort((a,b)=>a.n-b.n);return {use:spell(HOLE),square:list[Math.floor(Math.random()*3)]?.s||spots[0]}}
- }
- if(spell(ZOMBIE)>=0&&Math.random()<.5){const list=aims(board,ZOMBIE,now).sort((a,b)=>Math.abs(worth[board.get(a).type]-320)-Math.abs(worth[board.get(b).type]-320)||Math.random()-.5);if(list.length)return {use:spell(ZOMBIE),square:list[0]}}
- if(spell(WALL)>=0){
-  const shut=(a,b)=>load(arc.fen,[...board.walls||[],a,b]),pairs=aims(board,WALL,now).flatMap(a=>aims(board,WALL,now,a).filter(b=>a<b).map(b=>[a,b])),save=board.inCheck()&&pairs.find(p=>!shut(...p).inCheck())
-  if(save)return {use:spell(WALL),squares:save}
-  if(!board.inCheck()&&pairs.length&&Math.random()<.3)return {use:spell(WALL),squares:any(pairs)}
- }
- if(spell(PORTAL)>=0&&Math.random()<.35){
-  // One end within reach of his own pieces, the other deep in the enemy's half.
-  const spots=aims(board,PORTAL,now),reach=new Set(plain.map(m=>m.to)),near=spots.filter(s=>reach.has(s)),far=spots.filter(s=>side==='w'?s[1]>'4':s[1]<'5'),a=any(near.length?near:spots),b=a&&any(aims(board,PORTAL,now,a).filter(s=>far.includes(s)))
-  if(a&&b)return {use:spell(PORTAL),squares:[a,b]}
- }
- if(spell(PEEK)>=0)return {use:spell(PEEK),pick:Math.floor(Math.random()*arc.hands[side==='w'?'b':'w'].length)}
- for(const id of [YOINK,SABOTAGE])if(spell(id)>=0){
-  // With hidden hands he has to guess.
+ const ms=blind?skill.ms/3:skill.ms
+ // On an ordinary board the big engine may suggest a move. Cardsman weighs it against every card.
+ const usual=level>2&&!now.free&&!now.trapped&&!now.encore&&!now.law&&plain.length&&!board.wrap&&!board.walls?.length&&!arc.portals?.length&&!arc.zombies?.length&&!arc.mod&&readable(board)
+ const [r,tip]=await Promise.all([muse(arc,side,{ms,deepest:skill.deepest,margin:skill.noise*2}),usual?fish.ask(bare(board).fen(),14,Math.min(ms,900)):null])
+ const list=r.list;if(!list.length)return rescue({arc,moves:[]},side)||null
+ // A little human, but only among moves whose worth is really known.
+ let best=skill.noise&&list[0].v<25000?list.slice(0,24).map(p=>({p,v:p.v+(Math.random()-.5)*2*skill.noise})).sort((x,y)=>y.v-x.v)[0].p:list[0]
+ if(tip?.move&&best.plain){const p=list.find(p=>p.plain&&!p.body.move.exit&&p.body.move.from+p.body.move.to+(p.body.move.promotion||'')===tip.move);if(p&&p.v>best.v-45)best=p}
+ // Nothing he has saves him by force.
+ if(now.trapped&&best.v<-20000){const o=rescue({arc,moves:[]},side);if(o)return o}
+ const body=best.body
+ if(body.use!=null&&reaches(hand[body.use])){
   const foe=arc.hands[side==='w'?'b':'w'];let pick=Math.floor(Math.random()*foe.length)
-  if(arc.open)foe.forEach((v,i)=>{if(keep[v]>keep[foe[pick]])pick=i})
-  return {use:spell(id),pick}
+  if(arc.open&&hand[body.use]!==PEEK)foe.forEach((v,i)=>{if(keep[v]>keep[foe[pick]])pick=i})
+  return {...body,pick}
  }
- const orders=[]
- const chain=slots=>{for(const i of extensions(hand,slots)){
-  if(isSpell(hand[i]))continue
-  const next=[...slots,i];if(next.length>3)continue
-  for(const m of options(board,next.map(k=>hand[k]),now))orders.push({slots:next,m,quick:gain(board,m)-next.length*30+Math.random()*40})
-  chain(next)
- }}
- chain([])
- let best=null
- if(now.free||!plain.length){
-  // Stockfish refuses a hanging king, so weigh these by hand.
-  for(const m of plain){const after=resolve(board,m),king=after.board().flat().find(p=>p?.type==='k'&&p.color===side)
-   const safe=!after.isAttacked(king.square,after.turn()),v=gain(board,m)+(safe?600:0)-Math.max(0,...after.moves({verbose:true}).filter(r=>r.captured&&r.captured!=='k').map(r=>gain(after,r)))*.7
-   if(!best||v>best.score)best={slots:[],m,score:v}}
- }else{
-  const foe=side==='w'?'b':'w',target=board.board().flat().find(p=>p?.type==='k'&&p.color===foe)
-  // On the second move of a double turn the enemy may still be in check, which Stockfish cannot read.
-  const answer=board.isAttacked(target.square,side)||!readable(board)?null:await fish.ask(bare(board).fen(),depth,ms)
-  let m=answer?.move&&plain.find(x=>!x.exit&&x.from+x.to+(x.promotion||'')===answer.move)
-  let score=answer?.score
-  if(!m){const ranked=plain.map(x=>({x,v:-rough(resolve(board,x))+Math.random()*20})).sort((a,b)=>b.v-a.v);m=ranked[0].x;score=ranked[0].v}
-  // Stockfish does not know that the sides are joined, so his advice is weighed by hand first.
-  if(board.wrap&&answer){const ranked=plain.map(x=>({x,v:-rough(resolve(board,x))+Math.random()*12})).sort((a,b)=>b.v-a.v),his=ranked.find(r=>r.x===m);if(!his||his.v<ranked[0].v-60){m=ranked[0].x;score=ranked[0].v}}
-  if(Math.random()<skill.daring){const pool=plain.filter(x=>-rough(resolve(board,x))>score-260);if(pool.length)m=any(pool)}
-  best={slots:[],m,score}
- }
- // Stockfish cannot see portals, so every trip through one is weighed against its choice.
- if(!now.free){
-  const trips=plain.filter(m=>m.exit).map(m=>({m,quick:gain(board,m)-rough(resolve(board,m))})).sort((a,b)=>b.quick-a.quick).slice(0,level>1?6:3)
-  for(const {m} of trips){
-   const v=-(await judge(resolve(board,m),fish,Math.max(1,Math.ceil(depth*.6)),Math.min(ms,220)))
-   if(!best||v>best.score-skill.slack*.5)best={slots:[],m,score:v}
-  }
- }
- if(best&&spell(REDO)>=0&&!now.free){
-  const old=await judge(load((arc.history.at(-2)||arc.history.at(-1)).fen),fish,depth,ms)
-  if(old-best.score>=(level>1?260:450))return {use:spell(REDO)}
- }
- const golden=spell(GOLDEN)
- orders.sort((a,b)=>b.quick-a.quick)
- let bestCard=null
- for(const o of orders.slice(0,skill.looks)){
-  const after=resolve(board,o.m),v=-(await judge(after,fish,Math.max(1,Math.ceil(depth*.6)),Math.min(ms,220)))-o.slots.length*45
-  if(!bestCard||v>bestCard.score)bestCard={...o,score:v}
- }
- const stake=Math.max(best?.score??-99999,bestCard?.score??-99999)
- if(golden>=0&&(now.trapped||!plain.length||stake<-450))return {use:golden}
- if(spell(REDO)>=0&&(!best||now.free&&!arc.shield))return {use:spell(REDO)}
- if(spell(COIN)>=0&&!board.inCheck()&&best&&Math.abs(best.score)<9000&&(best.score<-180||Math.random()<.14))return {use:spell(COIN)}
- if(bestCard&&(!best||bestCard.score>best.score+25-skill.slack))return send(bestCard.slots,bestCard.m)
- return best?send(best.slots,best.m):null
+ return body
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import {rescue,wrath,WRATH,initial,play,view,eliminate,expire} from './server/trio.mjs'
+import {house,rescue,wrath,WRATH,initial,play,view,eliminate,expire} from './server/trio.mjs'
 import {act,shop} from './server/trio-bot.mjs'
+house.strip=false
 import {SIDES,ALL,moves,plain,aims,usable,canPlay,depth,chooses,kingOf,inCheck,attacked,table,between} from './src/trio.mjs'
 import {deck,extensions,isSpell,aimed,loaded,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,REDO,EQUALS,PASS,CASTLE} from './src/cards.mjs'
 const TRI=await import('./src/trio.mjs'),single=TRI.castable
@@ -58,6 +59,11 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
 }
 {// Lightning: up the column for red, along the row for the two at the sides, never past the first enemy
  const hit=(b,t)=>aims(T(b,{},t),t,38).sort().join();assert.equal(hit({d5:'bn',d8:'gr',e4:'rp',e9:'gb'},'r'),'d5,e9');assert.equal(hit({d5:'rn',g5:'gr',i6:'gn'},'b'),'d5,i6,k2');assert.equal(hit({d5:'rn',g5:'br',i6:'bn'},'g'),'g5,i6,k2')
+}
+{// A full hand at the dealer: bought at once, swapped after
+ const m=()=>({n:5,ends:Date.now()+9000,out:{},cards:[{id:6,price:30},{id:5,price:20}]}),make=()=>{const a=T({},{r:[1,2,3,4,0]});a.coins={r:90,b:90,g:90};a.market=m();return a},say=(a,c,b)=>play(a,c,{...b,market:5})
+ let a=make();ok(say(a,'r',{buy:0}));assert(say(a,'b',{buy:0}));assert.equal(a.hands.r.length,5);ok(say(a,'r',{swap:1}));assert.deepEqual(a.hands.r,[1,3,4,0,6]);assert.equal(a.coins.r,70)
+ a=make();ok(say(a,'r',{buy:0}));for(const c of SIDES)ok(say(a,c,{out:true}));assert(!a.market);assert.equal(view(a,'r').drawn,6)
 }
 {// Choosing an enemy and a card of his
  let a=T({},{r:[YOINK,SABOTAGE,PEEK,FAKE],b:[1,2],g:[3,4]});ok(use(a,YOINK,{pick:{side:'g',slot:1}}));assert.deepEqual(a.hands.g,[3]);assert(a.hands.r.includes(4));assert.equal(view(a,'b').cast.card,undefined);assert.equal(view(a,'g').cast.card,4)

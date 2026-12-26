@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {initial,playArc,publicArc,context,actor,expire,house} from './server/arcana.mjs'
 import * as C from './src/cards.mjs'
-house.judge=false
+house.judge=house.strip=false
 const any=l=>l[Math.floor(Math.random()*l.length)],N=Number(process.env.GAMES)||150,seen={}
 const tick=k=>seen[k]=(seen[k]||0)+1
 {// Lightning flies up the files from his own side: his men are no cover, the enemy's are. Behind a king or a queen it is safe too

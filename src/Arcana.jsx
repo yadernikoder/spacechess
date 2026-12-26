@@ -698,12 +698,18 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  },[visitor?.n])
  const buyer=arc?owner:customer||owner
  const stockHand=()=>arc||buyer===owner?hand:raw.hands[buyer].map(look)
- function deal3(i,swap){
-  const c=stock.current.cards[i];sfx('coins')
-  const p=wares.current[i],gone=swap!=null&&swap===stockHand().length
-  if(p){burst(p.x,p.y,'#ffcf4a',34,280);if(!gone)bought.current={id:c.id,x:p.x,y:p.y}}
-  if(swap!=null){sfx('burn',calm()?0:FLY);sfx('coins',calm()?200:FLY+300,1.15);if(!calm()&&p)conjure(l=>[...l,{key:++counter.current,id:gone?c.id:stockHand()[swap],color:buyer,from:gone?p:{x:p.x,y:Math.min(innerHeight*.72,p.y+230)}}])}
-  const body={buy:i,market:stock.current.n,...(swap!=null?{swap}:{})}
+ // The first click pays and takes it off the table. With a full hand the second one says what goes for it.
+ function deal3(i){
+  const c=stock.current.cards[i],body={buy:i,market:stock.current.n},p=wares.current[i];sfx('coins')
+  if(p){burst(p.x,p.y,'#ffcf4a',34,280);if(stockHand().length<5)bought.current={id:c.id,x:p.x,y:p.y}}
+  if(arc)send('move',body);else localMove(body,buyer)
+ }
+ function makeRoom(i,swap){
+  const c=stock.current.cards[i]
+  const p=wares.current[i],gone=swap===stockHand().length
+  if(p&&!gone)bought.current={id:c.id,x:p.x,y:p.y}
+  {sfx('burn',calm()?0:FLY);sfx('coins',calm()?200:FLY+300,1.15);if(!calm()&&p)conjure(l=>[...l,{key:++counter.current,id:gone?c.id:stockHand()[swap],color:buyer,from:gone?p:{x:p.x,y:Math.min(innerHeight*.72,p.y+230)}}])}
+  const body={swap,market:stock.current.n}
   if(arc)send('move',body);else localMove(body,buyer)
  }
  const burnWare=i=>{
@@ -997,7 +1003,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  const canFeel=c=>arc?c===room.side&&room.ready:true
  const wait=arc&&raw.preget&&ply&&last?.color===owner?lead+TRAVEL:ply&&!arc?Math.min(lead,650):250
  const waiting=arc&&!room.ready&&!end
- return <div className={'arc'+(pointing?' pointing':'')+(flat?' flat':'')+(waiting?' waiting':'')+(deal?' deciding':full?' full':'')} style={{...backVars(skins[owner].back),...pieceVars(['w',skins.w.piece],['b',skins.b.piece]),'--glow':hue||'#d9a764','--lead':lead+'ms'}}><Sky/><Inks/>
+ return <div className={'arc'+(pointing?' pointing':'')+(flat?' flat':'')+(waiting?' waiting':'')+(position.bare?' bareKing':'')+(deal?' deciding':full?' full':'')} style={{...backVars(skins[owner].back),...pieceVars(['w',skins.w.piece],['b',skins.b.piece]),'--glow':hue||'#d9a764','--lead':lead+'ms'}}><Sky/><Inks/>
  {waiting&&<div className="tWait duelWait">{['w','b'].map(c=>{const p=room.players?.[c];return <div key={c} className={p?'in':''} style={{'--team':c==='w'?'#efe6ff':'#a78bfa'}}><span>{p?<Portrait pic={p.pic}/>:<Piece p={{type:'k',color:c}}/>}</span><strong translate={p?'no':undefined}>{p?p.name:'Waiting…'}</strong>{!p&&addBot&&<><em><Robot/>Add bot</em><div className="botLevels" role="group" aria-label="Add bot">{['Easy','Medium','Hard'].map((n,i)=><button key={n} disabled={busy} onClick={()=>addBot(i+1)}>{n}</button>)}</div></>}</div>})}</div>}
  <div className="arcTop"><a href={location.pathname}>← SpaceChess</a><span className="aTools">
  <button aria-label="Sound" aria-pressed={loud} onClick={()=>{if(toggleAudio)return toggleAudio();localStorage.sound=loud?'off':'on';mute(!loud)}}>{loud?<Volume2/>:<VolumeX/>}</button>
@@ -1055,7 +1061,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  {risen&&<Drawn key={risen.id+':'+position.price+':'+ply} id={risen.id} color={risen.color} hand={arc||risen.color===owner?hand:raw.hands[risen.color].map(look)} busy={busy} place={placeCard} pull={pull}/>}
  {stall&&stock.current?.lot!=null&&!stall.leaving&&<Auction key={'a'+stall.n} market={arc?position.market||stock.current:publicArc(game,buyer).market||stock.current} ends={lastEnds.current} busy={busy} buyer={buyer} choose={serve} leave={leaveShop} bid={placeBid} seats={seating(buyer)}/>}
  {unveiling&&<Sold sold={raw.sold} seats={seating(owner)}/>}
- {stall&&stock.current&&stock.current.lot==null&&<Market key={stall.n} market={stock.current} ends={lastEnds.current} leaving={stall.leaving} busy={busy} buyer={buyer} choose={serve} buy={deal3} burn={burnWare} leave={leaveShop} spots={wares}
+ {stall&&stock.current&&stock.current.lot==null&&<Market key={stall.n} market={stock.current} ends={lastEnds.current} leaving={stall.leaving} busy={busy} buyer={buyer} choose={serve} buy={deal3} swap={makeRoom} burn={burnWare} leave={leaveShop} spots={wares}
   seats={[owner,rival].map(c=>({color:c,name:who(c),mine:!arc||c===owner,coins:c===owner?position.coins:arc?position.foeCoins:raw.coins?.[c]||0,hand:c===owner?hand:arc?null:raw.hands[c].map(look),banned:!!under(c===owner?position.rule:arc?null:raw.rule?.[c],CHESS)}))}/>}
  <Guard quiet><Memes on={!!(room||game).ratings} last={last} ply={ply} fen={position.fen} end={end} hold={after} lead={lead+(last?.ids?.length?250:0)} spot={spot} stage={stage} report={(n,g)=>grade(v=>({...v,[n]:g}))}/></Guard>
  {bolt&&<Bolt key={bolt.key} x={bolt.x} y={bolt.y} size={bolt.size} seed={bolt.key}/>}{(!arc||room.ready)&&<Wheel mod={position.mod} mods={position.mods}/>}

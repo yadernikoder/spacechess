@@ -1,7 +1,8 @@
 // Bots at tables of three and four, with the new cards and every modificator.
 import assert from 'node:assert/strict'
-import {initial,play,expire,view} from './server/trio.mjs'
+import {house,initial,play,expire,view} from './server/trio.mjs'
 import {act,boss,shop} from './server/trio-bot.mjs'
+house.strip=Math.random()<.5
 import * as T from './src/trio.mjs'
 import * as C from './src/cards.mjs'
 const seen={},tick=k=>seen[k]=(seen[k]||0)+1,any=l=>l[Math.floor(Math.random()*l.length)]

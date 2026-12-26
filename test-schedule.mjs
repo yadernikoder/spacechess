@@ -20,6 +20,7 @@ for(const mods of [[0,1,2],[2],[]]){
  }
  names.push(Object.fromEntries(Object.entries(log).map(([k,v])=>[k,[...v]])));assert.deepEqual([...log.shop],[5,10,15,20,25]);assert.deepEqual([...log.bid],[12,22]);assert.deepEqual([...log.rule],[11,21]);assert.deepEqual([...(log.mod||[])],mods.length?[23]:[])
 }
+Big.house.strip=false
 // The wheel three times over, for two and for three
 for(let g=0;g<30;g++){
  const a=Big.initial(false);a.hands={r:[],b:[],g:[]};let got=[]

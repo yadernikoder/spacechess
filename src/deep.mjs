@@ -18,7 +18,7 @@ const PLACE=Array.from({length:7},(_,t)=>Int16Array.from({length:64},(_,s)=>{con
 const LATE=Int16Array.from({length:64},(_,s)=>{const x=s%8,y=s>>3;return (3.5-Math.max(Math.abs(x-3.5),Math.abs(y-3.5)))*16-10})
 // --- the table being looked at
 const B=new Int8Array(64),SHUT=new Uint8Array(64),DUD=new Uint8Array(64),GATE=new Int8Array(64).fill(-1),KING=[-1,-1]
-let M=map(0),LEND=[[],[]],USED=[0,0],GATES=false,PAY=0,ZAP=0,ICE=-1,SAFE=-1,ICEPLY=-1
+let M=map(0),LEND=[[],[]],USED=[0,0],GATES=false,PAY=0,ZAP=0,ICE=-1,SAFE=-1,ICEPLY=-1,SUNK=0
 let nodes=0,stop=false,ends=0,budget=Infinity,h1=0,h2=0,salt=0,twice=false
 const Z=n=>Int32Array.from({length:n},()=>(Math.random()*4294967296)|0),za=Z(64*16),zb=Z(64*16),zu=Z(128),zv=Z(128),zs=[(Math.random()*1e9)|0,(Math.random()*1e9)|0]
 const xor=(s,p)=>{const i=s*16+p+6;h1^=za[i];h2^=zb[i]}
@@ -28,7 +28,7 @@ const MV=Array.from({length:72},()=>new Int32Array(400)),MS=Array.from({length:7
 const count=new Int32Array(72)
 export const spot=()=>({b:new Int8Array(64),shut:new Uint8Array(64),dud:new Uint8Array(64),gate:null,wrap:0,lend:[[],[]],pay:0,zap:0,ice:-1,safe:-1})
 function load(at){
- B.set(at.b);SHUT.set(at.shut);DUD.set(at.dud);GATES=!!at.gate;if(at.gate)GATE.set(at.gate);M=map(at.wrap);LEND=at.lend;USED=[0,0];PAY=at.pay;ZAP=at.zap;ICE=at.ice;SAFE=at.safe;h1=h2=0;KING[0]=KING[1]=-1
+ B.set(at.b);SHUT.set(at.shut);DUD.set(at.dud);GATES=!!at.gate;if(at.gate)GATE.set(at.gate);M=map(at.wrap);LEND=at.lend;USED=[0,0];PAY=at.pay;ZAP=at.zap;SUNK=at.sunk||0;ICE=at.ice;SAFE=at.safe;h1=h2=0;KING[0]=KING[1]=-1
  let salt1=at.wrap*7919+(PAY?31337:0)+(ZAP?7331:0);for(let s=0;s<64;s++){if(B[s]){xor(s,B[s]);if(B[s]===6)KING[0]=s;if(B[s]===-6)KING[1]=s}salt1=Math.imul(salt1^(SHUT[s]*3+DUD[s]*17+(GATES?GATE[s]+1:0)*101+s),16777619)}
  for(const c of [0,1])for(const l of LEND[c])salt1=Math.imul(salt1^(l.a*64+l.b*8+c+1),16777619)
  h1^=salt1;h2^=Math.imul(salt1,40503)
@@ -82,7 +82,7 @@ function gen(side,ply,prey,cards){
   const p=B[s]*side;if(p<=0||DUD[s]&2||s===frozen)continue
   if(p===1){
    for(const t of M.bite[side>0?0:1][s])if(B[t]*side<0&&!SHUT[t])push(s,t,0,side,prey,1)
-   const one=s-8*side;if(one>=0&&one<64&&!B[one]&&!SHUT[one]){const last=one<8||one>55;if(last){L[N]=s|one<<6;S[N++]=9e5}else if(!prey){L[N]=s|one<<6;S[N++]=HIST[(side>0?0:4096)+s*64+one];const two=one-8*side;if((s>>3)===(side>0?6:1)&&!B[two]&&!SHUT[two]&&!(GATES&&GATE[one]>=0)){L[N]=s|two<<6;S[N++]=HIST[(side>0?0:4096)+s*64+two]}}}
+   const one=s-8*side;if(one>=0&&one<64&&!B[one]&&!SHUT[one]){const last=side>0?one>>3<=SUNK:one>>3>=7-SUNK;if(last){L[N]=s|one<<6;S[N++]=9e5}else if(!prey){L[N]=s|one<<6;S[N++]=HIST[(side>0?0:4096)+s*64+one];const two=one-8*side;if((s>>3)===(side>0?6:1)&&!B[two]&&!SHUT[two]&&!(GATES&&GATE[one]>=0)){L[N]=s|two<<6;S[N++]=HIST[(side>0?0:4096)+s*64+two]}}}
   }else go(s,p,side,prey,0,p)
   if(own&&!(DUD[s]&1))for(let i=0;i<own.length;i++)if(own[i].a===p&&!(USED[c0(side)]>>i&1))go(s,own[i].b,side,prey,i+1,p)
  }
@@ -94,7 +94,7 @@ let won=0
 function make(code,side,ply){
  const s=code&63,t0=code>>6&63,k=code>>12,p=B[s],kind=p*side,u=UND[ply],c=c0(side);let t=t0;if(GATES&&GATE[t0]>=0&&!B[t0]){const g=GATE[t0];if(!B[g]&&!SHUT[g]&&g!==s)t=g}
  const q=B[t],fake=DUD[t]&1,duds=DUD[s];u[0]=s;u[1]=t;u[2]=p;u[3]=q;u[4]=duds;u[5]=DUD[t];u[6]=h1;u[7]=h2
- const made=kind===1&&(t<8||t>55),row=side>0?t:t^56,home=side>0?s:s^56,now=made?5:kind
+ const made=kind===1&&(side>0?t>>3<=SUNK:t>>3>=7-SUNK),row=side>0?t:t^56,home=side>0?s:s^56,now=made?5:kind
  won=duds&1?0:VALUE[now]-VALUE[kind]+PLACE[now][row]-PLACE[kind][home]
  if(q){const v=-q*side;won+=fake?FAKE:VALUE[v]+PLACE[v][side>0?t^56:t];if(PAY&&!fake)won+=PAID[v];xor(t,q)}
  xor(s,p);B[s]=0;B[t]=now*side;xor(t,B[t]);DUD[t]=duds;DUD[s]=0;if(kind===6)KING[c]=t
@@ -102,6 +102,17 @@ function make(code,side,ply){
  return q
 }
 function undo(code,side,ply){const u=UND[ply],c=c0(side);B[u[0]]=u[2];B[u[1]]=u[3];DUD[u[0]]=u[4];DUD[u[1]]=u[5];if(u[2]*side===6)KING[c]=u[0];const k=code>>12;if(k)USED[c]&=~(1<<k-1);h1=u[6];h2=u[7]}
+// What somebody could lose to a step he does not see coming: the most every such card would win from him, one by one.
+export function dangers(at,side,pairs){
+ load(at);ICEPLY=-1;const foe=-side;let sum=0
+ for(const [a,b] of pairs){
+  let top=0
+  for(let s=0;s<64;s++){if(B[s]*foe!==a||DUD[s])continue;L=MV[70];S=MS[70];N=0;go(s,b,foe,true,0,a)
+   for(let i=0;i<N;i++){const t=L[i]>>6&63,v=DUD[t]&1?0:VALUE[Math.abs(B[t])];if(v<=top)continue;const back=hit(t,side)?VALUE[a]:0;if(v-back>top)top=v-back}}
+  sum+=top
+ }
+ return sum
+}
 function pick(ply,i,n){const L=MV[ply],S=MS[ply];let b=i;for(let j=i+1;j<n;j++)if(S[j]>S[b])b=j;if(b!==i){const x=L[i],y=S[i];L[i]=L[b];S[i]=S[b];L[b]=x;S[b]=y}return L[i]}
 const late=()=>{if((nodes&1023)===0&&performance.now()>ends||nodes>budget)stop=true;return stop}
 function calm(side,low,high,ply,score){
@@ -165,7 +176,7 @@ export function worth(at,side,depth,most=6000,ms=1000){
 export function compare(plans,me,{ms=400,deepest=30,margin=0,keep=60}={}){
  begin(ms);const t0=performance.now(),one=(p,d,low,high)=>{
   load(p.at);const base=still()*me,ice=p.at.ice>=0||p.at.safe>=0;low-=p.base;high-=p.base;twice=false
-  if(p.coin){twice=true;ICEPLY=-1;const x=search(me,d+1,-MATE,MATE,0,base,false);twice=false;load(p.at);const y=-search(-me,d,-MATE,MATE,0,-base,false);return (x+y)/2+p.base}
+  if(p.coin){twice=true;ICEPLY=-1;const x=search(me,d+1,-MATE,MATE,0,base,false);twice=false;if(p.sure)return x+p.base;load(p.at);const y=-search(-me,d,-MATE,MATE,0,-base,false);return (x+y)/2+p.base}
   // A plan that leaves him his move is looked at just as far as one that has made it.
   if(p.next===me){ICEPLY=ice?1:-1;return search(me,d+1,low,high,0,base,false)+p.base}
   ICEPLY=ice?0:-1;return -search(-me,d,-high,-low,0,-base,true)+p.base
@@ -185,7 +196,7 @@ export function compare(plans,me,{ms=400,deepest=30,margin=0,keep=60}={}){
   for(const [p,v] of fresh)p.v=v
   if(stop){const seen=new Set(fresh.map(f=>f[0]));list=[...list.filter(p=>seen.has(p)).sort((x,y)=>y.v-x.v),...list.filter(p=>!seen.has(p))];break}
   done=d;list.sort((x,y)=>y.v-x.v);if(d>0){const cut=Math.max(6,Math.round(keep/(1<<Math.max(0,d-1))));list=list.filter((p,i)=>i<cut||p.stay&&i<cut*2)}
-  if(list.length<2||best>MATE-200&&d>1||best<200-MATE&&d>3)break
+  if(list.length<2||best>MATE-200&&MATE-best<=d+2||best<200-MATE&&d>3)break
   if(performance.now()-t0>ms*.6)break
  }
  return {list,depth:done,nodes}

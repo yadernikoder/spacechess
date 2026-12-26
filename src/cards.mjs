@@ -64,11 +64,13 @@ export const reaches=id=>grabs(id)||id===PEEK
 export const TOSS=2900
 export const isSpell=id=>deck[id]?.[1]==='*'
 // While the wheel says Infinite, the left and the right side of the board are one. Told to every board that is set up from here on.
-let joined=0
-export const tie=(mod,edge)=>{joined=has(mod,INFINITE)?(edge||0)+1:0}
-export const load=(fen,walls)=>{const board=new Chess(fen,{skipValidation:true});if(joined)board.wrap=joined;if(walls?.length||walls?.duds?.length)board.wall(walls);return board}
+let joined=0,sunken=0
+export const tie=(mod,edge)=>{sunken=edge||0;joined=has(mod,INFINITE)?sunken+1:0}
+export const load=(fen,walls)=>{const board=new Chess(fen,{skipValidation:true});if(joined)board.wrap=joined;if(sunken)board.sunk=sunken;if(walls?.length||walls?.duds?.length)board.wall(walls);return board}
 const solid=(board,s)=>!!board.get(s)||!!board.walls?.includes(s)
-const edge=s=>s[1]==='1'||s[1]==='8'
+// The rows no pawn may stand on, and the one where each side promotes. They move inwards when the outer ones have fallen.
+const edge=s=>s[1]<=1+sunken||s[1]>=8-sunken
+export const goal=color=>String(color==='w'?8-sunken:1+sunken)
 const royal=(board,color)=>board.board().flat().find(p=>p?.type==='k'&&p.color===color)?.square
 const step=(s,x,y)=>{const f=s.charCodeAt(0)-97+x,r=Number(s[1])+y;return f<0||f>7||r<1||r>8?null:String.fromCharCode(97+f)+r}
 // The same, over the border and in again on the other side.
@@ -165,7 +167,7 @@ export function aims(board,id,ctx={},from){
  if(id===HOLE)return SQUARES.filter(s=>!solid(board,s)&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
  if(id===REBORN){
   const s=ctx.grave,p=s&&board.get(s)
-  if(!s||s[1]===(color==='w'?'8':'1')||board.walls?.includes(s)||p&&(p.color===color||p.type==='k'||clad(ctx,s)||ctx.law?.pacifist))return []
+  if(!s||s[1]===goal(color)||board.walls?.includes(s)||p&&(p.color===color||p.type==='k'||clad(ctx,s)||ctx.law?.pacifist))return []
   const after=rebirth(board,s),king=royal(after,color==='w'?'b':'w')
   return king&&!after.isAttacked(king,color)?[s]:[]
  }
@@ -329,7 +331,7 @@ function rush(board,far){
   let to=from
   for(let i=0,n=far===2&&from[1]===(color==='w'?'2':'7')?3:far;i<n&&to;i++){to=step(to,0,up);if(to&&solid(board,to))to=null}
   if(!to)continue
-  for(const promotion of '18'.includes(to[1])?['q','r','b','n']:[undefined])list.push({from,to,promotion,bold:true})
+  for(const promotion of edge(to)?['q','r','b','n']:[undefined])list.push({from,to,promotion,bold:true})
  }
  return list.filter(m=>!home||!resolve(board,m).isAttacked(home,foe))
 }
@@ -384,7 +386,7 @@ function mimic(board,mask){
    for(const m of trial._moves({square:from,legal:false})){const to=name(m.to);if(SQUARES.includes(to)&&(!m.captured||board.get(to)))reach.add(to)}
   }
   for(const to of reach){
-   if(board.get(to)?.type==='k'||p.type==='p'&&to[1]===(color==='w'?'1':'8'))continue
+   if(board.get(to)?.type==='k'||p.type==='p'&&to[1]===goal(color==='w'?'b':'w'))continue
    for(const promotion of p.type==='p'&&edge(to)?['q','r','b','n']:[undefined])list.push({from,to,promotion,mask,bold:true})
   }
  }
@@ -418,7 +420,7 @@ function warp(board,list,id,ctx){
  }
  const finish=trip=>{const out=trip.exit,m=trip
   // A pawn that comes out on the last row has made it.
-  if(board.get(m.from).type==='p'&&!m.promotion&&out[1]===(color==='w'?'8':'1'))return ['q','r','b','n'].map(promotion=>({...trip,promotion}))
+  if(board.get(m.from).type==='p'&&!m.promotion&&out[1]===goal(color))return ['q','r','b','n'].map(promotion=>({...trip,promotion}))
   return [trip]
  }
  const next=list.flatMap(through)
@@ -646,7 +648,7 @@ function carried(board,m){
  if(!m.exit)return next
  const walker=next.remove(m.to),other=next.remove(m.exit)
  next.put({color:walker.color,type:m.promotion||walker.type},m.exit)
- if(m.push&&other)next.put({color:other.color,type:other.type==='p'&&m.to[1]===(other.color==='w'?'8':'1')?'q':other.type},m.to)
+ if(m.push&&other)next.put({color:other.color,type:other.type==='p'&&m.to[1]===goal(other.color)?'q':other.type},m.to)
  const f=next.fen().split(' ');f[3]='-'
  return load(f.join(' '),board.walls)
 }

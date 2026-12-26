@@ -22,8 +22,10 @@ export const sq=(x,y)=>x<0||x>13||y<0||y>(plus?13:10)||(y<3||y>10)&&(x<3||x>10)?
 export const xy=s=>[X.indexOf(s[0]),Number(s.slice(1))-1]
 const step=(s,dx,dy)=>{const [x,y]=xy(s);return sq(x+dx,y+dy)}
 // While the wheel says Infinite, the left and the right side of the bar are one.
-let joined=0
-export const tie3=(mod,edge)=>{joined=has(mod,2)?(edge||0)+1:0}
+let joined=0,sunken=0
+export const tie3=(mod,edge)=>{sunken=edge||0;joined=has(mod,2)?sunken+1:0}
+// Pawns promote on their eleventh row. For red that is the top of the T, so when the top falls away it is the row below.
+export const made=(side,s)=>depth(side,s)>=LAST-(side==='r'&&!plus?sunken:0)
 const wide=()=>16-2*joined
 const hop=(s,dx,dy)=>{const [x,y]=xy(s);if(!joined)return sq(x+dx,y+dy);const lo=joined-1,n=wide(),X=x+dx;return sq(X<lo?X+n:X>=lo+n?X-n:X,y+dy)}
 // Whether a move went over a border: 1 out on the right, -1 out on the left.
@@ -78,7 +80,7 @@ function reach(bd,walls,from,type){
  for(const [dx,dy] of rays[type]){let t=from,q=from,far=false;while(t=hop(t,dx,dy)){far||=!!joined&&over(q,t);q=t;if(t===from||walls.has(t)||far&&bd[t]?.[1]==='k'&&shy())break;list.push(t);if(bd[t])break}}
  return joined?[...new Set(list)]:list
 }
-const crowned=(m,side,to=m.to)=>depth(side,to)>=LAST?['q','r','b','n'].map(promotion=>({...m,promotion})):[m]
+const crowned=(m,side,to=m.to)=>made(side,to)?['q','r','b','n'].map(promotion=>({...m,promotion})):[m]
 const beside=(s,side,k)=>{const [fx,fy]=FWD[side];return hop(s,fx+fy*k,fy+fx*k)}
 function pawn(a,walls,from,side,slants){
  const bd=a.board,[fx,fy]=FWD[side],list=[]
@@ -108,7 +110,7 @@ export function resolve(bd,m){
  const walker=p[0]+(m.promotion||p[1])
  if(!m.exit){next[m.to]=walker;return next}
  const other=next[m.exit];delete next[m.to];next[m.exit]=walker
- if(m.push&&other)next[m.to]=other[1]==='p'&&depth(other[0],m.to)>=LAST?other[0]+'q':other
+ if(m.push&&other)next[m.to]=other[1]==='p'&&made(other[0],m.to)?other[0]+'q':other
  return next
 }
 export const eaten=(bd,m)=>m.swap?[]:[m.victim||(bd[m.to]?m.to:null),m.exit&&!m.push&&bd[m.exit]?m.exit:null].filter(Boolean)
@@ -149,9 +151,9 @@ function finish(a,side,list,c){
  const through=m=>{
   const out=twin.get(m.to)
   if(!out||out===m.from||m.swap||m.bounce||kingly(a,m)||c.walls.has(out)||m.castle)return [m]
-  const there=bd[out],trip={...m,exit:out},made=t=>bd[m.from][1]==='p'&&!m.promotion&&depth(side,t.exit)>=LAST?crowned(t,side,t.exit):[t]
+  const there=bd[out],trip={...m,exit:out},finished=t=>bd[m.from][1]==='p'&&!m.promotion&&made(side,t.exit)?crowned(t,side,t.exit):[t]
   if(there&&(kin(there[0],side)||there[1]==='k'||c.armored.has(out)))trip.push=true
-  return there?made(trip):beyond(m,out).flatMap(exit=>made({...trip,exit,...(exit!==out?{gate:out}:{})}))
+  return there?finished(trip):beyond(m,out).flatMap(exit=>finished({...trip,exit,...(exit!==out?{gate:out}:{})}))
  }
  // The way goes on behind the portal in the same direction. Whoever slides picks how far, everybody else takes one more step.
  const beyond=(m,out)=>{
@@ -196,7 +198,7 @@ export function dues(a,side){
 export function stumble(a,side,m){
  const c=table(a,side),bd=a.board
  if(m.swap||m.bounce||m.yeet||m.rook||m.exit||m.promotion||m.friendly||m.victim)return null
- const list=around.map(([x,y])=>step(m.to,x,y)).filter(s=>s&&s!==m.from&&bd[s]?.[1]!=='k'&&!c.walls.has(s)&&!c.armored.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s))&&(bd[m.from][1]!=='p'||depth(side,s)>1&&depth(side,s)<LAST)).map(to=>({from:m.from,to,mask:m.mask,drunk:m.to})).filter(n=>safe(a,side,n,c))
+ const list=around.map(([x,y])=>step(m.to,x,y)).filter(s=>s&&s!==m.from&&bd[s]?.[1]!=='k'&&!c.walls.has(s)&&!c.armored.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s))&&(bd[m.from][1]!=='p'||depth(side,s)>1&&!made(side,s))).map(to=>({from:m.from,to,mask:m.mask,drunk:m.to})).filter(n=>safe(a,side,n,c))
  return list[Math.floor(Math.random()*list.length)]||null
 }
 // The plain moves. Nobody leaves his own king in check, and nobody ever takes one.
@@ -226,11 +228,11 @@ function cards(a,side,ids,c){
  const pair=ids.length===2&&MOVES.find(d=>isDuo(ids,...d))?.[0]
  if(pair===PRESIDENT){const k=mine.find(s=>bd[s][1]==='k');return inCheck(a,side)?(a.decoys||[]).filter(d=>(d.side??side)===side).map(d=>({from:k,to:d.square,swap:true})):[]}
  // He takes his own man, and the man stands up again where the taker came from.
- if(pair===FRIENDLY){const seen=new Set();return cards(a,side,[FRIENDLY],c).filter(m=>!m.promotion&&!seen.has(m.from+m.to)&&seen.add(m.from+m.to)&&!(bd[m.to][1]==='p'&&(depth(side,m.from)<2||depth(side,m.from)>=LAST))).map(m=>({from:m.from,to:m.to,swap:true,friendly:true}))}
+ if(pair===FRIENDLY){const seen=new Set();return cards(a,side,[FRIENDLY],c).filter(m=>!m.promotion&&!seen.has(m.from+m.to)&&seen.add(m.from+m.to)&&!(bd[m.to][1]==='p'&&(depth(side,m.from)<2||made(side,m.from)))).map(m=>({from:m.from,to:m.to,swap:true,friendly:true}))}
  if(pair===YEET||id===YEET&&ids.length===1){
   for(const from of mine)if(bd[from][1]!=='k'&&!(pair&&c.walls.duds.has(from)))for(const [dx,dy] of around)for(const n of pair?[1,2,3]:[2,3]){
    const to=step(from,dx*n,dy*n),p=to&&bd[to];if(!to||c.walls.has(to))continue
-   if(pair?p&&!kin(p[0],side)&&p[1]!=='k':!p&&(bd[from][1]!=='p'||depth(side,to)>1&&depth(side,to)<LAST))list.push(pair?{from,to,bounce:true,yeet:true}:{from,to,yeet:true})
+   if(pair?p&&!kin(p[0],side)&&p[1]!=='k':!p&&(bd[from][1]!=='p'||depth(side,to)>1&&!made(side,to)))list.push(pair?{from,to,bounce:true,yeet:true}:{from,to,yeet:true})
   }
   return list
  }
@@ -248,7 +250,7 @@ function cards(a,side,ids,c){
   const [fx,fy]=FWD[side]
   for(const from of mine)if(bd[from][1]==='p'){
    let to=from
-   for(let i=0,n=ids.length===1&&depth(side,from)===2?3:ids.length*2;i<n&&to;i++){to=depth(side,to)>=LAST?null:step(to,fx,fy);if(to&&(bd[to]||c.walls.has(to)))to=null}
+   for(let i=0,n=ids.length===1&&depth(side,from)===2?3:ids.length*2;i<n&&to;i++){to=made(side,to)?null:step(to,fx,fy);if(to&&(bd[to]||c.walls.has(to)))to=null}
    if(to)list.push(...crowned({from,to},side))
   }
   return list
@@ -264,7 +266,7 @@ function cards(a,side,ids,c){
  const king=mine.find(s=>bd[s][1]==='k')
  if(id===PASS){for(const [dx,dy] of around){let to=step(king,dx,dy),over=0;while(to&&bd[to]){over++;to=step(to,dx,dy)}if(to&&over&&!c.walls.has(to))list.push({from:king,to})}return list}
  if(id===CASTLE){for(const [dx,dy] of straight){let t=step(king,dx,dy),gap=0;while(t&&!bd[t]&&!c.walls.has(t)){gap++;t=step(t,dx,dy)}if(gap&&t&&bd[t]===side+'r'&&step(step(king,dx,dy),dx,dy))list.push({from:king,to:step(step(king,dx,dy),dx,dy),rook:{from:t,to:step(king,dx,dy)},castle:true})}return list}
- const stands=(p,s)=>p[1]!=='p'||depth(side,s)>1&&depth(side,s)<LAST
+ const stands=(p,s)=>p[1]!=='p'||depth(side,s)>1&&!made(side,s)
  if(id===SWAP){for(const x of mine)for(const y of mine)if(bd[x][1]!==bd[y][1]&&stands(bd[x],y)&&stands(bd[y],x))list.push({from:x,to:y,swap:true});return list}
  if(id===PRESIDENT){if(inCheck(a,side))for(const [dx,dy] of around){const to=step(king,dx,dy);if(bd[to]?.[0]===side&&stands(bd[to],king))list.push({from:king,to,swap:true})}return list}
  if(id===FRIENDLY){
@@ -310,13 +312,13 @@ export function aims(a,side,id,from){
  if(id===PORTAL){const open=aims(a,side,HOLE),joins=(x,y)=>between(x,y)?.every(s=>!bd[s]);return open.filter(s=>from?joins(from,s):open.some(o=>joins(s,o)))}
  if(id===REBORN){
   const s=a.fallen?.[side],p=s&&bd[s]
-  if(!s||depth(side,s)>=LAST||c.walls.has(s)||p&&(kin(p[0],side)||p[1]==='k'||c.armored.has(s)))return []
+  if(!s||made(side,s)||c.walls.has(s)||p&&(kin(p[0],side)||p[1]==='k'||c.armored.has(s)))return []
   const after=rebirth(bd,s,side)
   return c.foes.some(f=>[1,-1].some(k=>after[beside(s,side,k)]===f+'k'))?[]:[s]
  }
  if(id===ARMOR)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!(a.armor||[]).some(v=>v.square===s))
  if(id===GHOST)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!c.walls.duds.has(s)&&!c.dead.has(s))
- if(id===SHRINK)return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&!'kp'.includes(bd[s][1])&&(bd[s][1]!=='n'||c.walls.duds.has(s)||depth(bd[s][0],s)>1&&depth(bd[s][0],s)<LAST))
+ if(id===SHRINK)return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&!'kp'.includes(bd[s][1])&&(bd[s][1]!=='n'||c.walls.duds.has(s)||depth(bd[s][0],s)>1&&!made(bd[s][0],s)))
  if(id===BOMB)return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&bd[s][1]==='p'&&!(a.bombs||[]).some(b=>b.square===s&&!b.potato&&!b.hidden))
  if(id===DECOY)return mineFakes(a,side).length?[]:ALL.filter(s=>depth(side,s)<5&&!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s)))
  return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&bd[s][1]!=='k'&&!(a.ice||[]).some(v=>v.square===s))

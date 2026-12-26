@@ -1749,9 +1749,10 @@ function getDisambiguator(move, moves) {
     }
     return '';
 }
-function addMove(moves, color, from, to, piece, captured = undefined, flags = BITS.NORMAL) {
+function addMove(moves, color, from, to, piece, captured = undefined, flags = BITS.NORMAL, sunk = 0) {
     const r = rank(to);
-    if (piece === PAWN && (r === RANK_1 || r === RANK_8)) {
+    // Where the outer rows have fallen away, the last one left is the one to reach.
+    if (piece === PAWN && (r <= RANK_8 + (color === WHITE ? sunk : 0) || r >= RANK_1 - (color === WHITE ? 0 : sunk))) {
         for (let i = 0; i < PROMOTIONS.length; i++) {
             const promotion = PROMOTIONS[i];
             moves.push({
@@ -2437,11 +2438,11 @@ class Chess {
                 // single square, non-capturing
                 to = from + PAWN_OFFSETS[us][0];
                 if (!shut(to)) {
-                    addMove(moves, us, from, to, PAWN);
+                    addMove(moves, us, from, to, PAWN, undefined, BITS.NORMAL, this.sunk);
                     // double square
                     to = from + PAWN_OFFSETS[us][1];
                     if (SECOND_RANK[us] === rank(from) && !shut(to)) {
-                        addMove(moves, us, from, to, PAWN, undefined, BITS.BIG_PAWN);
+                        addMove(moves, us, from, to, PAWN, undefined, BITS.BIG_PAWN, this.sunk);
                     }
                 }
                 // pawn captures
@@ -2450,10 +2451,10 @@ class Chess {
                     if (to & 0x88)
                         continue;
                     if (this._board[to]?.color === them) {
-                        addMove(moves, us, from, to, PAWN, this._board[to].type, BITS.CAPTURE);
+                        addMove(moves, us, from, to, PAWN, this._board[to].type, BITS.CAPTURE, this.sunk);
                     }
                     else if (to === this._epSquare && !shut(to)) {
-                        addMove(moves, us, from, to, PAWN, PAWN, BITS.EP_CAPTURE);
+                        addMove(moves, us, from, to, PAWN, PAWN, BITS.EP_CAPTURE, this.sunk);
                     }
                 }
             }
