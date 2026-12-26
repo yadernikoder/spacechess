@@ -56,6 +56,9 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
  a=T({e4:'rr',c6:'br'},{r:[PORTAL,HOLE]});ok(use(a,PORTAL,{squares:['e6','j6']}));ok(use(a,HOLE,{square:'d11'}));ok(go(a,'e4','f4'));assert(moves(a,'b').every(m=>!m.exit),'private')
  a=T({f5:'rn',f9:'br'},{r:[REBORN]},'b');ok(go(a,'f9','f5'));a.turn='r';ok(use(a,REBORN,{square:'f5'}));assert.equal(a.board.f5,'rp')
 }
+{// Lightning: up the column for red, along the row for the two at the sides, never past the first enemy
+ const hit=(b,t)=>aims(T(b,{},t),t,38).sort().join();assert.equal(hit({d5:'bn',d8:'gr',e4:'rp',e9:'gb'},'r'),'d5,e9');assert.equal(hit({d5:'rn',g5:'gr',i6:'gn'},'b'),'d5,i6,k2');assert.equal(hit({d5:'rn',g5:'br',i6:'bn'},'g'),'g5,i6,k2')
+}
 {// Choosing an enemy and a card of his
  let a=T({},{r:[YOINK,SABOTAGE,PEEK,FAKE],b:[1,2],g:[3,4]});ok(use(a,YOINK,{pick:{side:'g',slot:1}}));assert.deepEqual(a.hands.g,[3]);assert(a.hands.r.includes(4));assert.equal(view(a,'b').cast.card,undefined);assert.equal(view(a,'g').cast.card,4)
  assert(use(a,SABOTAGE,{pick:{side:'r',slot:0}}));ok(use(a,SABOTAGE,{pick:{side:'b',slot:0}}));assert.deepEqual(a.hands.b,[2]);ok(use(a,PEEK,{pick:{side:'b',slot:0}}));assert.equal(view(a,'r').peek.card,2);assert.equal(view(a,'g').peek.card,undefined)

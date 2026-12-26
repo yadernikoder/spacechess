@@ -40,7 +40,7 @@ export const deck=[
  ['Decoy','*',null,'Put a fake queen on your half. It moves, but can’t capture or give check.'],
  ['Yeet','&',null,'Throw one of your pieces 2 or 3 squares, over anything.'],
  ['Time Bomb','*',null,'Stick a bomb on an enemy pawn. After 3 of his moves it blows up everything around it.'],
- ['Lightning','*',null,'Strikes one enemy piece dead. Not a king, not a queen.'],
+ ['Lightning','*',null,'Strikes the first enemy piece in a column dead. Not a king, not a queen.'],
  ['Wall','*',null,'Two empty squares side by side are walled up for 3 turns. Only knights jump over.'],
  ['Zombie','*',null,'One of your pieces rots. It walks on its own after your moves, and every enemy it eats rises as yours. It eats your men too.'],
 ]
@@ -65,7 +65,7 @@ export const TOSS=2900
 export const isSpell=id=>deck[id]?.[1]==='*'
 // While the wheel says Infinite, the left and the right side of the board are one. Told to every board that is set up from here on.
 let joined=0
-export const tie=(mod,edge)=>{joined=mod?.id===INFINITE?(edge||0)+1:0}
+export const tie=(mod,edge)=>{joined=has(mod,INFINITE)?(edge||0)+1:0}
 export const load=(fen,walls)=>{const board=new Chess(fen,{skipValidation:true});if(joined)board.wrap=joined;if(walls?.length||walls?.duds?.length)board.wall(walls);return board}
 const solid=(board,s)=>!!board.get(s)||!!board.walls?.includes(s)
 const edge=s=>s[1]==='1'||s[1]==='8'
@@ -159,7 +159,8 @@ export function aims(board,id,ctx={},from){
  const color=board.turn()
  if(id===PORTAL){const free=aims(board,HOLE,ctx);return free.filter(s=>from?joins(board,from,s):free.some(o=>joins(board,s,o)))}
  if(id===WALL){const free=aims(board,HOLE,ctx),next=s=>[step(s,1,0),step(s,-1,0),step(s,0,1),step(s,0,-1)].filter(q=>free.includes(q));return from?next(from):free.filter(s=>next(s).length)}
- if(id===LIGHTNING)return board.board().flat().filter(p=>p&&p.color!==color&&!(p.type==='k'||p.type==='q')&&!clad(ctx,p.square)).map(p=>p.square)
+ // It flies up a file from his own side and stops at the first enemy it meets, so whoever stands behind is safe.
+ if(id===LIGHTNING){const men=board.board().flat().filter(p=>p&&p.color!==color),near=p=>color==='w'?Number(p.square[1]):9-p.square[1];return men.filter(p=>!men.some(q=>q.square[0]===p.square[0]&&near(q)<near(p))&&!(p.type==='k'||p.type==='q')&&!clad(ctx,p.square)).map(p=>p.square)}
  if(id===ZOMBIE)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k'&&!board.walls?.duds?.includes(p.square)&&!ctx.zombies?.includes(p.square)&&ctx.ghost?.square!==p.square).map(p=>p.square)
  if(id===HOLE)return SQUARES.filter(s=>!solid(board,s)&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
  if(id===REBORN){
@@ -431,7 +432,7 @@ function warp(board,list,id,ctx){
   return !king||!after.isAttacked(king,foe)
  })
 }
-// Game rules, offered to each player after every five of his own turns.
+// Game rules, offered to each player after every ten of his own turns.
 export const BAN=0,MUDDLE=1,CHESS=2,BULLET=3,PACIFIST=4,ONWARD=5,OPENED=6,TINY=7,HUNGRY=8,TIRED=9,DRUNK=10,POTATO=11,BLIND=12,PEACE=13,SOLO=14,GUARDS=15,BUTTER=16,FLIP=17,RENT=18,COPY=19,WHEEL=20,FEE=20,RATE=10
 export const HURRY=15000,PAY=[200,35,100,250,110,120,70,90,120,90,180,200,180,130,100,100,110,60,160,110,180],GIFT=[2,1,0,3,0,1,1,0,2,0,2,0,1,0,1,1,0,1,0,0,1],SPAN=5,CASH=10,MELT=25
 // Double trouble hangs a second rule on the first. Both run for the same moves, and the bishoops are doubled.
@@ -494,7 +495,7 @@ export const rim=(s,k)=>{const x=s.charCodeAt(0)-97,y=s[1]-1;return Math.min(x,y
 export const askPrice=id=>Math.round((WORTH[id]*.95-22)/5)*5
 // The dealer calls every ten moves. Everything stops for half a minute while both players shop. Bets run for two of one's own moves.
 // Who comes to the table after how many moves. When two fall on the same move, the second one comes a move later.
-export const EVERY=[['mod',10],['rule',7],['bid',5],['shop',3]]
+export const EVERY=[['shop',5],['rule',10],['bid',10],['mod',20]]
 const agendas={}
 export function agenda(n,mods=true){
  const list=agendas[mods]??=[null],line=list.line??=[]
@@ -506,7 +507,9 @@ export function agenda(n,mods=true){
  }
  return list[n]||null
 }
-// Modificators: one is on the whole table until the wheel is turned again.
+// Modificators: whatever the wheel gives stays on the table until the end, and the next one joins it.
+export const held=mod=>mod?mod.all||[mod.id]:[]
+export const has=(mod,id)=>held(mod).includes(id)
 export const MODS=[['Check Cards','Every check: 2 cards.'],['Time = Money','Every capture pays.'],['Infinite','Out on one side, in on the other.']]
 export const CHECKS=0,MONEY=1,INFINITE=2,SPINNING=5200,BOUNTY={p:10,n:25,b:25,r:50,q:100}
 export const allowed=list=>Array.isArray(list)?MODS.map((_,i)=>i).filter(i=>list.includes(i)):MODS.map((_,i)=>i)
@@ -522,7 +525,7 @@ export function prowl(board,from,shut=[]){
  for(const [x,y] of around)if(p.type==='q'||p.type===(x&&y?'b':'r')){let s=from;while((s=step(s,x,y))&&open(s)&&put(s));}
  return list
 }
-export const LOTS=1/3,GAVEL=3800,RAISE=2000,VISIT=3,HAGGLE=30000,ARRIVE=1800,RUN=2,STAKES=[5,10,25,50,75,100]
+export const LOTS=1/3,GAVEL=3800,RAISE=2000,VISIT=5,HAGGLE=30000,ARRIVE=1800,RUN=2,STAKES=[5,10,25,50,75,100]
 const things={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen'}
 export const betText=b=>({twice:'Check him twice',snap:'Capture with check',clean:'Capture without losing a piece',three:'Capture 3 pieces',mate:'Checkmate him',promo:'Promote a pawn',check:'Check him',take:'Capture a '+things[b.arg],two:'Capture 2 pieces',cards:'Play 3 cards',safe:'Don’t lose a piece',king:'Move your king twice',march:'Get a pawn to row '+b.arg,castle:'Castle',eat:'Checkmate a king'})[b.kind]
 export const betGoal=b=>['two','king','twice'].includes(b.kind)?2:['cards','three'].includes(b.kind)?3:1

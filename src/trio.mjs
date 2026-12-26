@@ -1,5 +1,5 @@
 // Arcana for three on a T: a bar of 14 by 8 with a stem of 8 by 3. Red sits at the foot, Blue on the left, Green on the right.
-import {under,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,PEACE,SOLO,GUARDS,RENT,FEE,RATE,deck,volley,loaded,extensions,isSpell,grabs,look,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,SNIPER,SHRINK,DECOY,YEET,BOMB,COPY,WHEEL,MOVES,LIGHTNING,WALL,ZOMBIE,duo,isDuo} from './cards.mjs'
+import {has,under,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,PEACE,SOLO,GUARDS,RENT,FEE,RATE,deck,volley,loaded,extensions,isSpell,grabs,look,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,SNIPER,SHRINK,DECOY,YEET,BOMB,COPY,WHEEL,MOVES,LIGHTNING,WALL,ZOMBIE,duo,isDuo} from './cards.mjs'
 // Four sit round a plus in two teams, Red with Gold and Blue with Green. The boss sits alone at the foot of the T.
 export const FULL=5,LAST=11
 export let SIDES=['r','b','g'],ALL=[],HOME=[]
@@ -23,7 +23,7 @@ export const xy=s=>[X.indexOf(s[0]),Number(s.slice(1))-1]
 const step=(s,dx,dy)=>{const [x,y]=xy(s);return sq(x+dx,y+dy)}
 // While the wheel says Infinite, the left and the right side of the bar are one.
 let joined=0
-export const tie3=(mod,edge)=>{joined=mod?.id===2?(edge||0)+1:0}
+export const tie3=(mod,edge)=>{joined=has(mod,2)?(edge||0)+1:0}
 const wide=()=>16-2*joined
 const hop=(s,dx,dy)=>{const [x,y]=xy(s);if(!joined)return sq(x+dx,y+dy);const lo=joined-1,n=wide(),X=x+dx;return sq(X<lo?X+n:X>=lo+n?X-n:X,y+dy)}
 // Whether a move went over a border: 1 out on the right, -1 out on the left.
@@ -304,7 +304,8 @@ export function aims(a,side,id,from){
  const bd=a.board,c=table(a,side)
  if(id===HOLE)return ALL.filter(s=>!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s)))
  if(id===WALL){const free=aims(a,side,HOLE),next=s=>straight.map(([x,y])=>step(s,x,y)).filter(q=>free.includes(q));return from?next(from):free.filter(s=>next(s).length)}
- if(id===LIGHTNING)return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&!'kq'.includes(bd[s][1])&&!c.armored.has(s))
+ // It flies away from his own side and stops at the first enemy it meets, so whoever stands behind is safe.
+ if(id===LIGHTNING){const men=Object.keys(bd).filter(s=>!kin(bd[s][0],side)),lane=s=>xy(s)[FWD[side][0]?1:0];return men.filter(s=>!men.some(q=>lane(q)===lane(s)&&depth(side,q)<depth(side,s))&&!'kq'.includes(bd[s][1])&&!c.armored.has(s))}
  if(id===ZOMBIE)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!c.walls.duds.has(s)&&!c.dead.has(s)&&!(a.ghosts||[]).some(g=>g.square===s))
  if(id===PORTAL){const open=aims(a,side,HOLE),joins=(x,y)=>between(x,y)?.every(s=>!bd[s]);return open.filter(s=>from?joins(from,s):open.some(o=>joins(s,o)))}
  if(id===REBORN){

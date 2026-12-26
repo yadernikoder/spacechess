@@ -239,8 +239,8 @@ console.log('Random starts passed')
  const {BAN,MUDDLE,CHESS,guise,rollPrice}=await import('./src/cards.mjs'),ok=r=>assert.equal(r,undefined)
  const shuffle=[['g1','f3','g8','f6'],['f3','g1','f6','g8']]
  const play=(s,n)=>{for(let i=0;i<n;i++){const [a,b,c,d]=shuffle[load(s.arc.fen).get('g1')?0:1];for(const [side,f,t] of [['w',a,b],['b',c,d]]){s.arc.hands={w:[],b:[]};s.arc.discard=false;ok(go(s,side,f,t))}}}
- let s=table(null,[],[]);play(s,6);assert(!s.arc.offer?.w);play(s,1)
- assert(s.arc.offer.w,'white is offered a rule after seven turns');assert(!s.arc.offer.b);s.arc.discard=false
+ let s=table(null,[],[]);play(s,10);assert(!s.arc.offer?.w);play(s,1)
+ assert(s.arc.offer.w,'white is offered a rule after eleven turns');assert(!s.arc.offer.b);s.arc.discard=false
  assert.equal(publicArc(s,'b').offer,undefined);assert(publicArc(s,'w').offer)
  const at=(deal,hand=[])=>{const t=structuredClone(s);t.arc.offer={w:deal};t.arc.hands.w=hand;return t}
  // Banned piece
@@ -248,7 +248,7 @@ console.log('Random starts passed')
  t.arc.hands.w=[2];assert(go(t,'w','a1','b3',[0]),'banned even with a card');assert(playArc(t,'w',{rule:true}),'only once');assert.equal(publicArc(t,'w').ban,'r')
  assert.equal(publicArc(t,'b').ban,undefined);assert.equal(publicArc(t,'b').foeRule,undefined);assert.equal(publicArc(t,'b').foeCoins,undefined);assert(!JSON.stringify(publicArc(t,'b')).includes('200'))
  t.arc.open=true;assert.equal(publicArc(t,'b').foeRule.piece,'r');assert.equal(publicArc(t,'b').foeCoins,200)
- play(t,5);assert(!t.arc.rule.w,'runs out after five turns');play(t,2);assert(t.arc.offer.w,'and the next offer arrives')
+ play(t,5);assert(!t.arc.rule.w,'runs out after five turns');play(t,5);assert(t.arc.offer.w,'and the next offer arrives')
  t=at({id:BAN,piece:'q'},[1,2,3,4]);ok(playArc(t,'w',{rule:true}));assert.equal(t.arc.hands.w.length,5);assert.equal(t.arc.coins.w,210)
  const castle=load('4k3/8/8/8/8/8/8/4K2R w K - 0 1');assert(options(castle,null,{}).some(m=>m.to==='g1'));assert(!options(castle,null,{ban:'r'}).some(m=>m.from==='e1'&&m.to==='g1'))
  // Muddle

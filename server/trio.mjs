@@ -1,7 +1,7 @@
 import {lay as setTable,kin,mate,shore,ALL,xy,SIDES,FULL,HOME,LAST,setup,moves,plain,resolve,eaten,usable,aims,between,rebirth,chooses,mirrored,inCheck,kingOf,attacked,table,dues,stumble,depth,look,targets,blast,quad,queenOf,hollow,castable,prowl,tie3,seam3} from '../src/trio.mjs'
 import {judge} from './trio-bot.mjs'
 import {accuracy,book,cardWorth,mark} from '../src/cardsman.mjs'
-import {sinks,cracks,dayCard,under,parts,payOf,giftOf,rollPrice,askPrice,betGoal,betPays,PAY,SPAN,CASH,MELT,LIGHTNING,WALL,ZOMBIE,agenda,spans,CHECKS,MONEY,INFINITE,SPINNING,BOUNTY,allowed,HAGGLE,ARRIVE,RAISE,GAVEL,HURRY,RUN,STAKES,BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT,OPENED,POTATO,BLIND,FLIP,MUDDLE,COPY,WHEEL,SHRINK,DECOY,BOMB,YEET,SWAP,duo,extensions,deck,volley,isSpell,isFake,disguise,secret,aimed,REDO,TIMER,FISH,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,HOLE,ARMOR,PEEK,REBORN} from '../src/cards.mjs'
+import {has,held,sinks,cracks,dayCard,under,parts,payOf,giftOf,rollPrice,askPrice,betGoal,betPays,PAY,SPAN,CASH,MELT,LIGHTNING,WALL,ZOMBIE,agenda,spans,CHECKS,MONEY,INFINITE,SPINNING,BOUNTY,allowed,HAGGLE,ARRIVE,RAISE,GAVEL,HURRY,RUN,STAKES,BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT,OPENED,POTATO,BLIND,FLIP,MUDDLE,COPY,WHEEL,SHRINK,DECOY,BOMB,YEET,SWAP,duo,extensions,deck,volley,isSpell,isFake,disguise,secret,aimed,REDO,TIMER,FISH,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,HOLE,ARMOR,PEEK,REBORN} from '../src/cards.mjs'
 const any=l=>l[Math.floor(Math.random()*l.length)]
 const pool=(a,hand)=>[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!a.timed||hand.some(v=>look(v)===id)&&id!==DOUBLE?[]:id<7||id===DOUBLE?[id,id]:[id]).flatMap(id=>id===dayCard()?[id,id]:[id])
 const earn=(a,side,n)=>{a.coins={...a.coins,[side]:(a.coins?.[side]||0)+n}}
@@ -212,12 +212,12 @@ const reap=(a,side,type)=>{earn(a,side,BOUNTY[type]);a.boon={n:++a.n,side,coins:
 const joinSides=a=>tie3(a.mod,a.holes?.some(h=>h.edge)?a.edge:0)
 // Joined sides may never hand a king to whoever plays next.
 const bare=(a,next)=>a.alive.some(c=>{const k=!kin(c,next)&&kingOf(a.board,c);return k&&attacked(a.board,table(a,next).walls,k,[next])})
-function settleSides(a,next){joinSides(a);if(a.mod?.id!==INFINITE||!bare(a,next))return;const {mod}=a;tie3();const before=bare(a,next);a.mod=mod;if(before){joinSides(a);return}delete a.mod;a.owed=true}
+function settleSides(a){joinSides(a)}
 // The wheel: something new for the whole table. If Infinite would hand over a king, it turns again a move later.
 function wheel(a,next){
- const n=rounds(a);if(!a.mods?.length||a.spun===n||!a.owed&&agenda(n)!=='mod')return
- const was=a.mod,others=a.mods.filter(id=>id!==was?.id);a.spun=n
- for(const id of [...(others.length?others:a.mods)].sort(()=>Math.random()-.5)){a.mod={n:a.n+1,id};joinSides(a);if(id!==INFINITE||!bare(a,next)){a.n++;delete a.owed;return}}
+ const n=rounds(a),was=a.mod,from=(a.mods||[]).filter(id=>!has(was,id)).sort(()=>Math.random()-.5);if(!from.length||a.spun===n||!a.owed&&agenda(n)!=='mod')return
+ a.spun=n
+ for(const id of from){a.mod={n:a.n+1,id,all:[...held(was),id]};joinSides(a);if(id!==INFINITE||!bare(a,next)){a.n++;delete a.owed;return}}
  a.mod=was;a.owed=true;joinSides(a)
 }
 // The dead walk after their master's move. What they eat of the others gets up as his.
@@ -235,7 +235,7 @@ function shamble(a,side){
   a.board=o.bd;a.home=a.home.filter(s=>s!==from&&s!==o.to);z.square=o.to
   for(const v of [...(a.armor||[]),...(a.ghosts||[]),...a.bombs.filter(b=>!b.ground)])if(v.square===from)v.square=o.to
   if(trap)a.bombs.push({square:o.to,fuse:0,by:side,ground:true})
-  if(o.prey){a.still=0;if(!o.fake&&!kin(o.prey[0],side)&&a.mod?.id===MONEY)reap(a,side,o.prey[1])}
+  if(o.prey){a.still=0;if(!o.fake&&!kin(o.prey[0],side)&&has(a.mod,MONEY))reap(a,side,o.prey[1])}
   a.lurch={n:++a.n,from,to:o.to,piece:p,color:side,prey:o.prey,rise:o.rise}
  }
 }
@@ -337,7 +337,7 @@ function pass(a,side){
   at=(at+1)%SIDES.length;const c=SIDES[at];if(!a.alive.includes(c))continue
   // Two tails cost him this turn as well.
   if(a.sleep===c){delete a.sleep;if(!inCheck(a,c))continue}
-  crumble(a,c);settleSides(a,c);wheel(a,c)
+  crumble(a,c);settleSides(a);wheel(a,c)
   {const due=(a.bombs||[]).filter(b=>b.fuse<=0).map(b=>b.square);if(due.length)explode(a,due,c)}
   a.turn=c;a.ply++
   a.shield=(a.shield||[]).filter(v=>v!==c)
@@ -367,7 +367,7 @@ function nope(a,side){
  for(const k of Object.keys(a))delete a[k]
  Object.assign(a,structuredClone(was),{n:now.n,ply:now.ply+1})
  a.hands[color]=hand;if(a.due)a.due=Date.now()+HURRY
- settleSides(a,a.turn)
+ settleSides(a)
  const i=a.hands[side].findIndex(v=>look(v)===NOPE);if(i>=0)a.hands[side].splice(i,1)
  event(a,NOPE,side,{victim:color})
  a.undo={color:side,slots:[mine],was:before}
@@ -391,7 +391,7 @@ export function play(a,side,body){
 function appraise(a,side,body){
  try{
   const c=table(a,side),hand=a.hands[side].map(look),ids=(body.slots||[]).map(i=>hand[i]),fits=m=>m.from===body.move.from&&m.to===body.move.to&&m.promotion===body.move.promotion&&(body.move.exit===undefined||m.exit===body.move.exit),price=l=>l.reduce((n,id)=>n+cardWorth(id)*.6,0)
-  const value=(m,l)=>judge(a,side,m,c,true)*100-price(l)+(a.mod?.id===MONEY?eaten(a.board,m).reduce((n,s)=>n+(kin(a.board[s][0],side)?0:BOUNTY[a.board[s][1]]||0),0):0),list=plain(a,side).map(m=>value(m,[])),mine=moves(a,side,ids).find(fits);if(!mine||list.length<2)return null
+  const value=(m,l)=>judge(a,side,m,c,true)*100-price(l)+(has(a.mod,MONEY)?eaten(a.board,m).reduce((n,s)=>n+(kin(a.board[s][0],side)?0:BOUNTY[a.board[s][1]]||0),0):0),list=plain(a,side).map(m=>value(m,[])),mine=moves(a,side,ids).find(fits);if(!mine||list.length<2)return null
   const own=value(mine,ids),best=Math.max(own,...list),score=mark(best,own);return {score,grade:score>98?'Best':score>82?'Good':score>64?'Slight Inaccuracy':score>42?'Bad':score>20?'Blunder':'Terrible'}
  }catch(e){console.error('Cardsman stumbled',e?.message);return null}
 }
@@ -465,8 +465,8 @@ function attempt(a,side,body){
   const grudge=under(a.rule?.[v[0]],PACIFIST);if(grudge)grudge.avenge=land
  }
  if(m.promotion)deed(a,side,'promo')
- if(a.alive.some(f=>{const k=!kin(f,side)&&kingOf(a.board,f);return k&&attacked(a.board,table(a,side).walls,k,[side])})){deed(a,side,'check');deed(a,side,'twice');if(taken.length)deed(a,side,'snap');if(a.mod?.id===CHECKS){draw(a,side);draw(a,side);a.boon={n:++a.n,side,cards:2}}}
- if(a.mod?.id===MONEY)for(const v of taken)if(BOUNTY[v[1]])reap(a,side,v[1])
+ if(a.alive.some(f=>{const k=!kin(f,side)&&kingOf(a.board,f);return k&&attacked(a.board,table(a,side).walls,k,[side])})){deed(a,side,'check');deed(a,side,'twice');if(taken.length)deed(a,side,'snap');if(has(a.mod,CHECKS)){draw(a,side);draw(a,side);a.boon={n:++a.n,side,cards:2}}}
+ if(has(a.mod,MONEY))for(const v of taken)if(BOUNTY[v[1]])reap(a,side,v[1])
  if(taken.length&&under(a.rule?.[side],BUTTER)&&a.hands[side].length){const slot=Math.floor(Math.random()*a.hands[side].length);a.slip={n:++a.n,side,slot};a.hands[side].splice(slot,1)}
  const again=a.encore;delete a.encore
  if(volley(ids)){a.encore=a.bonus=true;if(plain(a,side).length&&plain(glimpse(a,side),side).length){a.ply++;if(a.due)a.due=Date.now()+HURRY;return}delete a.encore;delete a.bonus}
@@ -527,7 +527,7 @@ function cast(a,side,body,held,hand,acted){
   // Whoever stood in front of a king may be struck too. That is a check, and it ends the turn, so the king can answer it.
   const was={...a.board,[square]:p},open=bd=>a.alive.some(f=>{const k=!kin(f,side)&&kingOf(bd,f);return k&&attacked(bd,table(a,side).walls,k,[side])})
   if(open(a.board)&&!open(was)&&!inCheck(a,side)){
-   deed(a,side,'check');deed(a,side,'twice');if(a.mod?.id===CHECKS){draw(a,side);draw(a,side);a.boon={n:++a.n,side,cards:2}}
+   deed(a,side,'check');deed(a,side,'twice');if(has(a.mod,CHECKS)){draw(a,side);draw(a,side);a.boon={n:++a.n,side,cards:2}}
    a.last=null;pass(a,side);return
   }
  }
@@ -558,7 +558,7 @@ function cast(a,side,body,held,hand,acted){
  if(id===REDO){
   const {board,home}=a.past[side];a.board=board;a.home=home;a.last=null
   for(const k of ['extra','ice','ghosts','holes','portals','armor','ep','fallen','bonus','bombs'])delete a[k]
-  a.decoys=structuredClone(a.past[side].decoys);a.zombies=structuredClone(a.past[side].zombies);settleSides(a,side)
+  a.decoys=structuredClone(a.past[side].decoys);a.zombies=structuredClone(a.past[side].zombies);settleSides(a)
   a.shield=[];delete a.past[side]
  }
  a.run=[...(a.run||[]),id]

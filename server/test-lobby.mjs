@@ -38,8 +38,7 @@ for(const [from,to] of [['e2','e4'],['e7','e5'],['g1','f3'],['b8','c6'],['f1','c
  assert.equal(result.arc.ply,++ply)
  assert(result.arc.last.grade)
 }
-// Three moves each: the dealer is here, and nobody wants anything.
-const visit=await call('w','poll');assert.equal(visit.arc.market.cards.length,3);await call('w','move',{ply,out:true,market:3});await call('b','move',{ply,out:true,market:3})
+// Three moves each: too early for the dealer.
 const turn=await call('w','poll')
 assert(turn.arc.discard)
 const drawn=await call('w','move',{ply,discard:3})
@@ -178,11 +177,11 @@ console.log('Rules over the server passed')
 {// The dealer stops both clocks, serves whoever pays first, and leaves when both are out or time is up
  const real=Date.now;let ahead=0;Date.now=()=>real()+ahead
  const g=await call('w','create',{arcana:true,seconds:300});code=g.code;await call('b','join')
- const s=JSON.parse(row.state);s.arc.moved={w:8,b:8};s.arc.coins={w:100,b:100};row.state=JSON.stringify(s)
+ const s=JSON.parse(row.state);s.arc.moved={w:9,b:9};s.arc.coins={w:100,b:100};row.state=JSON.stringify(s)
  await call('w','move',{ply:0,move:{from:'e2',to:'e4'}});ahead+=5000;const o=await call('b','move',{ply:1,move:{from:'e7',to:'e5'}});assert(o.arc.market,o.error);assert.equal(o.clock.start,0);assert(o.clock.b<=295000)
  ahead+=9000;const q=await call('w','poll');assert(q.arc.market.endsIn<23000);assert.equal(q.clock.start,0);assert((await call('w','move',{ply:2,move:{from:'d2',to:'d4'}})).error)
- const pickN=q.arc.market.cards.findIndex(c=>!c.mystery),card=q.arc.market.cards[pickN],b=await call('b','move',{ply:7,buy:pickN,market:9,swap:0});assert(!b.error,b.error);assert.equal(b.arc.coins,100-card.price);assert(b.arc.hand.includes(card.id))
- assert.equal((await call('w','move',{ply:2,buy:pickN,market:9})).error,'Already sold');assert(!(await call('w','move',{ply:2,out:true,market:9})).error);assert((await call('b','poll')).arc.market.out.w)
+ const pickN=q.arc.market.cards.findIndex(c=>!c.mystery),card=q.arc.market.cards[pickN],b=await call('b','move',{ply:7,buy:pickN,market:10,swap:0});assert(!b.error,b.error);assert.equal(b.arc.coins,100-card.price);assert(b.arc.hand.includes(card.id))
+ assert.equal((await call('w','move',{ply:2,buy:pickN,market:10})).error,'Already sold');assert(!(await call('w','move',{ply:2,out:true,market:10})).error);assert((await call('b','poll')).arc.market.out.w)
  ahead+=25000;const z=await call('b','poll');assert(!z.arc.market);assert(z.clock.start>0);assert.equal(z.clock.w,q.clock.w,'no time was lost');assert.equal(z.arc.ply,2)
  ahead+=4000;const y=await call('w','move',{ply:2,move:{from:'d2',to:'d4'}});assert(!y.error,y.error);assert(y.clock.w<=q.clock.w-4000&&y.clock.w>q.clock.w-6000)
  Date.now=real

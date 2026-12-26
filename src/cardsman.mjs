@@ -1,5 +1,5 @@
 // Cardsman, our own engine. It plays by the rules of this table: joined sides, walls, fakes, zombies. And it knows what cards, bishoops and the shop are worth.
-import {WORTH,BOUNTY,MONEY,CHECKS,INFINITE,CHESS,LIGHTNING,SHRINK,BOMB,FROZEN,ARMOR,GHOST,ZOMBIE,REBORN,under,askPrice,options,resolve,look,isFake} from './cards.mjs'
+import {has,WORTH,BOUNTY,MONEY,CHECKS,INFINITE,CHESS,LIGHTNING,SHRINK,BOMB,FROZEN,ARMOR,GHOST,ZOMBIE,REBORN,under,askPrice,options,resolve,look,isFake} from './cards.mjs'
 const VALUE=[0,100,320,335,500,950,20000],TYPE={p:1,n:2,b:3,r:4,q:5,k:6},CP={p:100,n:320,b:335,r:500,q:950,k:0}
 const index=s=>(8-s[1])*8+s.charCodeAt(0)-97
 // Where every piece may step from every square, once for each width of a joined board. Width 0 is an ordinary one.
@@ -71,8 +71,8 @@ export const accuracy=a=>a&&a[1]>=1?Math.round((a[0]/a[1]+a[1]/a[2])/2):null
 const LIMIT=()=>typeof document==='undefined'?110:28
 // How good was this move among everything he could have done, cards included?
 export function rate(board,arc,side,now,hand,played){
- const began=Date.now(),foe=side==='w'?'b':'w',stuck=arc.zombies?.map(z=>z.square),rest=[],mod=arc.mod?.id
- const extra=(m,after,ids)=>{let n=-ids.reduce((v,id)=>v+cardWorth(id)*.6,0);const prey=board.get(m.victim||m.to);if(mod===MONEY&&prey&&prey.color===foe)n+=BOUNTY[prey.type]*1.2||0;if(mod===CHECKS){const k=after.board().flat().find(p=>p?.type==='k'&&p.color===foe);if(k&&after.isAttacked(k.square,side))n+=95}if(m.friendly)n+=120;return n}
+ const began=Date.now(),foe=side==='w'?'b':'w',stuck=arc.zombies?.map(z=>z.square),rest=[],mod=arc.mod
+ const extra=(m,after,ids)=>{let n=-ids.reduce((v,id)=>v+cardWorth(id)*.6,0);const prey=board.get(m.victim||m.to);if(has(mod,MONEY)&&prey&&prey.color===foe)n+=BOUNTY[prey.type]*1.2||0;if(has(mod,CHECKS)){const k=after.board().flat().find(p=>p?.type==='k'&&p.color===foe);if(k&&after.isAttacked(k.square,side))n+=95}if(m.friendly)n+=120;return n}
  const add=(m,ids)=>{const after=resolve(board,m);rest.push({m,ids,after,extra:after?extra(m,after,ids):0,v:after?0:20000})}
  for(const m of options(board,null,now))add(m,[])
  for(const [i,id] of hand.entries())if(hand.indexOf(id)===i&&Date.now()-began<LIMIT()*.4)for(const m of options(board,[id],now))add(m,[id])

@@ -5,8 +5,12 @@ import * as C from './src/cards.mjs'
 house.judge=false
 const any=l=>l[Math.floor(Math.random()*l.length)],N=Number(process.env.GAMES)||150,seen={}
 const tick=k=>seen[k]=(seen[k]||0)+1
+{// Lightning flies up the files from his own side: his men are no cover, the enemy's are. Behind a king or a queen it is safe too
+ const hit=f=>C.aims(C.load(f),C.LIGHTNING,{}).sort().join()
+ assert.equal(hit('r1n1r1r1/pp1p2k1/2b1q3/8/8/P7/8/4K3 w - - 0 1'),'a7,b7,c6,d7');assert.equal(hit('4k3/8/8/8/8/2P5/2N5/2R1K3 b - - 0 1'),'c3')
+}
 {// Two on one move: the second a move later. Nothing ever shares a move.
- const l=n=>C.agenda(n);assert.deepEqual([3,5,7,10,11,15,16,20,21,22].map(l),['shop','bid','rule','mod','bid','bid','shop','mod','bid','rule']);assert.equal(C.agenda(10,false),'bid')
+ const l=n=>C.agenda(n);assert.deepEqual([3,5,10,11,12,15,20,21,22,23,25,30,40,43,60,63].map(l),[null,'shop','shop','rule','bid','shop','shop','rule','bid','mod','shop','shop','shop','mod','shop','mod']);assert.equal(C.agenda(23,false),null)
 }
 {// A rook goes on behind the portal as far as it likes, a knight one step, and a pushed man stays the old way.
  const go=(fen,from)=>C.options(C.load(fen),null,{portal:[['h4','a6']]}).filter(m=>m.from===from&&m.to==='h4').map(m=>m.exit).sort().join()
@@ -27,7 +31,7 @@ const tick=k=>seen[k]=(seen[k]||0)+1
 }
 for(let g=0;g<N;g++){
  const s={arc:initial(true,g%2===0,g%5===0),moves:[]},a=s.arc;a.coins={w:300,b:300}
- if(g%3===0)a.mod={n:1,id:g/3%3|0};let still=0
+ if(g%3===0)a.mod={n:1,id:g/3%3|0,all:g%2?[0,1,2]:undefined};let still=0
  for(let i=0;i<520&&!s.end;i++){
   if(Math.random()<.2)for(const c of ['w','b'])if(a.hands[c].length<5)a.hands[c].push(any([38,39,40,40,26,29,23,21,20,35,34,37,30,32,6,14]))
   if(a.market){for(const c of ['w','b'])if(a.market)playArc(s,c,{out:true,market:a.market.n});if(a.market){a.market.ends=0;expire(s)}tick('market');continue}

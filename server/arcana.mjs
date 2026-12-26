@@ -1,6 +1,6 @@
 import {Chess} from '../chess.js'
 import {accuracy,aim,book,cardWorth,deals,mark,rate} from '../src/cardsman.mjs'
-import {sinks,cracks,rim,volley,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,extensions,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,spans,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,MELT,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,SHRINK,DECOY,BOMB,YEET,COPY,WHEEL,duo,castable,targets,edit,blast,quad,queenOf,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,GAVEL,RAISE,LIGHTNING,WALL,ZOMBIE,agenda,MODS,CHECKS,MONEY,INFINITE,SPINNING,tie,seam,BOUNTY,allowed,prowl,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
+import {has,held,sinks,cracks,rim,volley,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,extensions,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,spans,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,MELT,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,SHRINK,DECOY,BOMB,YEET,COPY,WHEEL,duo,castable,targets,edit,blast,quad,queenOf,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,GAVEL,RAISE,LIGHTNING,WALL,ZOMBIE,agenda,MODS,CHECKS,MONEY,INFINITE,SPINNING,tie,seam,BOUNTY,allowed,prowl,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
 // With preget every card is drawn at the end of one's own turn instead, in the open, so both start with three.
@@ -100,12 +100,12 @@ const reap=(a,side,type)=>{earn(a,side,BOUNTY[type]);a.boon={n:(a.boon?.n||0)+1,
 const joinSides=a=>tie(a.mod,a.holes?.some(h=>h.edge)?a.edge:0)
 // Joined sides may never hand a king to whoever moves next.
 const bare=a=>{const b=at(a),t=b.turn(),k=b.board().flat().find(p=>p?.type==='k'&&p.color!==t);return !!k&&b.isAttacked(k.square,t)}
-function settleSides(a){joinSides(a);if(a.mod?.id===INFINITE&&bare(a)){delete a.mod;a.owed=true;joinSides(a)}}
+function settleSides(a){joinSides(a)}
 // The wheel: something new for the whole table. If Infinite would hand over a king, it turns again a move later.
 function wheel(a){
- const n=Math.min(a.moved.w,a.moved.b);if(!a.mods?.length||a.spun===n||!a.owed&&agenda(n)!=='mod')return
- const was=a.mod,others=a.mods.filter(id=>id!==was?.id),from=[...(others.length?others:a.mods)].sort(()=>Math.random()-.5);a.spun=n;a.wheels??=was?.n||0
- for(const id of from){a.mod={n:a.wheels+1,id};joinSides(a);if(id!==INFINITE||!bare(a)){a.wheels++;delete a.owed;if(a.due)a.due+=SPINNING;return}}
+ const n=Math.min(a.moved.w,a.moved.b),was=a.mod,from=(a.mods||[]).filter(id=>!has(was,id)).sort(()=>Math.random()-.5);if(!from.length||a.spun===n||!a.owed&&agenda(n)!=='mod')return
+ a.spun=n;a.wheels??=was?.n||0
+ for(const id of from){a.mod={n:a.wheels+1,id,all:[...held(was),id]};joinSides(a);if(id!==INFINITE||!bare(a)){a.wheels++;delete a.owed;if(a.due)a.due+=SPINNING;return}}
  a.mod=was;a.owed=true;joinSides(a)
 }
 // The dead walk after their master's move. What they eat of the enemy gets up as his.
@@ -128,7 +128,7 @@ function shamble(a,side){
   for(const v of [a.armor,a.ghost,a.ice,...a.bombs.filter(b=>!b.ground),under(a.rule?.[side],POTATO)])if(v?.square===from)v.square=o.to
   if(a.armor?.twin===from)a.armor.twin=o.to
   for(const d of duds)if(d.trap)a.bombs.push({square:o.to,fuse:0,by:d.side,ground:true})
-  if(o.prey&&!duds.length&&o.prey.color!==side&&a.mod?.id===MONEY)reap(a,side,o.prey.type)
+  if(o.prey&&!duds.length&&o.prey.color!==side&&has(a.mod,MONEY))reap(a,side,o.prey.type)
   a.lurch={n:(a.lurch?.n||0)+1,from,to:o.to,type:p.type,color:side,prey:o.prey&&{type:o.prey.type,color:o.prey.color},rise:o.rise}
  }
 }
@@ -729,7 +729,7 @@ function act(s,side,body){
    if(!open.isAttacked(king.square,side)||open.inCheck())finish(s,open)
    else{
     deed(a,side,'check');deed(a,side,'twice')
-    if(a.mod?.id===CHECKS){bonus(a,side);bonus(a,side);a.boon={n:(a.boon?.n||0)+1,side,cards:2}}
+    if(has(a.mod,CHECKS)){bonus(a,side);bonus(a,side);a.boon={n:(a.boon?.n||0)+1,side,cards:2}}
     a.history=[...a.history,{fen:a.fen,decoys:structuredClone(a.decoys),zombies:structuredClone(a.zombies)}].slice(-16);a.last=null;s.moves.push('--');handOver(s,side,passed(open));return
    }
   }
@@ -841,9 +841,9 @@ function act(s,side,body){
   if(king&&next.isAttacked(king.square,side)){
    deed(a,side,'check');deed(a,side,'twice');if(lost&&lost.color!==side)deed(a,side,'snap')
    if(!next.moves().length)deed(a,side,'mate')
-   if(a.mod?.id===CHECKS){bonus(a,side);bonus(a,side);a.boon={n:(a.boon?.n||0)+1,side,cards:2}}
+   if(has(a.mod,CHECKS)){bonus(a,side);bonus(a,side);a.boon={n:(a.boon?.n||0)+1,side,cards:2}}
   }
-  if(a.mod?.id===MONEY)for(const v of [a.last.decoy?null:lost,a.last.second])if(v&&v.color!==side&&BOUNTY[v.type])reap(a,side,v.type)
+  if(has(a.mod,MONEY))for(const v of [a.last.decoy?null:lost,a.last.second])if(v&&v.color!==side&&BOUNTY[v.type])reap(a,side,v.type)
  }
  {
   let taken;[a.decoys,taken]=haul(a.decoys,m,land,prey);const caught=taken.filter(d=>d.trap)

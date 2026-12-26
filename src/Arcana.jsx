@@ -41,7 +41,7 @@ import Fuse from './Fuse'
 import Coin,{LAUNCH,FLIGHT} from './Coin'
 import {attach,burst,calm,dust,ring,setTether} from './spells'
 import {crunch,thunder,preload,setSound,sfx,hush,shoutOut,voice} from './sfx'
-import {INFINITE,tie,LIGHTNING,WALL,ZOMBIE,SPINNING,spans,SHRINK,DECOY,BOMB,duo,castable,targets,FLIP,REBORN,under,payOf,partners,TWINS,loaded,deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,reaches,PEEK,look,aimed as aimedCard,aims,secret} from './cards.mjs'
+import {has,INFINITE,tie,LIGHTNING,WALL,ZOMBIE,SPINNING,spans,SHRINK,DECOY,BOMB,duo,castable,targets,FLIP,REBORN,under,payOf,partners,TWINS,loaded,deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,reaches,PEEK,look,aimed as aimedCard,aims,secret} from './cards.mjs'
 
 // The 3D table is big, so it is fetched only by those who look at it.
 const table3=()=>import('./Table'),Table=lazy(()=>table3().then(m=>({default:m.Table})))
@@ -85,7 +85,7 @@ export function Held({mate,card,index,count,color,order,disabled,discard,marked,
   const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,s=e.currentTarget.style
   s.setProperty('--ry',(x-.5)*26+'deg');s.setProperty('--rx',(.5-y)*20+'deg');s.setProperty('--mx',x*100+'%');s.setProperty('--my',y*100+'%')
  }
- return <div className={'slot'+(mate?' mate':'')+(read?' read':'')+(spied?' spied':'')} onPointerEnter={e=>{if(e.pointerType==='mouse'){flick(index);look(index)}}} onPointerLeave={()=>look(-1)} onContextMenu={e=>{e.preventDefault();turn(card.uid)}} style={{'--t':offset*5.5+'deg','--d':`calc(var(--card)*${(offset*offset*.028).toFixed(3)})`,'--hue':hues[card.id],zIndex:order>=0?20+order:undefined}}>
+ return <div className={'slot'+(mate?' mate':'')+(read?' read':'')+(spied?' spied':'')} onPointerEnter={e=>{if(e.pointerType==='mouse'){flick(index);look(index)}}} onPointerLeave={e=>{look(-1);if(read&&e.pointerType==='mouse')turn(card.uid)}} onContextMenu={e=>{e.preventDefault();if(order>=0&&!disabled)choose(index);else turn(card.uid)}} style={{'--t':offset*5.5+'deg','--d':`calc(var(--card)*${(offset*offset*.028).toFixed(3)})`,'--hue':hues[card.id],zIndex:order>=0?20+order:undefined}}>
  <button ref={ref} className={'card'+(alert?' alert':trade?' trade':discard?' doom'+(marked?' marked':''):'')} data-card={index} aria-label={label(card.id)+(read?'. '+deck[card.id][3]:'')} aria-pressed={order>=0||!!marked} aria-disabled={disabled}
   onKeyDown={e=>{if(e.key==='f'||e.key==='F')turn(card.uid)}} onFocus={()=>look(index)} onBlur={()=>look(-1)}
   onPointerMove={lean} onPointerDown={e=>drag(e,index,card.uid,disabled)} onClick={()=>{if(!disabled)choose(index)}}>
@@ -154,7 +154,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  const mover=raw.burner||raw.fen.split(' ')[1],acting=tossing?cast.color:mover,owner=arc?room.side:acting
  // On a shared device the table is shown the way the acting player may see it.
  const position=useMemo(()=>arc||publicArc(game,owner),[arc,game,owner])
- const sides=position.mod?.id===INFINITE&&(!arc||room.ready)?(position.edge||0)+1:0;tie(position.mod,position.edge)
+ const sides=has(position.mod,INFINITE)&&(!arc||room.ready)?(position.edge||0)+1:0;tie(position.mod,position.edge)
  const pits=position.pits?.join(),dudKey=position.duds?.join()
  // The rules see the holes. The table is drawn from the pieces alone, so a new hole does not replay the last move.
  const takeOf=m=>m?.defender&&!m.back?skins[m.color]?.take:null,flyBy=(m,turned)=>{const k=turned?-1:1;return {'--fx':k*Math.sign(m.to.charCodeAt(0)-m.from.charCodeAt(0)),'--fy':k*-Math.sign(m.to[1]-m.from[1])}}
@@ -562,7 +562,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   if(arc){bump('games');if(end.startsWith(names[room.side]+' wins'))bump('wins')}
  },[end])
  useEffect(()=>{
-  const key=e=>{if(e.key==='Escape'){latest.current.think?.(null);arm([]);pick('');ask(null);mark(null)}}
+  const key=e=>{if(e.key==='Escape'){document.activeElement?.closest?.('.card')?.blur();flipTo(null);latest.current.think?.(null);arm([]);pick('');ask(null);mark(null)}}
   addEventListener('keydown',key)
   return ()=>removeEventListener('keydown',key)
  },[])

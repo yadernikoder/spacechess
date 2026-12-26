@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {MODS,SPINNING} from './cards.mjs'
+import {MODS,SPINNING,held} from './cards.mjs'
 import {calm} from './spells'
 import {sfx} from './sfx'
 const TONE=['#5aa9ff','#f2b632','#a06bff'],DARK=['#1c4f95','#8a5608','#4d25a0']
@@ -13,7 +13,7 @@ export default function Wheel({mod,mods}){
  const seen=useRef(mod?.n||0),[now,turn]=useState(null)
  useEffect(()=>{
   if(!mod||mod.n<=seen.current)return
-  seen.current=mod.n;const pool=mods?.length?mods:[mod.id],slots=pool.length===1?[pool[0],pool[0],pool[0],pool[0]]:Array.from({length:pool.length*2},(_,i)=>pool[i%pool.length]),step=360/slots.length,hits=slots.flatMap((id,i)=>id===mod.id?[i]:[]),stop=hits[Math.floor(Math.random()*hits.length)]
+  seen.current=mod.n;const rest=(mods||[]).filter(id=>id===mod.id||!held(mod).includes(id)),pool=rest.length?rest:[mod.id],slots=pool.length===1?[pool[0],pool[0],pool[0],pool[0]]:Array.from({length:pool.length*2},(_,i)=>pool[i%pool.length]),step=360/slots.length,hits=slots.flatMap((id,i)=>id===mod.id?[i]:[]),stop=hits[Math.floor(Math.random()*hits.length)]
   const to=360*(calm()?0:6)-stop*step+(Math.random()-.5)*step*.55,quiet=calm(),time=quiet?0:3000,timers=[]
   turn({key:mod.n,id:mod.id,slots,step,to,time})
   if(!quiet){sfx('whoosh',0,.8);for(let k=1,total=Math.floor(to/step);k<=total;k++){const p=k/total,t=1-(1-p)**(1/3.200);if(total-k<13||k%2===0)timers.push(setTimeout(()=>sfx('tick',0,1.2+p*.3),t*time))}}
@@ -27,7 +27,7 @@ export default function Wheel({mod,mods}){
   <circle cx="100" cy="100" r="13" fill="#f0c878" stroke="#160a24" strokeWidth="4"/><path d="M100 26L88 -2H112Z" fill="#fff" stroke="#160a24" strokeWidth="4" strokeLinejoin="round"/></svg></div>
   <div className="wheelSays"><ModArt id={id}/><strong>{MODS[id][0]}</strong><span>{MODS[id][1]}</span></div></div>
 }
-export const ModTag=({mod})=>mod?<span className="modTag" style={{'--tone':TONE[mod.id]}} title={MODS[mod.id][1]} key={mod.n}><ModArt id={mod.id}/><b>{MODS[mod.id][0]}</b></span>:null
+export const ModTag=({mod})=>mod?<div className="modTags">{held(mod).map(id=><span className="modTag" style={{'--tone':TONE[id]}} title={MODS[id][1]} key={id}><ModArt id={id}/><b>{MODS[id][0]}</b></span>)}</div>:null
 // A bolt out of the sky, and what is left of whoever stood there.
 export const Bolt=({x,y,size,seed=1})=>{const zig=(n,w)=>{let s='M'+x+' -20';for(let i=1;i<n;i++)s+=`L${x+Math.sin(seed*13+i*7.3)*w} ${(y+20)*i/n-20}`;return s+`L${x} ${y}`}
  return <div className="bolt" aria-hidden="true"><i/><svg>{[[9,size*.9],[7,size*1.3]].map(([n,w],i)=><g key={i} opacity={i?.55:1}><path d={zig(n,w)} stroke="#8fd0ff" strokeWidth={i?7:17}/><path d={zig(n,w)} stroke="#fff" strokeWidth={i?2.500:6}/></g>)}<ellipse cx={x} cy={y+size*.32} rx={size*.44} ry={size*.17} fill="#0b0710" opacity=".7"/></svg></div>}

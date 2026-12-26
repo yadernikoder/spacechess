@@ -8,7 +8,7 @@ const seen={},tick=k=>seen[k]=(seen[k]||0)+1,any=l=>l[Math.floor(Math.random()*l
 {T.lay('three');const a=initial(false);a.board={h1:'rk',a7:'bk',n8:'gk',e5:'rr'};a.portals=[{squares:['e9','c8'],side:'x',left:9}];const go=T.moves(a,'r').filter(m=>m.to==='e9').map(m=>m.exit).sort().join();assert.equal(go,'c10,c11,c8,c9')}
 {T.lay('three');T.tie3({id:2});assert.equal(T.moves({board:{h1:'rk',a7:'bk',n8:'gk',n5:'rb'},alive:['r','b','g'],hands:{r:[],b:[],g:[]}},'r').filter(m=>m.from==='n5').map(m=>m.to).filter(q=>'abc'.includes(q[0])).sort().join(),'a4,a6,b7,c8');T.tie3({id:2});const st=initial(false).board;assert(!T.attacked(st,Object.assign(new Set(),{duds:new Set()}),T.kingOf(st,'b'),['g']),'back to back, and at peace');T.tie3()}
 for(const mode of [undefined,'duo','boss'])for(let g=0;g<(Number(process.env.GAMES)||14);g++){
- const a=initial(false,mode),n0=0;if(g%3<3)a.mod={n:++a.n,id:g%3};let last=0
+ const a=initial(false,mode),n0=0;if(g%3<3)a.mod={n:++a.n,id:g%3,all:g%2?[0,1,2]:undefined};let last=0
  for(let i=0;i<700&&!a.end;i++){
   if(a.market){for(const c of [...a.alive])if(a.market)shop(a,c);if(a.market){a.market.ends=0;expire(a,Date.now())}tick('market');continue}
   const s=a.turn,ply=a.ply;if(Math.random()<.25&&a.hands[s].length<4)a.hands[s].push(any([38,39,40,40,26]))

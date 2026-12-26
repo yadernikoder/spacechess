@@ -1,3 +1,4 @@
+import {has} from './cards.mjs'
 import {useEffect,useRef} from 'react'
 import * as T from 'three'
 import {across,gateways,masonry,sculpt} from './Table'
@@ -121,7 +122,7 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
   for(const z of p.v.zombies||[])s.at.get(z.square)?.traverse(o=>{if(o.isMesh&&!o.userData.rot){o.userData.rot=true;o.material=o.material.clone();o.material.color.lerp(new T.Color(0x4f9a2c),.72);o.material.emissive.set(0x2c6a12);o.material.emissiveIntensity=.5}})
   for(const [q,m] of s.at){m.userData.up=q===p.from;const g=[...(p.v.ghosts||[]),...(p.v.decoys||[])].some(h=>h.square===q);if(g)m.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.4}})}
  }
- const joined=v.mod?.id===2?7-(v.edge||0):0
+ const joined=has(v.mod,2)?7-(v.edge||0):0
  useEffect(()=>{const s=st.current;if(!s||!joined)return;const g=gateways(joined+.25,8-(7-joined)*2,-1.5+(SIDES.length===4?1.5:0));s.scene.add(g);g.userData.turn(performance.now());s.kick();return ()=>{s.scene.remove(g);g.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose()});s.kick()}},[joined])
  live.current.props={v,from,moves,ready,hue,picks}
  useEffect(()=>{if(st.current&&!st.current.anims.length)dress();st.current?.kick()},[v,from,moves,ready,hue,picks?.join()])

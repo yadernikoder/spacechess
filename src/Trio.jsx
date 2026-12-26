@@ -123,7 +123,7 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
  },[plan,dreaming,busy,v])
  useCall(ready&&alive&&!v.end&&!busy&&(v.turn===side||!!v.market));useSeat(who,code,ready&&!v.end&&alive)
  useEffect(()=>{if(room?.next)again(room.next)},[room?.next])
- useEffect(()=>{const k=e=>{if(e.key==='Escape'){think(null);arm([]);hold('');burn(false)}};addEventListener('keydown',k);return ()=>removeEventListener('keydown',k)})
+ useEffect(()=>{const k=e=>{if(e.key==='Escape'){document.activeElement?.closest?.('.card')?.blur();flip(null);think(null);arm([]);hold('');burn(false)}};addEventListener('keydown',k);return ()=>removeEventListener('keydown',k)})
  function tap(s){
   if(dreaming&&!pointing){if(v.board[s]?.[0]===side&&plan?.from!==s&&!(plan&&!plan.to&&v.board[plan.from]===side+'k'&&v.board[s]===side+'r')){sfx('flip',0,1.2);think({from:s})}else if(plan&&!plan.to&&s!==plan.from){sfx('tick',0,1.3);think({...plan,to:s})}else think(null);return}
   if(pointing){aimAt(false);perform(POINT,ALL.indexOf(s));return}
