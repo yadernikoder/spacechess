@@ -41,7 +41,7 @@ export default function Bot({open,stage}){
   freeze()
   if(s.clock?.start&&body.use!=null&&s.arc.cast.id===COIN)s.clock.start+=TOSS
   refresh()
-  if(s.evaluation){const rev=s.arc.rev;if(s.end){s.arc.bar={w:s.end.startsWith('White')?25:s.end.startsWith('Black')?-25:0};refresh()}else barBeside(structuredClone({...s.arc,undo:undefined}),'w').then(w=>{if(s.arc.rev===rev&&!s.end){s.arc.bar={w};refresh()}})}
+  if(s.evaluation){const rev=s.arc.rev;if(s.end){s.arc.bar={w:s.end.startsWith('White')?1000:s.end.startsWith('Black')?-1000:0};refresh()}else barBeside(structuredClone({...s.arc,undo:undefined}),'w').then(w=>{if(s.arc.rev===rev&&!s.end){s.arc.bar={w};refresh()}})}
  }
  // Cardsman says what he thinks before it happens, off the page, so nothing stutters.
  const opinion=(side,body)=>body?.move||body?.use!=null||body?.discard!=null||body?.buy!=null||body?.out?rateBeside(structuredClone({...table.current,arc:{...table.current.arc,undo:undefined},film:undefined,players:{w:{elo:me.current.elo},b:{}}}),side,body):Promise.resolve(null)

@@ -25,12 +25,21 @@ export const chance=(cp,elo=2000)=>50+50*(2/(1+Math.exp(-.00368208*(.68+.32*Math
 // What a decision is called, by the share of the winning chances it gave away.
 export function call(best,mine,{second=mine,elo,gift=false,taken=false,slipped=false}={}){
  const p=v=>chance(v,elo),lost=p(best)-p(mine),mate=v=>v>=20000
- if(best>=29998&&mine<best-1||mate(best)&&mine<600)return 'Miss'
+ // A mate that was there: found, found the long way, or let go.
+ const steps=v=>Math.ceil((30000-v)/2)
+ if(mate(best)){
+  if(!mate(mine))return steps(best)<2||mine<600?'Miss':steps(best)<5?'Inaccuracy':'Good'
+  const late=steps(mine)-steps(best);if(late>0)return late<3?'Excellent':late<6?'Good':'Inaccuracy'
+ }
+ // Lost anyway: holding out longest is the best there is.
+ if(best<-20000&&mine<best-1)return mine<best-5?'Inaccuracy':'Good'
  if(gift&&lost<=2&&second<700&&mine>-50)return 'Brilliant'
- if(lost<.4)return p(best)-p(second)>=12&&p(second)<70&&!taken?'Great':'Best'
+ // Far ahead or far behind the chances hardly change any more, so there the points themselves count.
+ const wide=mate(best)||best<-20000?0:best-mine
+ if(lost<.4&&wide<45)return p(best)-p(second)>=12&&p(second)<70&&!taken?'Great':'Best'
  if(slipped&&lost>10&&p(best)>=62&&p(mine)>=30)return 'Miss'
  // Whoever still wins easily has not blundered.
- const fair=mine>=600?Math.min(lost,5):lost
+ const fair=Math.max(mine>=600?Math.min(lost,5):lost,Math.abs(best)>700?Math.min(9,wide/75):0)
  return fair<=2?'Excellent':fair<=5?'Good':fair<=10?'Inaccuracy':fair<=20?'Mistake':'Blunder'
 }
 // In a game that is already decided nearly everything is fine, so it says little about anybody.

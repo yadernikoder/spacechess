@@ -22,7 +22,7 @@ const B=new Int8Array(64),DUD=new Uint8Array(64),KING=[-1,-1]
 const DEPTHS=12,HOLES=Array.from({length:DEPTHS},()=>new Uint8Array(64)),DOORS=Array.from({length:DEPTHS},()=>new Int8Array(64).fill(-1));let SHUT=HOLES[0],GATE=DOORS[0],FADE=0
 const layer=ply=>{const k=ply<DEPTHS?ply:DEPTHS-1;SHUT=HOLES[k];GATE=DOORS[k]}
 let M=map(0),LEND=[[],[]],USED=[0,0],GATES=false,PAY=0,ZAP=0,ICE=-1,SAFE=-1,ICEPLY=-1,SAFEPLY=-1,SUNK=0,FREE=false,RULE=[null,null],START=0,RULED=0
-let nodes=0,stop=false,ends=0,budget=Infinity,h1=0,h2=0,salt=0,twice=false
+let nodes=0,stop=false,ends=0,budget=Infinity,h1=0,h2=0,salt=0,twice=false,whole=false
 const Z=n=>Int32Array.from({length:n},()=>(Math.random()*4294967296)|0),za=Z(64*16),zb=Z(64*16),zu=Z(128),zv=Z(128),zs=[(Math.random()*1e9)|0,(Math.random()*1e9)|0]
 const xor=(s,p)=>{const i=s*16+p+6;h1^=za[i];h2^=zb[i]}
 // --- memory
@@ -151,12 +151,12 @@ function search(side,depth,low,high,ply,score,free){
   const info=tInfo[at],d=info>>2,f=info&3;let v=tVal[at];if(v>MATE-200)v-=ply;else if(v<200-MATE)v+=ply
   first=tMove[at];if(d>=depth&&!pv&&(f===0||f===1&&v>=high||f===2&&v<=low))return v
  }
- if(free&&!check&&!pv&&!own&&depth>2&&score>=high&&open&&Math.abs(high)<MATE-200){
+ if(free&&!whole&&!check&&!pv&&!own&&depth>2&&score>=high&&open&&Math.abs(high)<MATE-200){
   let men=0;for(let s=0;s<64&&men<2;s++){const p=B[s]*side;if(p>1&&p<6&&!(DUD[s]&1))men++}
   if(men>1){UND[ply][1]=-1;UND[ply][2]=0;const v=-search(-side,depth-3-(depth>6?1:0),-high,1-high,ply+1,-score,false);if(stop)return low;if(v>=high)return v>MATE-200?high:v}
  }
  if(FADE)layer(ply);const n=gen(side,ply,false,ply<4);if(first||KILL[ply*2])for(let i=0;i<n;i++){const m=MV[ply][i];if(m===first)MS[ply][i]=2e9;else if(m===KILL[ply*2])MS[ply][i]=Math.max(MS[ply][i],8e5);else if(m===KILL[ply*2+1])MS[ply][i]=Math.max(MS[ply][i],7e5)}
- let shy=false,legal=0,start=low,mine=0;const thin=!check&&!pv&&depth<3&&score+depth*130+60<low
+ let shy=false,legal=0,start=low,mine=0;const thin=!whole&&!check&&!pv&&depth<3&&score+depth*130+60<low
  for(let i=0;i<n;i++){
   if(FADE)layer(ply);const code=pick(ply,i,n),s=code&63,t=code>>6&63,prey=make(code,side,ply),w=won;if(!bare&&hit(KING[c],-side)){undo(code,side,ply);continue}
   const bold=hit(KING[1-c],side);if(bold&&q?.peace){undo(code,side,ply);shy=true;continue}
@@ -166,7 +166,7 @@ function search(side,depth,low,high,ply,score,free){
   if(own)v=search(side,depth-1,low,high,ply+1,up,false)
   else if(legal===1)v=-search(-side,depth-1,-high,-low,ply+1,-up,true)
   else{
-   const r=quiet&&!check?RED[Math.min(31,depth)][Math.min(63,legal)]:0
+   const r=quiet&&!check&&!whole?RED[Math.min(31,depth)][Math.min(63,legal)]:0
    v=-search(-side,depth-1-r,-low-1,-low,ply+1,-up,true)
    if(v>low&&r)v=-search(-side,depth-1,-low-1,-low,ply+1,-up,true)
    if(v>low&&v<high)v=-search(-side,depth-1,-high,-low,ply+1,-up,true)
@@ -192,7 +192,13 @@ function begin(ms,most=Infinity){nodes=0;stop=false;ends=performance.now()+ms;bu
 // The worth of one position for whoever is to move, in hundredths of a pawn.
 export function worth(at,side,depth,most=6000,ms=1000){
  begin(ms,most);set(at,side,at.extra);const base=still()*side;let v=base+shape()*side
- for(let d=at.extra?1:0;d<=depth;d++){const w=search(side,d,-MATE,MATE,0,base,!at.extra);if(stop)break;v=w}
+ // Somebody is far ahead: is there a short mate? For that nothing may be skipped.
+ if(Math.abs(base)>450&&depth>5&&!at.extra){
+  const end=ends;ends=performance.now()+ms*.4;whole=true
+  for(let d=1;d<=5;d++){const w=search(side,d,-MATE,MATE,0,base,false);if(stop)break;v=w;if(Math.abs(w)>MATE-200)break}
+  whole=false;ends=end;stop=false;if(Math.abs(v)>MATE-200)return v
+ }
+ for(let d=at.extra?1:0;d<=depth;d++){const w=search(side,d,-MATE,MATE,0,base,!at.extra);if(stop)break;v=w;if(Math.abs(w)>MATE-200&&MATE-Math.abs(w)<=d)break}
  return v
 }
 // Plans are positions after something was done, and whose turn it is there. Every one is followed deeper and deeper, the best looking first,

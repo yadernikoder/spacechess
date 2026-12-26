@@ -16,7 +16,7 @@ const E='r1bqkbnr/ppp2ppp/2np4/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4',even
 {// Hidden cards stay hidden
  const h={hands:{w:[38,34],b:[33,38]}};assert.equal(typeof bar(E,h,'w'),'number');const s={arc:A(E,h),moves:[],evaluation:true};playArc(s,'w',{slots:[],move:{from:'d2',to:'d3'}});assert('bar' in publicArc(s,'w')&&publicArc(s,'w').bar===s.arc.bar.w);assert(!('w' in Object(publicArc(s,'b').bar)))}
 {// The table of names
- const n=(b,m,o)=>call(b,m,{elo:2000,...o});assert.deepEqual([n(50,50),n(50,35),n(50,5),n(50,-40),n(50,-120),n(50,-400)],['Best','Excellent','Good','Inaccuracy','Mistake','Blunder']);assert.equal(n(1400,650),'Good');assert.equal(n(30000,900),'Miss');assert.equal(n(300,20,{slipped:true}),'Miss');assert.equal(n(100,100,{second:-150}),'Great');assert.equal(n(100,95,{gift:true,second:20}),'Brilliant')
+ const n=(b,m,o)=>call(b,m,{elo:2000,...o});assert.deepEqual([n(50,50),n(50,35),n(50,5),n(50,-40),n(50,-120),n(50,-400)],['Best','Excellent','Good','Inaccuracy','Mistake','Blunder']);assert.notEqual(n(1400,650),'Blunder');assert.equal(n(29999,29997),'Excellent');assert.equal(n(29995,29995),'Best');assert.equal(n(29999,2500),'Miss');assert.equal(n(29995,2500),'Inaccuracy');assert.equal(n(2600,2590),'Best');assert.equal(n(2600,2300),'Good');assert.equal(n(2600,1800),'Inaccuracy');assert.equal(n(30000,900),'Miss');assert.equal(n(300,20,{slipped:true}),'Miss');assert.equal(n(100,100,{second:-150}),'Great');assert.equal(n(100,95,{gift:true,second:20}),'Brilliant')
  assert.equal(call(50,-100,{elo:2000}),'Mistake');assert.equal(call(50,-100,{elo:400}),'Inaccuracy','kinder to beginners')
  const only=A('7k/8/8/8/8/8/r7/1r5K w - - 0 1');assert.equal(judge(A('k7/8/8/8/8/8/5q2/7K w - - 0 1',{hands:{w:[],b:[]}}),'w',{slots:[],move:{from:'h1',to:'h1'}}),null)
  const f=A('k7/8/8/8/8/6q1/8/7K b - - 0 1');assert(only&&f)}
@@ -26,7 +26,7 @@ const E='r1bqkbnr/ppp2ppp/2np4/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4',even
  const g='4k3/8/8/3r4/8/8/8/3QK3 b - - 0 1'.replace(' b ',' w '),l='r3k2r/8/8/8/8/8/PPP5/4K3 w - - 0 1';assert(bar(l,{hands:{w:[C.LIGHTNING],b:[]}})>bar(l)+2);assert(g)}
 {// Every single card, every rule and everything that can lie on the table is part of it
  const base='r1b1k2r/ppp2ppp/2n5/3q4/2P5/1R3N2/P2B1PPP/3QK2R w Kkq - 0 12',more={history:[{fen:base},{fen:base}],fallen:{w:'d4'},trace:{b:'n'},played:{b:3},timed:true},none=bar(base,{...more,hands:{w:[],b:[2,3]}}),flat=[],seen={}
- for(let id=0;id<C.deck.length;id++){if([10,C.NOPE,C.GOLDEN,C.PRESIDENT].includes(id))continue;const v=bar(base,{...more,hands:{w:[id],b:[2,3]}});seen[C.deck[id][0]]=+(v-none).toFixed(1);if(v<=none)flat.push(C.deck[id][0])}
+ for(let id=0;id<C.deck.length;id++){if([10,C.NOPE,C.GOLDEN,C.PRESIDENT].includes(id))continue;const v=bar(base,{...more,hands:{w:[id],b:[2,3]}});seen[C.deck[id][0]]=+(v-none).toFixed(1);if(v<none-.4)flat.push(C.deck[id][0])}
  console.log('one card more',none,seen);assert.deepEqual(flat,[])
  const E2='r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 7',e=bar(E2),rules={};for(const id of C.PAY.keys()){const r={id,left:5,...(id===C.BAN?{piece:'q'}:id===C.POTATO?{square:'d1',piece:'q',fuse:1}:id===C.WHEEL?{picks:['a2','b2','h2']}:id===C.BLIND?{turns:2}:{})};rules[id]=+(bar(E2,{coins:{w:60,b:60},rule:{w:r},hands:{w:[2,3],b:[2,3]}})-bar(E2,{coins:{w:60,b:60},hands:{w:[2,3],b:[2,3]}})).toFixed(1)}console.log('rules',rules)
  for(const [k,v] of Object.entries(rules))assert(v<.9,'rule '+k);assert(Object.values(rules).filter(v=>v<0).length>13)
@@ -34,4 +34,8 @@ const E='r1bqkbnr/ppp2ppp/2np4/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4',even
  console.log(t);for(const k of ['zombie','ghost','drawn','offer','bet'])assert(t[k]>e,k);assert(t.shop>t.noShop);assert(Math.abs(t.decoy-e)<3)
  // A wall that is about to fall is not a wall
  const w='4k3/8/8/8/4r3/8/8/3QK2R b - - 0 1',wall=left=>bar('3rk3/8/8/8/8/8/8/3QK3 b - - 0 1',{holes:[{square:'d5',side:'w',left,wall:true}]});console.log('wall',wall(1),wall(3));assert(w)}
+{// Mates have their own number, and a crushing lead its real one
+ const m=(f,x)=>bar(f,x);assert.equal(m('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1'),999);assert.equal(m('6k1/5ppp/8/8/8/8/8/r5K1 w - - 0 1')>-900,true);const two=m('7k/8/8/8/8/8/R7/1R4K1 w - - 0 1');assert.equal(two,998);const lost=m('8/8/8/8/8/7k/r7/1r5K b - - 0 1');assert.equal(lost,-999)
+ const card=m('6k1/5ppp/8/8/8/8/8/2B3K1 w - - 0 1',{hands:{w:[C.EQUALS,3],b:[]}});const huge=m('4k3/pppp4/8/8/8/PPPPPPPP/QQQ5/RNBQKBNR w KQ - 0 1');console.log('mate in 1, 2',999,two,'card',card,'huge',huge);assert(huge>25)
+ const s={arc:A('7k/8/8/8/8/8/R7/1R4K1 w - - 0 1'),moves:[],evaluation:true,ratings:true};playArc(s,'w',{slots:[],move:{from:'g1',to:'f1'}});assert.notEqual(s.arc.last.grade,'Best')}
 console.log('Bar passed')

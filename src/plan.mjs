@@ -105,7 +105,7 @@ export function judge(arc,side,body,elo,all=LIMIT()){
  const r=plan(arc,side,{ms:all*.6,deepest:12,must:body}),mine=r.list.find(p=>p.must);if(!mine)return null
  // The best few and his own are looked at once more, each alone and deeper, just like the bar will do.
  const me=side==='w'?1:-1,close=[mine,...r.list.filter(p=>p!==mine&&p.at&&!p.coin).slice(0,2)].filter(p=>p.at&&!p.coin),before=mine.v
- for(const p of close)p.v=(p.next===me?1:-1)*worth(p.at,p.next,30,Infinity,all*.4/close.length)+p.base
+ for(const p of close)p.v=sum((p.next===me?1:-1)*worth(p.at,p.next,30,Infinity,all*.4/close.length),p.base,p.next===me?0:1)
  if(!close.includes(mine))mine.v=before
  for(const p of r.list)if(!close.includes(p)&&p!==mine)p.v=Math.min(p.v,Math.max(...close.filter(q=>q!==mine).map(q=>q.v),mine.v))
  const plain=r.list.filter(p=>p.plain),top=r.list.reduce((x,p)=>p.v>x.v?p:x,mine),best=top.v,weight=body.move?1:.7
@@ -129,16 +129,16 @@ export function balance(arc,viewer,ms=LIMIT()){
  const b=board(arc),side=b.turn(),me=side==='w'?1:-1,known=c=>arc.open||c===viewer,hands={w:arc.hands.w.map(look),b:arc.hands.b.map(look)},mute=c=>parts(arc.rule?.[c]).some(r=>r.id===CHESS)
  const cards=c=>mute(c)?0:known(c)?hands[c].reduce((n,id)=>n+hold(id,hands[c].length),0):arc.hands[c].length*45
  const at=sketch(b,arc,side,known(side)?hands[side]:[],[],known(other(side))?loans(hands[other(side)]):[]),mine=known(side)&&hands[side].length>0&&!mute(side)&&!arc.bare,scare=c=>known(c)||mute(c)?0:dangers(at,c==='w'?-1:1,STEPS)*Math.min(.4,arc.hands[c].length/34)*(c===side?1:.5)
- let v=(worth(at,me,30,Infinity,mine?ms*.4:ms)-scare(other(side)))*me+scare(side)*me
+ let v=worth(at,me,30,Infinity,mine?ms*.4:ms)*me;v=sum(v,(scare(side)-scare(other(side)))*me)
  // It is his turn and we know his hand: every card he could play this very moment counts, not only the ones that lend a step.
  if(mine){
   const all=plan(arc,side,{ms:ms*.4,deepest:8}).list,best=all.filter(p=>p.at&&!p.coin).slice(0,2),still=all.find(p=>p.plain)?.v??all[0]?.v??0;board(arc)
   // Spells that cost no move come on top, and a coin is worth trying when it promises more.
   const gifts=new Map();for(const p of all)if(!p.at)gifts.set(p.body.use,Math.max(gifts.get(p.body.use)||0,p.v-still));const coin=all.find(p=>p.coin),free=[...gifts.values()].reduce((n,x)=>n+Math.max(0,x),0)*.7+(coin&&all.indexOf(coin)<all.findIndex(p=>p.plain)?Math.max(0,coin.v-still)*.8:0)
-  if(free)v+=free*me
-  for(const p of best){const w=((p.next===me?1:-1)*worth(p.at,p.next,30,Infinity,ms*.1)+p.base)*me;if((w-v)*me>0)v=w}
+  if(free)v=sum(v,free*me)
+  for(const p of best){const w=sum((p.next===me?1:-1)*worth(p.at,p.next,30,Infinity,ms*.1),p.base,p.next===me?0:1)*me;if((w-v)*me>0)v=w}
  }
- if(Math.abs(v)>20000){board(arc);return Math.sign(v)*TOP}
+ if(Math.abs(v)>20000){board(arc);return forced(v)}
  for(const c of ['w','b']){
   const bet=arc.bets?.[c]?.active;let own=cards(c)+moneyWorth(arc.coins?.[c]||0)-toll(arc,c,b);if(bet&&known(c))own+=moneyWorth(bet.stake*(bet.pays||2))*.3
   const p=parts(arc.rule?.[c]).find(r=>r.id===POTATO);if(p?.square&&p.fuse<2)own-=value(b,p.square)*.4
@@ -154,6 +154,10 @@ export function balance(arc,viewer,ms=LIMIT()){
  }
  if(arc.bombs?.length)v+=dread(b,arc,'b')
  const brink=arc.bare?0:cracks(Math.min(arc.moved?.w||0,arc.moved?.b||0));if(brink)for(const p of b.board().flat())if(p&&p.type!=='k'&&rim(p.square,brink))v-=(p.color==='w'?1:-1)*value(b,p.square)*.35
- board(arc);return Math.round(Math.max(-TOP,Math.min(TOP,v/100))*10)/10
+ board(arc);return Math.round(Math.max(-MOST,Math.min(MOST,v/100))*10)/10
 }
-export const TOP=25
+// Above 900 the bar means a mate: 997 is mate in three. 1000 is a game that is over.
+export const TOP=1000,MOST=99
+const forced=v=>Math.sign(v)*(TOP-Math.max(1,Math.ceil((30000-Math.abs(v))/2)))
+// What a card costs does not make a mate any longer. One more half move does.
+const sum=(v,base,plies=0)=>Math.abs(v)>20000?v-Math.sign(v)*plies:v+base
