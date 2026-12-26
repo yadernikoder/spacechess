@@ -1,8 +1,8 @@
 import {lite,sharp} from './lite'
-import {blend3,coming,draw3,real,spot as spot3,whenReal} from './hand3'
+import {blend3,coming,draw3,printed,real,spot as spot3,whenReal} from './hand3'
 import {useLayoutEffect,useRef} from 'react'
 import {calm} from './spells'
-import {GLOVES} from './looks'
+import {BACKS,emblemOf,GLOVES} from './looks'
 // Gloved hands with real joints. Every finger is a chain of points, a pose is a set of chains,
 // and a gesture is a list of moments: where the hand is, how it is turned and how the fingers lie.
 const radii={index:[14.500,13.200,12,9.800],middle:[15,13.700,12.500,10.200],ring:[14.500,13,11.800,9.600],pinky:[12.800,11.400,10.300,8.600],thumb:[20,16.500,14.800,12]}
@@ -82,22 +82,22 @@ const back=new Path2D('M-46 -100Q-34 -113 -20 -112Q-10 -119 2 -114Q14 -117 23 -1
 const inner=new Path2D('M-31 108Q-28 44 -34 20Q-52 -14 -50 -60Q-50 -100 -28 -116Q16 -134 56 -132Q74 -124 68 -98Q54 -62 50 -24Q45 6 36 24Q30 50 32 108Z')
 const swipes=[new Path2D('M-66 -176Q-22 -246 72 -226Q0 -222 -50 -160Z'),new Path2D('M-76 -196Q-104 -120 -34 -44Q-74 -118 -50 -190Z')]
 const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),tone=(a,b,k)=>{const x=rgb(a),y=rgb(b);return `rgb(${x.map((v,i)=>Math.round(mix(v,y[i],k)))})`}
-const card2=(g,x,y)=>{g.save();g.translate(x,y);g.rotate(-.2);const card=new Path2D();card.roundRect(-46,-64,92,128,9);g.lineWidth=7;g.strokeStyle=INK;g.stroke(card);g.fillStyle='#7d1d39';g.fill(card);g.lineWidth=4;g.strokeStyle='#efcf9b';g.stroke(card);const moon=new Path2D();moon.arc(0,0,22,.6,5.300);moon.arc(9,-4,17,4.900,.9,true);g.fillStyle='#f3d5a4';g.fill(moon);g.restore()}
+const card2=(g,x,y,look)=>{const b=BACKS[look],e=emblemOf(look),pale=b?.[3]||'#f3d5a4';g.save();g.translate(x,y);g.rotate(-.2);const card=new Path2D();card.roundRect(-46,-64,92,128,9);g.lineWidth=7;g.strokeStyle=INK;g.stroke(card);g.fillStyle=b?.[1]||'#7d1d39';g.fill(card);if(e==='bow'){g.fillStyle=pale;g.fillRect(-8,-62,16,124);g.fillRect(-44,-8,88,16)}g.lineWidth=4;g.strokeStyle='#efcf9b';g.stroke(card);g.fillStyle=pale;if(e==='flake'){g.lineCap='round';g.strokeStyle=pale;for(let i=0;i<6;i++){g.rotate(Math.PI/3);g.stroke(new Path2D('M0 0V-26M0 -16L-7 -23M0 -16L7 -23'))}}else if(e==='bow')g.fill(new Path2D('M0 0C-14 -18 -32 -16 -30 -2C-28 10 -12 8 0 0C14 -18 32 -16 30 -2C28 10 12 8 0 0M-3 0L-14 24L0 16L14 24L3 0Z'));else{const moon=new Path2D();moon.arc(0,0,22,.6,5.300);moon.arc(9,-4,17,4.900,.9,true);g.fillStyle='#f3d5a4';g.fill(moon);}g.restore()}
 const coin2=(g,x,y)=>{const ring=(ry,rx,h)=>{const q=new Path2D();q.ellipse(x,ry,rx,h,-.12,0,7);return q},c=ring(y-9,29,9.500),under=ring(y-4,29,9.500);g.lineWidth=5;g.strokeStyle=INK;g.stroke(under);g.stroke(c);g.fillStyle='#a86a0c';g.fill(under);g.fillStyle='#ffd866';g.fill(c);g.lineWidth=2;g.strokeStyle='#c98412';g.stroke(ring(y-9,20,5.800))}
 // The real hand, with whatever it holds.
-function paint3(g,p,prop,skin,turned){
+function paint3(g,p,prop,skin,turned,look){
  g.clearRect(0,0,W,H)
- if(prop==='card'){const [x,y]=spot3(p,'pinch');g.save();g.translate(OX,OY);card2(g,x-20,y-44);g.restore()}
+ if(prop==='card'){const [x,y]=spot3(p,'pinch');g.save();g.translate(OX,OY);card2(g,x-20,y-44,look);g.restore()}
  draw3(g,p,skin,W,H,OX,OY,turned)
  if(prop==='coin'){const [x,y]=spot3(p,'thumb');g.save();g.translate(OX,OY);coin2(g,x,y);g.restore()}
 }
-export function paint(g,p,prop,skin){
+export function paint(g,p,prop,skin,look){
  const bare=!skin||skin==='bare'||!GLOVES[skin],[light,mid,shade,shiny,,,,trim]=GLOVES[bare?'':skin],edge=bare?'#7a3f2a':INK,rim=bare?2:3.500
  g.clearRect(0,0,W,H);g.save();g.translate(OX,OY);g.lineJoin=g.lineCap='round'
  const fill=(path,style)=>{g.fillStyle=style;g.fill(path)},line=(path,w,style=edge,alpha=1)=>{g.globalAlpha=alpha;g.lineWidth=w;g.strokeStyle=style;g.stroke(path);g.globalAlpha=1}
  const steps=lite()?3:6
  if(prop==='card'){
-  card2(g,p.grip[0]+2,p.grip[1]-22)
+  card2(g,p.grip[0]+2,p.grip[1]-22,look)
  }
  // Roundness: the same shape again and again, thinner, brighter and nearer to the light.
  const round=(pts,rs)=>{for(let k=0;k<=steps;k++){const t=k/steps;fill(tube(new Path2D(),pts,rs,-t*rs[0]*.62,-t*3.400,-t*2.200),t<.55?tone(shade,mid,t/.55):tone(mid,light,(t-.55)/.45))}}
@@ -161,8 +161,8 @@ export function paint(g,p,prop,skin){
 }
 const ease=t=>t*t*(3-2*t),ENTER=250,LEAVE=340
 // api.current(seat,moments): seat is near or far; a moment is {t,at,pose,prop,rot,act}, and side if he sits at one.
-export default function Hands({api,skins}){
- const wear=useRef(skins);wear.current=skins
+export default function Hands({api,skins,backs}){
+ const wear=useRef(skins),cards=useRef(backs);wear.current=skins;cards.current=backs
  const near=useRef(),far=useRef()
  useLayoutEffect(()=>{
   let frame=0;whenReal(()=>{})
@@ -205,11 +205,11 @@ export default function Hands({api,skins}){
    const size=Math.max(.42,Math.min(.78,innerHeight/1150,innerWidth/900))*(s.turned?.86:1),base=s.turned?Math.PI:0,face=q=>q.turn??base+(q.side==='left'?-Math.PI/2:q.side==='right'?Math.PI/2:0)+(q.rot??-.34),from=face(a),swing=Math.atan2(Math.sin(face(b)-from),Math.cos(face(b)-from)),turn=from+swing*k
    const three=real(),P=deep[a.pose],Q=deep[b.pose],solid=three&&blend3(P,Q,k),hold=q=>typeof q.grip==='string'?spot3(solid,q.grip):q.grip,u=three&&hold(P),v=three&&hold(Q)
    const [gx,gy]=three?[mix(u[0],v[0],k),mix(u[1],v[1],k)]:shape.grip,c=Math.cos(turn)*size,n=Math.sin(turn)*size
-   const skin=wear.current?.[s.turned?'far':'near'];if(three){
+   const skin=wear.current?.[s.turned?'far':'near'],look=cards.current?.[s.turned?'far':'near'];if(three){
     // The picture is made again only when the fingers have moved. Carrying the hand around costs nothing.
-    const n=lite()?7:24,step=a.pose===b.pose?0:Math.round(k*n)/n,key=[a.pose,b.pose,step,a.prop,skin].join()
-    if(key!==s.drawn){s.drawn=key;paint3(s.g,blend3(P,Q,step),a.prop,skin,s.turned)}
-   }else if(coming())s.g.clearRect(0,0,W,H);else paint(s.g,shape,a.prop,skin)
+    const n=lite()?7:24,step=a.pose===b.pose?0:Math.round(k*n)/n,key=[a.pose,b.pose,step,a.prop,skin,look,printed(skin)].join()
+    if(key!==s.drawn){s.drawn=key;paint3(s.g,blend3(P,Q,step),a.prop,skin,s.turned,look)}
+   }else if(coming())s.g.clearRect(0,0,W,H);else paint(s.g,shape,a.prop,skin,look)
    s.el.style.visibility='visible'
    s.el.style.transform=`translate(${spot.x-(gx*c-gy*n)}px,${spot.y-(gx*n+gy*c)}px) rotate(${turn}rad) scale(${size*(turning&&!three?Math.max(.08,Math.abs(Math.cos(k*Math.PI))):1)},${size}) translate(${-OX}px,${-OY}px)`
    return true

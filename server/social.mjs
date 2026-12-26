@@ -21,7 +21,7 @@ const slots=list=>list.map(()=>'?').join()
 async function people(db,ids){
  if(!ids.length)return []
  const rows=await db.prepare(`select a.id,a.display_name,l.data from accounts a left join lockers l on l.player=a.id where a.id in (${slots(ids)})`).bind(...ids).all()
- return ids.map(id=>{const r=rows.find(r=>r.id===id);if(!r)return null;const about=parse(r.data).about||{};return {id,user:r.display_name,name:about.name||r.display_name,pic:about.pic||String(parseInt(id[0],16)%10||0)}}).filter(Boolean)
+ return ids.map(id=>{const r=rows.find(r=>r.id===id);if(!r)return null;const box=parse(r.data),about=box.about||{};return {id,hat:box.wear?.hat,user:r.display_name,name:about.name||r.display_name,pic:about.pic||String(parseInt(id[0],16)%10||0)}}).filter(Boolean)
 }
 async function around(db,ids,now){
  if(!ids.length)return {}
@@ -112,5 +112,5 @@ async function leaders(db,id){
  }
  const all=Object.values(who).sort((a,b)=>b.elo-a.elo||b.wins-a.wins).map((p,i)=>({...p,elo:Math.round(p.elo),n:i+1})),top=all.slice(0,30),me=all.find(p=>p.id===id);if(me&&!top.includes(me))top.push(me)
  const faces=await people(db,top.map(p=>p.id))
- return Response.json({list:top.map(({id:k,...p})=>{const f=faces.find(f=>f.id===k);return {...p,me:k===id,name:f?.name||'Knight',pic:f?.pic||'0'}})})
+ return Response.json({list:top.map(({id:k,...p})=>{const f=faces.find(f=>f.id===k);return {...p,me:k===id,name:f?.name||'Knight',pic:f?.pic||'0',hat:f?.hat}})})
 }

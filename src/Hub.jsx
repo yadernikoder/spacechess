@@ -22,7 +22,7 @@ const Line=({list})=>{
 }
 export function ProfileCard({data}){
  const {about={},stats:s,elo,username}=data,top=Object.entries(s.played).filter(([id])=>deck[id]).sort((a,b)=>b[1]-a[1])[0],fav=deck[about.fav]?about.fav:null
- return <div className="pCard"><div className={'banner b-'+(about.banner||BANNERS[0])}/><div className="pTop"><div className="avatar"><Face pic={about.pic||'0'}/></div><div><strong translate="no">{about.name||username}</strong></div><span className="pElo">{elo}</span></div>
+ return <div className="pCard"><div className={'banner b-'+(about.banner||BANNERS[0])}/><div className="pTop"><div className="avatar"><Face pic={about.pic||'0'} hat={data.wear?.hat}/></div><div><strong translate="no">{about.name||username}</strong></div><span className="pElo">{elo}</span></div>
   {about.bio&&<p className="bio" translate="no">{about.bio}</p>}
   <div className="pBody">{fav!=null&&<div className="pFav"><Card id={fav} color="w"/></div>}<div className="pStats">
    <dl>{[['Wins',s.wins],['Losses',s.losses],['Draws',s.draws],['Streak',s.streak],['Best streak',s.best],['Best rating',s.top]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -44,7 +44,7 @@ function EditProfile({data,save}){
  const store=async()=>{wait(true);try{const r=await save(edit);say(r?.error||'Saved')}catch(e){say(e.message)}finally{wait(false)}}
  return <div className="hubProfile">{image&&<Crop image={image} close={()=>crop(null)} done={pic=>{put({pic});crop(null)}}/>}<ProfileCard data={{...data,about:edit}}/><div className="fields">
   <label>Name<input maxLength={16} value={edit.name} onChange={e=>put({name:e.target.value.replace(/[^a-zA-Z0-9 _-]/g,'')})}/></label>
-  <div className="field">Picture<div className="faces ownFace"><span className="avatar"><Face pic={edit.pic}/></span><label className="photoPick">Upload photo<input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{photo(e.target.files?.[0]);e.target.value=''}}/></label>{!plain(edit.pic)&&<button onClick={()=>put({pic:'0'})}>Remove</button>}</div></div>
+  <div className="field">Picture<div className="faces ownFace"><span className="avatar"><Face pic={edit.pic} hat={data.wear?.hat}/></span><label className="photoPick">Upload photo<input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{photo(e.target.files?.[0]);e.target.value=''}}/></label>{!plain(edit.pic)&&<button onClick={()=>put({pic:'0'})}>Remove</button>}</div></div>
   <div className="field">Banner<div className="swatches">{BANNERS.map(b=><button key={b} aria-label={'Banner '+b} aria-pressed={edit.banner===b} className={'banner b-'+b} onClick={()=>put({banner:b})}/>)}</div></div>
   <label>Bio<textarea rows={2} maxLength={120} value={edit.bio} onChange={e=>put({bio:e.target.value})}/></label>
   <div className="field">Favorite card<div className="favRow">{deck.map((c,id)=>id===10?null:<button key={id} aria-label={c[0]} aria-pressed={edit.fav===id} onClick={()=>put({fav:edit.fav===id?null:id})}><Card id={id} color="w"/></button>)}</div></div>
@@ -89,7 +89,7 @@ function Style({bank,locker}){
  return <div className="hubStyle"><div className="stageBox"><SkyChip id={wear.sky} big/><div className="stageBoard" style={pieceVars(['w',wear.piece],['b',wear.piece])}><BoardChip id={wear.board} men/></div><div className="stageSide"><Look kind="back" id={wear.back||''}/><Look kind="glove" id={wear.glove||''}/></div></div>
   {error&&<p role="alert">{error}</p>}
   {KINDS.filter(([k])=>k!=='emote').map(([kind,name])=>{const own=Object.keys(SKINS[kind]).filter(id=>box?.own.includes(kind+':'+id)).sort((a,b)=>SKINS[kind][a][0]-SKINS[kind][b][0])
-   return <section key={kind}><h3>{name}<small>{own.length} / {Object.keys(SKINS[kind]).length}</small></h3><div className="styleRow">{[null,...own].map(id=>{const [tier,label]=id?SKINS[kind][id]:[0,'Default'],on=(wear[kind]??null)===id;return <button key={id||'none'} className={'chipCard'+(on?' on':'')} style={{'--tint':id?TINTS[tier]:'#8a80a8'}} disabled={!box||busy} aria-pressed={on} onClick={()=>put(kind,id)}><Look kind={kind} id={id||''}/><small>{label}</small></button>})}
+   return <section key={kind}><h3>{name}<small>{own.length} / {Object.entries(SKINS[kind]).filter(([id,v])=>!v[2]||own.includes(id)).length}</small></h3><div className="styleRow">{[null,...own].map(id=>{const [tier,label]=id?SKINS[kind][id]:[0,'Default'],on=(wear[kind]??null)===id;return <button key={id||'none'} className={'chipCard'+(on?' on':'')} style={{'--tint':id?TINTS[tier]:'#8a80a8'}} disabled={!box||busy} aria-pressed={on} onClick={()=>put(kind,id)}><Look kind={kind} id={id||''}/><small>{label}</small></button>})}
     <button className="chipCard getMore" style={{'--tint':'#6a5a9a'}} onClick={()=>locker(kind)}><Package/><small>Cases</small></button></div></section>})}</div>
 }
 const tests={all:()=>sfx('coins'),pieces:()=>sfx('move'),cards:()=>sfx('burn'),buttons:()=>sfx('press'),clock:()=>sfx('toll'),voices:()=>shoutOut('great')}

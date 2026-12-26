@@ -1,5 +1,5 @@
 import {rim} from './cards.mjs'
-import {BOARDS} from './looks'
+import {BOARDS,LIT} from './looks'
 import {useEffect,useRef} from 'react'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -7,7 +7,7 @@ import {SQUARES} from '../chess.js'
 import {calm} from './spells'
 import {guise} from './cards.mjs'
 import {PIECES} from './looks'
-import {TRAVEL,SLASH,ZAP,FIRE,GATES,extra} from './timing'
+import {TRAVEL,SLASH,ZAP,FIRE,PELT,WINDUP,GATES,extra} from './timing'
 import {lite,sharp} from './lite'
 
 // Two meshes per piece instead of twenty keeps the animated board smooth.
@@ -77,6 +77,15 @@ export function sculpt(type,white,body,gold){
  }
  return fuse(group)
 }
+// A Santa hat that fits any head. It is on every piece, but only shown to those who wear it.
+const HEADS={p:[1.100,.2,1.180],r:[.95,.3,1],b:[1.120,.2,.95],n:[1.200,.2,.95],q:[1.150,.25,1],k:[1.100,.24,1]}
+function crownWith(group,type,red,fur){
+ const [y,w,tall]=HEADS[type],g=new T.Group(),hat=new T.Mesh(new T.ConeGeometry(w,.46*tall,18,4),red),brim=new T.Mesh(new T.TorusGeometry(w*.98,.055,10,24),fur),tip=new T.Mesh(new T.SphereGeometry(.072,14,10),fur),a=hat.geometry.attributes.position
+ // The point of it hangs over to one side.
+ for(let i=0;i<a.count;i++){const k=clamp((a.getY(i)/(.46*tall)+.5));a.setX(i,a.getX(i)+k*k*.26);a.setY(i,a.getY(i)-k*k*k*.16)}a.needsUpdate=true;hat.geometry.computeVertexNormals()
+ hat.position.y=.23*tall;brim.rotation.x=Math.PI/2;tip.position.set(.27,.46*tall-.17,0);g.add(hat,brim,tip);g.position.set(type==='n'?.06:0,y-.02,0);g.scale.set(1/group.scale.x,1/group.scale.y,1/group.scale.z);g.name='hat';g.visible=false
+ g.traverse(m=>{m.castShadow=true});if(type==='p')g.scale.multiplyScalar(.95);group.add(g)
+}
 const coords=s=>[s.charCodeAt(0)-100.5,4.5-Number(s[1])]
 // Bricks in rows, every second row half a brick further.
 export function masonry(spots){
@@ -144,8 +153,9 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    m.position.set(Math.sin(a)*7.1,Math.cos(a)*7.1,0);m.rotation.z=-a;dial.add(m)
   }
   dial.rotation.x=-Math.PI/2;dial.position.y=-.46;dial.scale.setScalar(.95);scene.add(dial)
+  const santa=new T.MeshStandardMaterial({color:0xd81f2a,roughness:.75}),fur=new T.MeshStandardMaterial({color:0xffffff,roughness:.95})
   for(const color of ['w','b'])for(const type of 'rnbqkp')
-   models[color+type]=sculpt(type,color==='w',color==='w'?ivory:onyx,color==='w'?goldW:goldB)
+   crownWith(models[color+type]=sculpt(type,color==='w',color==='w'?ivory:onyx,color==='w'?goldW:goldB),type,santa,fur)
   const chip=new T.TetrahedronGeometry(.13),halo=new T.RingGeometry(.36,.43,40),dot=new T.CircleGeometry(.17,32),wave=new T.RingGeometry(.9,1,64),wave3=new T.RingGeometry(.93,1,72)
   const ray=new T.Raycaster(),home=new T.Vector3(),look=new T.Vector3()
   const state=sceneRef.current={rimMat,edgeMat,slabs,scene,tiles,figures,effects,markers,models,camera,spark,dialMat,home,look,chip,halo,dot,wave,gold,goldW,goldB,ivory,onyx,crown,anims:[],spin:new Set(),frame:0,shake:0,zoom:1,past:0}
@@ -266,7 +276,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
  useEffect(()=>{
   const state=sceneRef.current;if(!state)return
   for(const [c,body,trim,plain] of [['w',state.ivory,state.goldW,0xffedd5],['b',state.onyx,state.goldB,0x40204e]]){
-   const p=PIECES[skins?.[c]?.piece]
+   const p=PIECES[skins?.[c]?.piece]?.hat?null:PIECES[skins?.[c]?.piece],hat=!!PIECES[skins?.[c]?.piece]?.hat;for(const t of 'prnbqk')state.models[c+t]?.traverse(o=>{if(o.name==='hat')o.visible=hat});for(const f of state.figures.children)if(f.userData.side===c)f.traverse(o=>{if(o.name==='hat')o.visible=hat})
    body.color.set(p?p[c][c==='w'?1:0]:plain);if(p&&c==='b')body.color.lerp(new T.Color(p.b[1]),.55);body.metalness=p?.metal??.12;body.roughness=p?.metal?.25:.35
    body.emissive.set(p?.glow?.[c]||0);body.emissiveIntensity=p?.glow?.55:0;trim.color.set(p?.trim||0xffbf55)
   }
@@ -281,7 +291,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   let mover
   const put=(p,s)=>{
    const [x,z]=coords(s),obj=models[p.color+p.type].clone()
-   obj.name=s;obj.position.set(x,0,z);obj.userData={lift:0,goal:0,rot:obj.rotation.y};figures.add(obj)
+   obj.name=s;obj.position.set(x,0,z);obj.userData={lift:0,goal:0,rot:obj.rotation.y,side:p.color};figures.add(obj)
    return obj
   }
   for(const s of SQUARES){
@@ -372,6 +382,19 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
     }
     // Out of the picture: the rest of his trip is drawn over the whole screen.
     if(style==='dropkick'){victim.visible=false;return}
+    if(style==='snowball'){
+     // Hit in the face: he goes white and is knocked off the table.
+     const v=new T.Vector3(dx/long*6.500,5,dz/long*6.500),snow=new T.MeshStandardMaterial({color:0xffffff,roughness:.9});trash.push(snow);victim.traverse(m=>{if(m.isMesh)m.material=snow});victim.visible=true;effects.add(victim);gone.push(victim)
+     run(1000,(t,dt)=>{v.y-=14*dt;victim.position.addScaledVector(v,dt);victim.rotation.x+=7*dt*(dz/long||.3);victim.rotation.z-=7*dt*(dx/long||.3);victim.scale.multiplyScalar(1-dt*.7)});return
+    }
+    if(style==='gift'){
+     // Wrapped up on the spot, and off he goes.
+     const g=new T.Group(),red=new T.MeshStandardMaterial({color:0xe03038,roughness:.5}),tape=new T.MeshStandardMaterial({color:0xffd86a,roughness:.35,metalness:.2}),part=(geo,mat,x,y,z)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;g.add(m);trash.push(geo);return m};trash.push(red,tape)
+     part(new T.BoxGeometry(.66,.58,.66),red,0,.3,0);part(new T.BoxGeometry(.74,.16,.74),red,0,.64,0);part(new T.BoxGeometry(.14,.74,.76),tape,0,.37,0);part(new T.BoxGeometry(.76,.74,.14),tape,0,.37,0)
+     for(const k of [-1,1]){const b=part(new T.TorusGeometry(.13,.045,8,20),tape,k*.13,.82,0);b.rotation.y=.5*k;b.rotation.z=k*.5}
+     effects.add(g);gone.push(g);g.position.copy(at)
+     run(1250,t=>{const p=t<.22?1.200*smooth(t/.22):t<.3?1.200-.2*(t-.22)/.08:1,up=smooth(clamp((t-.42)/.58));g.scale.setScalar(Math.max(.01,p*(1-up*.85)));g.position.y=(t<.42?Math.abs(Math.sin(clamp((t-.3)/.12)*Math.PI))*.22:0)+up*4.200;g.rotation.y=up*9});return
+    }
     if(style==='fling'){
      // One touch and he is gone, tumbling off the board.
      const v=new T.Vector3(dx/long*8+(Math.random()-.5)*3,7.5,dz/long*8);victim.visible=true;effects.add(victim);gone.push(victim)
@@ -416,11 +439,12 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
      if(shell){skin.opacity=k*.4;shell.position.set(x,k*.5,z);shell.rotation.y=mover.rotation.y}
      return
     }
-    if(style==='laser'){
-     // One look, and the square is free. Only then does he set off.
-     if(wait>=FIRE&&!struck)strike()
-     if(wait<ZAP)return
-     wait-=ZAP
+    if(style==='laser'||style==='snowball'){
+     // One look, or one snowball, and the square is free. Only then does he set off.
+     const [hit,go]=style==='laser'?[FIRE,ZAP]:[PELT,WINDUP]
+     if(wait>=hit&&!struck)strike()
+     if(wait<go)return
+     wait-=go
     }
     const t=Math.min(1,wait/TRAVEL),u=smooth(t)*stand
     if(style==='teleport'){
@@ -495,6 +519,12 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    m.rotation.x=-Math.PI/2;m.position.set(x,.014,z);trash.push(m.material);state.markers.add(m)
   }
   if(state.rimMat){const wood=BOARDS[plank];state.rimMat.color.set(wood?wood[4]:0x2a1833);state.edgeMat.color.set(wood?wood[5]:0x6c3544)}
+  if(state.bulbs)state.bulbs.visible=!!LIT[plank]
+  if(LIT[plank]&&!state.bulbs){
+   // A string of lights along the edge.
+   const g=state.bulbs=new T.Group(),geo=new T.SphereGeometry(.085,12,8),mats=LIT[plank].map(c=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.9,roughness:.3}))
+   for(let i=0;i<48;i++){const k=i%12/12*8.340-4.170,e=i/12|0,m=new T.Mesh(geo,mats[i%4]);m.position.set([k,4.170,-k,-4.170][e],.02,[-4.170,k,4.170,-k][e]);g.add(m)}state.scene.add(g)
+  }
   state.tiles.forEach((tile,i)=>{
    const s=tile.name,p=board.get(s)
    const target=moves.some(m=>m.from===from&&m.to===s)

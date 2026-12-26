@@ -6,6 +6,7 @@ import {COIN,TOSS,SPINNING} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
 import {reward} from './social.mjs'
 import {wire,news,whole} from './wire.mjs'
+import {snowfall,snowy,spent,pay} from '../src/snow.mjs'
 const enc=new TextEncoder()
 const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(text))),n=>n.toString(16).padStart(2,'0')).join('')
 const fail=(error,status=400)=>Response.json({error},{status}),error=text=>Response.json({error:text})
@@ -30,7 +31,7 @@ export async function serve(db,req,ip,after){
   const wear=parse(await sql('select data from lockers where player=?',id).first('data')).wear
   return {name:name||'Knight',wear,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
  }
- const face=(s,side,key,others)=>({code:key,mode:s.mode,ratings:s.ratings,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,paid:s.paid?.[side],draw:s.a?.end?undefined:s.draw,again:s.again,next:s.next,...others}),answer=(...v)=>Response.json(face(...v))
+ const face=(s,side,key,others)=>({code:key,mode:s.mode,ratings:s.ratings,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,snow:s.a?snowy(s,side,s.a.hands[side]):undefined,flakes:s.flakes?.[side],paid:s.paid?.[side],draw:s.a?.end?undefined:s.draw,again:s.again,next:s.next,...others}),answer=(...v)=>Response.json(face(...v))
  if(action==='create'){
   const ms=[10,30,60,180,300,600].includes(body.seconds)?body.seconds*1000:0,key='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase()
   const mode=['duo','boss'].includes(body.mode)?body.mode:undefined,mine=mode==='boss'?'b':'r'
@@ -42,7 +43,7 @@ export async function serve(db,req,ip,after){
  const row=await sql('select * from games where code=?'+(['poll','peek','emote'].includes(action)?'':db.lock||''),code).first()
  if(!row)return error('Lobby not found')
  const s=JSON.parse(row.state);if(!s.trio)return error('Lobby not found')
- const SIDES=seatsOf(s.mode)
+ const SIDES=seatsOf(s.mode),held=s.a&&structuredClone(s.a.hands)
  let side=SIDES.find(c=>s.ids[c]===id),changed=false
  // As soon as every chair is taken, the cards are dealt.
  function begin(){if(SIDES.every(c=>s.ids[c])){s.a=initial(!!s.clock,s.mode,s.mods);if(s.clock)s.clock.start=now+3000}}
@@ -145,8 +146,10 @@ export async function serve(db,req,ip,after){
  if((s.paired||s.mode==='boss')&&changed&&a?.end&&!over&&a.end.winner){s.paid={};for(const c of SIDES)if(s.ids[c]!=='bot')s.paid[c]=Math.floor((a.coins?.[c]||0)/(won(c)?10:25))+(s.mode==='boss'&&won(c)?15:0);prize=s.paid}
  if(changed){
   if(a)a.n++
+  const frosty=s.a?snowfall(s,s.a.hands,held,side,action==='move'?spent(held?.[side],body):[]):0
   const r=await sql('update games set state=?,rev=rev+1 where code=? and rev=?',JSON.stringify(s),code,row.rev).run()
   if(!r.meta.changes)return error('Game changed. Try again.')
+  if(frosty)await pay(db,id,frosty)
   for(const c in prize)if(prize[c])await sql('insert into lockers(player,brooks) values(?,?) on conflict(player) do update set brooks=lockers.brooks+excluded.brooks',s.ids[c],prize[c]).run()
   if(a?.end&&!over)for(const c of SIDES)if(s.ids[c]&&s.ids[c]!=='bot'){const {man,...d}=s.deeds?.[c]||{},win=won(c),long=a.ply>=10;await reward(db,s.ids[c],{...d,play:+long,win:+(win&&long),pawn:+(win&&long&&man==='p'&&a.last?.color===c&&a.out.some(o=>o.why==='mate'&&o.by===c)),rich:+((a.coins?.[c]||0)>=100)})}
  }

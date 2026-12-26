@@ -2,7 +2,8 @@ import {loudness} from './volume'
 import {useEffect,useRef} from 'react'
 // Nobody has to pick a picture. Without one he is a plain figure.
 export const plain=pic=>!String(pic).startsWith('data:image/jpeg;')
-export function Face({pic}){
+export function Face({pic,hat}){
+ if(hat==='santa')return <><Face pic={pic}/><img className="pfpHat" src="./event/hat.webp" alt=""/></>
  if(pic==='boss')return <span className="photo bossFace">👹</span>
  return !plain(pic)?<img className="photo" src={pic} alt=""/>:<svg className="nobody" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="18.500" r="8.500"/><path d="M7 46Q7 30 24 30Q41 30 41 46Z"/></svg>
 }
@@ -19,7 +20,7 @@ export function Duel({pair,close}){
    {Array.from({length:54},(_,i)=><circle key={i} cx={i*97%1000} cy={600-(i*97%1000)*.6+(i*47%120-60)} r={1+i%3} fill="#fffbd3" style={{animationDelay:-i*.23+'s'}}/>)}
   </svg>
   {['w','b'].map(side=><div key={side} className={'fighter '+side}>
-   <div className="portrait"><Face pic={pair[side].pic}/></div>
+   <div className="portrait"><Face pic={pair[side].pic} hat={pair[side].wear?.hat}/></div>
    <strong className={pair[side].name.length>12?'long':''}>{pair[side].name}</strong>
    <span><small>{side==='w'?'WHITE':'BLACK'}</small>{pair[side].elo}</span>
   </div>)}

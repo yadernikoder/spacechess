@@ -8,8 +8,8 @@ import Locker from './Locker'
 import Hub,{Visit} from './Hub'
 import {loudness} from './volume'
 import {lang,setLang} from './lang'
-import {keepOwn,keepWear} from './looks'
-import {Package} from 'lucide-react'
+import {useWear,keepOwn,keepWear} from './looks'
+import {Snowflake,Package} from 'lucide-react'
 import Guard from './Guard'
 import {Face as CardFace} from './Card'
 import {dayCard,deck} from './cards.mjs'
@@ -105,7 +105,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  return()=>{clearTimeout(blast);clearTimeout(bell);clearTimeout(t);stopClip('blast')}
  },[burst])
  const [profile,saveProfile]=state({name:'Knight',pic:'0',elo:1200}),[seconds,limit]=state(0),[now,tick]=state(0),[,refresh]=state(0),[duel,faceoff]=state(null),[intro,introSet]=state(null)
- const [hub,openHub]=state(''),[shelf,setShelf]=state('board'),[guest,meet]=state(null)
+ const wearing=useWear(),[hub,openHub]=state(''),[shelf,setShelf]=state('board'),[guest,meet]=state(null)
  const keepProfile=p=>{localStorage['nickname:'+account]=p.name;localStorage['picture:'+account]=p.pic;saveProfile(old=>({...old,name:p.name,pic:p.pic}))}
  const offset=useRef(0),seen=useRef(''),waiting=useRef(false)
  const time=room.clock,liveTurn=(room.arc?.ply??n)%2?'b':'w',at=(room.arc?Date.now():now)+offset.current
@@ -332,7 +332,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  function player(b){
  const s=b?'b':'w',user=pair[s],shown=online?!!room.players?.[s]:!b
  const active=((time?liveTurn:turn)==='b')===b&&!result&&!room.end
- return <div className={'player '+(active?'active':'')}><div className={'avatar '+(b?'dark ':'')+(online&&shown?'opens':'')} {...(online&&shown?{role:'button',tabIndex:0,'aria-label':'Profile of '+user.name,onClick:()=>meet(s),onKeyDown:e=>e.key==='Enter'&&meet(s)}:{})}>{shown?<Face pic={user.pic}/>:<Piece p={{type:b?'n':'k',color:b?'b':'w'}}/>}</div><div className="identity"><b translate={online&&shown?'no':undefined}>{shown?user.name:online?((side==='b')===b?'You':ready?'Friend':'Waiting for friend'):(b?'Black':'White')}</b><small>{shown?(b?'Black':'White')+' · '+user.elo+(online&&s===side?' · You':''):active?'To move':'Local player'}</small></div><div className="captured">{hist.filter(m=>m.color===(b?'b':'w')&&m.captured).map((m,i)=><Piece key={i} p={{type:m.captured,color:b?'w':'b'}}/>)}</div><span className={'clock '+(time&&left(s)<=10000?'low':'')}><Clock3 size={17}/>{format(left(s))}</span></div>
+ return <div className={'player '+(active?'active':'')}><div className={'avatar '+(b?'dark ':'')+(online&&shown?'opens':'')} {...(online&&shown?{role:'button',tabIndex:0,'aria-label':'Profile of '+user.name,onClick:()=>meet(s),onKeyDown:e=>e.key==='Enter'&&meet(s)}:{})}>{shown?<Face pic={user.pic} hat={user.wear?.hat}/>:<Piece p={{type:b?'n':'k',color:b?'b':'w'}}/>}</div><div className="identity"><b translate={online&&shown?'no':undefined}>{shown?user.name:online?((side==='b')===b?'You':ready?'Friend':'Waiting for friend'):(b?'Black':'White')}</b><small>{shown?(b?'Black':'White')+' · '+user.elo+(online&&s===side?' · You':''):active?'To move':'Local player'}</small></div><div className="captured">{hist.filter(m=>m.color===(b?'b':'w')&&m.captured).map((m,i)=><Piece key={i} p={{type:m.captured,color:b?'w':'b'}}/>)}</div><span className={'clock '+(time&&left(s)<=10000?'low':'')}><Clock3 size={17}/>{format(left(s))}</span></div>
  }
  function copy(link){let v=link?location.origin+location.pathname+'#'+room.code:room.code;navigator.clipboard.writeText(v).then(()=>toastMsg(link?'Invite link copied':'Code copied'),()=>prompt('Copy invitation',v))}
  const reset=()=>replace({...empty,epoch:Date.now()})
@@ -356,7 +356,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button title="Sound" aria-pressed={audio} onClick={flipSound}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Card stats" onClick={()=>show('stats')}><ChartColumn/></button><button title="Settings" onClick={()=>openHub('style')}><Settings/></button></header>
  {lastGame&&!online&&<button className="primary comeBack" onClick={()=>/^[A-F0-9]{8}$/.test(lastGame)?request('poll',{},lastGame):open3({code:lastGame})}><Swords/>Back to your game</button>}
  {online&&!over&&room.draw&&room.draw!==side&&<DrawOffer name={pair[room.draw]?.name} busy={busy} answer={yes=>request('draw',{yes})}/>}
- {!online&&<div className="setup"><button onClick={()=>openHub('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>{setShelf('board');show('locker')}}><Package/>Locker</button><Doors social={social} open={turnTo}/></div>}
+ {!online&&<div className="setup"><button onClick={()=>openHub('profile')}><span className="miniFace"><Face pic={profile.pic} hat={wearing.hat}/></span>{profile.name}</button><button className="xmasDoor" onClick={()=>{setShelf('xmas');show('locker')}}><Snowflake/>Christmas</button><button onClick={()=>{setShelf('board');show('locker')}}><Package/>Locker</button><Doors social={social} open={turnTo}/></div>}
  {!online&&<Calls social={social} send={send} join={answer}/>}
  {corner&&<Social key={corner} tab={corner} open={turnTo} social={social} send={send} invite={inviteFriend}/>}
  {!online?<Home send={send} busy={busy} create={()=>show('create')} join={()=>show('join')} computer={bot=>startBot({bot,seconds:0,evaluation:false,ratings:false})} enter={code=>code[0]==='T'?open3({code}):request('poll',{},code)} day={<DayFace/>}/>:<main className={withBar?'':'plain'}><section>{player(!black)}

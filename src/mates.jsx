@@ -9,7 +9,7 @@ import {crunch,sfx,thunder} from './sfx'
 import {pace} from './pace'
 const speed=()=>pace()==='fast'?.55:1
 // From the last move landing until the board is quiet again.
-export const SHOW={ko:2100,blast:1900,thunder:2300,laser:2000,eat:3700}
+export const SHOW={ko:2100,blast:1900,thunder:2300,laser:2000,eat:3700,bigball:2500}
 export const showFor=style=>SHOW[style]&&!calm()?SHOW[style]*speed():0
 export default function Mates({api}){
  const [act,set]=useState(null),n=useRef(0)
@@ -17,7 +17,7 @@ export default function Mates({api}){
  return act&&<Show key={act.key} {...act} end={()=>set(null)}/>
 }
 const between=(a,b,k)=>a+(b-a)*k,soft=k=>k*k*(3-2*k),clip=v=>Math.max(0,Math.min(1,v))
-function Show({style,piece,at,near,pic,head,gesture,hide,quake,shout,ink,end}){
+function Show({style,piece,at,near,pic,hat,head,gesture,hide,quake,shout,ink,end}){
  const box=useRef(),king=useRef(),sky=useRef(),face=useRef()
  useLayoutEffect(()=>{
   const k=speed(),p=at(),size=Math.max(46,p.size),timers=[],later=(t,f)=>timers.push(setTimeout(f,t*k))
@@ -106,11 +106,25 @@ function Show({style,piece,at,near,pic,head,gesture,hide,quake,shout,ink,end}){
     if(done!==worn){worn=done;const v=masks[done].slice(0,-1);man.style.maskImage=man.style.webkitMaskImage=v;man.style.maskComposite='intersect';man.style.webkitMaskComposite='source-in'}
    }).then(()=>show(false))
   }
+  if(style==='bigball'){
+   // A shadow grows round him, he looks up, and then there is only snow.
+   hide();show(true);const ball=document.createElement('div'),dark=document.createElement('div'),big=size*2.700;ball.className='bigBall';dark.className='bigShade'
+   ball.innerHTML='<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#fff" stroke="#8fb6d6" stroke-width="2"/><path d="M6 38A27 27 0 0 0 58 40Q46 57 27 54T6 38" fill="#cfe4f4"/><path d="M18 20Q25 12 34 14M44 26l6 2M22 34l6 1M36 40l5-2" stroke="#b4d2ea" stroke-width="2.500" stroke-linecap="round" fill="none"/></svg>'
+   for(const e of [dark,ball]){e.style.width=e.style.height=big+'px';box.current.insertBefore(e,man)}box.current.append(ball)
+   const HIT=1000;sfx('whoosh',120*k,.6);sfx('whoosh',560*k,.8)
+   later(HIT,()=>{sfx('slam',0,.7);sfx('blast',60,1.1);sfx('poof',90,.7);shake(1.8);burst(p.x,p.y,'#ffffff',150,820);burst(p.x,p.y,'#cfe8ff',80,520);ring(p.x,p.y,'#e6f6ff',size*6);for(let i=0;i<7;i++)dust(p.x+(Math.random()-.5)*size*2.200,p.y+size*.3,'#eaf6ff',i*50)})
+   film(2400,t=>{
+    const ms=t*2400,f=clip((ms-160)/(HIT-160)),drop=f*f*f,sq=ms>HIT?Math.max(0,1-(ms-HIT)/260):0,away=soft(clip((ms-1750)/600)),y=between(-big,p.y-big*.18,drop)
+    dark.style.transform=`translate(${p.x-big/2}px,${p.y+size*.3-big*.16}px) scale(${.25+f*.8},${(.25+f*.8)*.32})`;dark.style.opacity=ms<HIT?f*.6:.6*(1-away)
+    ball.style.transform=`translate(${p.x-big/2}px,${y-big/2+sq*big*.13+away*big*.3}px) rotate(${(1-drop)*-260}deg) scale(${(1+sq*.22)*(1-away*.3)},${(1-sq*.28)*(1-away*.75)})`;ball.style.opacity=1-away
+    if(ms<HIT){const w=Math.sin(ms/34)*f;put(p.x+w*4,p.y,`scale(${1+f*.06},${1-f*.12}) rotate(${w*6}deg)`)}else show(false)
+   }).then(()=>{ball.remove();dark.remove()})
+  }
   hurry=setTimeout(end,SHOW[style]*k+260)
   return ()=>{cancelAnimationFrame(frame);clearTimeout(hurry);timers.forEach(clearTimeout)}
  },[])
  return <><div className="mateShow" ref={box} aria-hidden="true"><canvas ref={sky}/><b className="mateKing" ref={king} style={ink?{'--inkw':ink,'--inkb':ink}:null}><Piece p={piece}/></b></div>
-  {near&&(style==='eat'||style==='laser')&&<div className="mateHead" aria-hidden="true" style={{'--last':SHOW[style]+'ms'}}><span className="actHead" ref={face}>{pic!=null?<Face pic={pic}/>:<Piece p={{type:'k',color:piece.color==='w'?'b':'w'}}/>}</span></div>}</>
+  {near&&(style==='eat'||style==='laser')&&<div className="mateHead" aria-hidden="true" style={{'--last':SHOW[style]+'ms'}}><span className="actHead" ref={face}>{pic!=null?<Face pic={pic} hat={hat}/>:<Piece p={{type:'k',color:piece.color==='w'?'b':'w'}}/>}</span></div>}</>
 }
-// The same five on two squares, for the locker.
-export const MateDemo=({id})=><span className={'mateDemo m-'+(id||'fall')} aria-hidden="true"><i/><i/><i/><i/>{id==='laser'&&<><s/><s/></>}{(id==='laser'||id==='eat')&&<em/>}{id==='thunder'&&<svg viewBox="0 0 40 60"><path d="M24 0L8 30H20L12 60L34 22H21L30 0Z" fill="#fff" stroke="#7fc4ff" strokeWidth="3" strokeLinejoin="round"/></svg>}<b><Piece p={{type:'k',color:'b'}}/></b>{id==='blast'&&<u/>}{id==='ko'&&<strong>K.O.</strong>}</span>
+// The same on two squares, for the locker.
+export const MateDemo=({id})=><span className={'mateDemo m-'+(id||'fall')} aria-hidden="true"><i/><i/><i/><i/>{id==='laser'&&<><s/><s/></>}{(id==='laser'||id==='eat')&&<em/>}{id==='thunder'&&<svg viewBox="0 0 40 60"><path d="M24 0L8 30H20L12 60L34 22H21L30 0Z" fill="#fff" stroke="#7fc4ff" strokeWidth="3" strokeLinejoin="round"/></svg>}<b><Piece p={{type:'k',color:'b'}}/></b>{id==='blast'&&<u/>}{id==='bigball'&&<svg className="mdBall" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#fff" stroke="#8fb6d6" strokeWidth="2.500"/><path d="M6 38A27 27 0 0 0 58 40Q46 57 27 54T6 38" fill="#cfe4f4"/></svg>}{id==='ko'&&<strong>K.O.</strong>}</span>

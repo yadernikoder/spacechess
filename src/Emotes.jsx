@@ -5,13 +5,14 @@ import {Face} from './round'
 import {Piece} from './art'
 import {Back} from './Card'
 import {EYES} from './Crop'
-import {backVars} from './looks'
+import {FlakeArt,backVars} from './looks'
+import {Ball} from './tricks'
 import {calm} from './spells'
 import {beam,sfx} from './sfx'
 import {EMOTES} from './skins.mjs'
-export const [,POINT,SLAM,THINK,JUGGLE,LASER,SNAPS]=EMOTES.map((_,i)=>i),REST=30000,BURN_TIME=5000
+export const [,POINT,SLAM,THINK,JUGGLE,LASER,SNAPS,FLAKE,SNOWBALL]=EMOTES.map((_,i)=>i),REST=30000,BURN_TIME=5000
 export const LAST={[THINK]:3600,[JUGGLE]:4600,[LASER]:BURN_TIME+500}
-export const emoteName={point:'Point',slam:'Table slam',think:'Think',juggle:'Juggle',laser:'Laser eyes',snap:'Brilliant snap'}
+export const emoteName={point:'Point',slam:'Table slam',think:'Think',juggle:'Juggle',laser:'Laser eyes',snap:'Brilliant snap',flake:'Snowflake',snowball:'Throw a snowball'}
 // Four cards in the air, two hands below them.
 function Juggling({skin,back,pile:pile0}){
  const box=useRef()
@@ -67,28 +68,35 @@ function Lasers({eyes,aim,near}){
 }
 const eyesOf=el=>{if(!el)return null;const r=el.getBoundingClientRect();return EYES.map(([x,y])=>({x:r.left+r.width*x,y:r.top+r.height*y}))}
 function Act({act,done}){
- const {kind,near,pic,color,skin,back,aim,seat,pile}=act,ref=useRef(),[spot]=useState(()=>{if(near)return null;const r=document.querySelector(seat||'.aRival .aHead')?.getBoundingClientRect();return r?{x:r.left+r.width/2,y:r.top+r.height/2,size:r.width}:{x:innerWidth/2,y:90,size:110}})
+ const {kind,near,pic,hat,color,skin,back,aim,seat,pile}=act,ref=useRef(),[spot]=useState(()=>{if(near)return null;const r=document.querySelector(seat||'.aRival .aHead')?.getBoundingClientRect();return r?{x:r.left+r.width/2,y:r.top+r.height/2,size:r.width}:{x:innerWidth/2,y:90,size:110}})
  useEffect(()=>{const t=setTimeout(done,LAST[kind]+(kind===LASER?2200:0));return ()=>clearTimeout(t)},[])
  const own=()=>near?ref.current?.querySelector('.actHead'):document.querySelector(seat||'.aRival .aPic')
  return <><div ref={ref} className={'act k'+kind+(near?' near':' far')} style={{'--last':LAST[kind]+'ms',...(spot?{left:spot.x,top:spot.y,'--h':spot.size+'px'}:{})}}>
-   {near&&<div className="actHead">{pic!=null?<Face pic={pic}/>:<Piece p={{type:'k',color}}/>}</div>}
+   {near&&<div className="actHead">{pic!=null?<Face pic={pic} hat={hat}/>:<Piece p={{type:'k',color}}/>}</div>}
    {kind===THINK&&<><Glove name="chin" skin={skin}/><div className="hmm"><i/><i/><b><u/><u/><u/></b></div></>}
    {kind===JUGGLE&&<Juggling skin={skin} back={back} pile={pile}/>}</div>
   {kind===LASER&&<Lasers near={near} aim={aim} eyes={()=>eyesOf(own())}/>}</>
 }
 // A brilliant move deserves its badge, right on the piece.
-function Badge({x,y,size,done}){
+// What is left of a snowball. It melts.
+function Splat({at,size,done}){
+ const ref=useRef()
+ useEffect(()=>{let frame;const tick=()=>{const p=at();if(ref.current){ref.current.style.left=p.x+'px';ref.current.style.top=p.y+'px'}frame=requestAnimationFrame(tick)};tick();const t=setTimeout(done,6000);return ()=>{cancelAnimationFrame(frame);clearTimeout(t)}},[])
+ return <div className="splatSnow" ref={ref} style={{'--b':size*1.150+'px'}}><svg viewBox="0 0 100 100"><path d="M50 8C58 18 66 6 74 16C80 26 94 24 92 38C88 48 100 54 92 64C82 70 86 84 72 84C62 82 60 96 48 92C40 84 28 94 22 82C20 72 4 70 8 56C16 48 2 40 12 30C22 28 20 14 32 14C40 18 42 6 50 8Z" fill="#fff" stroke="#a9cfe8" strokeWidth="3"/><path d="M30 40Q36 30 48 32M62 60Q68 66 60 72M40 66h6M68 38h5" stroke="#b8d6ea" strokeWidth="4" strokeLinecap="round" fill="none"/></svg></div>
+}
+function Badge({x,y,size,ice,done}){
  useEffect(()=>{const t=setTimeout(done,2300);return ()=>clearTimeout(t)},[])
- return <div className="brill" style={{left:x,top:y,'--b':Math.max(76,size*1.25)+'px'}}><u/><img src="./brilliant.png" alt=""/>{Array.from({length:12},(_,i)=><i key={i} style={{'--a':i*30+'deg'}}/>)}</div>
+ return <div className={'brill'+(ice?' ice':'')} style={{left:x,top:y,'--b':Math.max(76,size*1.25)+'px'}}><u/>{ice?<b><FlakeArt/></b>:<img src="./brilliant.png" alt=""/>}{Array.from({length:12},(_,i)=><i key={i} style={{'--a':i*30+'deg'}}/>)}</div>
 }
 export default function Stunts({api}){
  const [acts,set]=useState([]),n=useRef(0),off=key=>set(l=>l.filter(a=>a.key!==key))
  useImperativeHandle(api,()=>({
   play:act=>{if(calm())return;set(l=>[...l.filter(a=>a.badge||a.near!==act.near||a.seat!==act.seat),{...act,key:++n.current}])},
-  badge:p=>set(l=>[...l,{...p,badge:true,key:++n.current}])
+  badge:p=>set(l=>[...l,{...p,badge:true,key:++n.current}]),
+  splat:p=>{if(!calm())set(l=>[...l,{...p,badge:true,splat:true,key:++n.current}])}
  }),[])
- return <div className="stunts" aria-hidden="true">{acts.map(a=>a.badge?<Badge key={a.key} {...a} done={()=>off(a.key)}/>:<Act key={a.key} act={a} done={()=>off(a.key)}/>)}</div>
+ return <div className="stunts" aria-hidden="true">{acts.map(a=>a.splat?<Splat key={a.key} {...a} done={()=>off(a.key)}/>:a.badge?<Badge key={a.key} {...a} done={()=>off(a.key)}/>:<Act key={a.key} act={a} done={()=>off(a.key)}/>)}</div>
 }
 // What each emote looks like on a button, in a case and on a shelf.
-export const EmoteArt=({id})=>id==='point'||!id?<Glove name="point"/>:id==='snap'?<span className="emoArt"><Glove name="snap"/><img src="./brilliant.png" alt=""/></span>:id==='slam'?<span className="emoArt"><svg viewBox="0 0 100 100"><g fill="none" stroke="#ffb45e" strokeWidth="5" strokeLinecap="round"><path d="M8 82Q50 60 92 82M18 94Q50 78 82 94"/><path d="M14 50L4 40M86 50L96 40M50 14V4"/></g></svg><Glove name="fist"/></span>
+export const EmoteArt=({id})=>id==='point'||!id?<Glove name="point"/>:id==='flake'?<span className="emoArt"><Glove name="snap"/><b className="iceBadge"><FlakeArt/></b></span>:id==='snowball'?<span className="emoArt ballArt"><Ball/></span>:id==='snap'?<span className="emoArt"><Glove name="snap"/><img src="./brilliant.png" alt=""/></span>:id==='slam'?<span className="emoArt"><svg viewBox="0 0 100 100"><g fill="none" stroke="#ffb45e" strokeWidth="5" strokeLinecap="round"><path d="M8 82Q50 60 92 82M18 94Q50 78 82 94"/><path d="M14 50L4 40M86 50L96 40M50 14V4"/></g></svg><Glove name="fist"/></span>
  :id==='think'?<span className="emoArt big">🤔</span>:id==='juggle'?<span className="emoArt jug"><i/><i/><i/></span>:<span className="emoArt"><svg viewBox="0 0 100 100"><circle cx="50" cy="38" r="30" fill="#ffd05a" stroke="#6a3a08" strokeWidth="4"/><path d="M34 54Q50 62 66 54" fill="none" stroke="#6a3a08" strokeWidth="4" strokeLinecap="round"/><g strokeLinecap="round"><path d="M39 34L18 96M61 34L82 96" stroke="#ff2036" strokeWidth="11"/><path d="M39 34L18 96M61 34L82 96" stroke="#ffe0e0" strokeWidth="4"/></g></svg></span>

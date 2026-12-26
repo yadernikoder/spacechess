@@ -31,7 +31,7 @@ export function Doors({social,open}){
 export function Calls({social,send,join}){
  const drop=c=>{social.patch({calls:social.calls.filter(x=>x!==c)});send({action:'hangup',who:social.friends[c.from]?.user}).catch(()=>{})}
  const list=social.calls.filter(c=>social.friends[c.from]);if(!list.length)return null
- return createPortal(<div className="calls" role="status">{list.slice(0,3).map(c=>{const f=social.friends[c.from];return <div key={c.code}><span className="avatar"><Face pic={f.pic}/></span><p><strong translate="no">{f.name}</strong><small>{c.code[0]==='T'?'1v1v1':'Wants to play'}</small></p><button className="primary" onClick={()=>{drop(c);join(c.code)}}>Join</button><button aria-label="Decline" onClick={()=>drop(c)}><X/></button></div>})}</div>,document.body)
+ return createPortal(<div className="calls" role="status">{list.slice(0,3).map(c=>{const f=social.friends[c.from];return <div key={c.code}><span className="avatar"><Face pic={f.pic} hat={f.hat}/></span><p><strong translate="no">{f.name}</strong><small>{c.code[0]==='T'?'1v1v1':'Wants to play'}</small></p><button className="primary" onClick={()=>{drop(c);join(c.code)}}>Join</button><button aria-label="Decline" onClick={()=>drop(c)}><X/></button></div>})}</div>,document.body)
 }
 // Friends who are around, next to the invite link of a lobby that is still waiting.
 export function Party({social,send,code}){
@@ -39,7 +39,7 @@ export function Party({social,send,code}){
  const list=social.friends.map((f,i)=>({...f,on:social.on[i]})).filter(f=>f.user&&f.on)
  if(!list.length)return null
  const ring=async f=>{say('');mark(a=>({...a,[f.user]:true}));try{const r=await send({action:'call',who:f.user,code});if(r.error){say(r.error);mark(a=>({...a,[f.user]:false}))}else setTimeout(()=>mark(a=>({...a,[f.user]:false})),20000)}catch(e){say(e.message);mark(a=>({...a,[f.user]:false}))}}
- return <div className="party">{list.map(f=><button key={f.user} disabled={asked[f.user]} onClick={()=>ring(f)}><span className="avatar"><Face pic={f.pic}/></span><span translate="no">{f.name}</span><Dot on={f.on}/><em>{asked[f.user]?'Invited':'Invite'}</em></button>)}{note&&<p role="status">{note}</p>}</div>
+ return <div className="party">{list.map(f=><button key={f.user} disabled={asked[f.user]} onClick={()=>ring(f)}><span className="avatar"><Face pic={f.pic} hat={f.hat}/></span><span translate="no">{f.name}</span><Dot on={f.on}/><em>{asked[f.user]?'Invited':'Invite'}</em></button>)}{note&&<p role="status">{note}</p>}</div>
 }
 function Friends({social,send,invite}){
  const [who,type]=useState(''),[note,say]=useState(''),[busy,wait]=useState(false),[sure,ask]=useState(null)
@@ -48,8 +48,8 @@ function Friends({social,send,invite}){
  const list=social.friends.map((f,i)=>f&&{...f,on:social.on[i]||0}).filter(Boolean).sort((a,b)=>(b.on===1)-(a.on===1)||b.on-a.on)
  return <div className="friends"><form onSubmit={async e=>{e.preventDefault();if(await go({action:'befriend',who},'Request sent'))type('')}}><input placeholder="Username" aria-label="Username" maxLength={16} autoCapitalize="none" spellCheck={false} value={who} onChange={e=>type(e.target.value)}/><button className="primary" disabled={busy||who.trim().length<3}><UserPlus/>Add friend</button></form>
   {note&&<p role="status">{note}</p>}
-  {social.asks.map(f=><div className="pal ask" key={f.user}><span className="avatar"><Face pic={f.pic}/></span><p><strong translate="no">{f.name}</strong><small translate="no">{f.user}</small></p><button className="primary" disabled={busy} onClick={()=>go({action:'befriend',who:f.user})}><Check/>Accept</button><button aria-label="Decline" disabled={busy} onClick={()=>go({action:'unfriend',who:f.user})}><X/></button></div>)}
-  {list.map(f=><div className={'pal'+(f.on?'':' off')} key={f.user}><span className="avatar"><Face pic={f.pic}/></span><p><strong translate="no">{f.name}</strong><small><Dot on={f.on}/>{['Offline','Online','In a game'][f.on]}</small></p>{sure===f.user?<><button className="danger" disabled={busy} onClick={()=>{ask(null);go({action:'unfriend',who:f.user})}}>Remove</button><button onClick={()=>ask(null)}>Cancel</button></>:<>{f.on===1&&<button className="primary" disabled={busy} onClick={()=>invite(f)}>Invite</button>}<button aria-label={'Remove '+f.name} disabled={busy} onClick={()=>ask(f.user)}><X/></button></>}</div>)}
+  {social.asks.map(f=><div className="pal ask" key={f.user}><span className="avatar"><Face pic={f.pic} hat={f.hat}/></span><p><strong translate="no">{f.name}</strong><small translate="no">{f.user}</small></p><button className="primary" disabled={busy} onClick={()=>go({action:'befriend',who:f.user})}><Check/>Accept</button><button aria-label="Decline" disabled={busy} onClick={()=>go({action:'unfriend',who:f.user})}><X/></button></div>)}
+  {list.map(f=><div className={'pal'+(f.on?'':' off')} key={f.user}><span className="avatar"><Face pic={f.pic} hat={f.hat}/></span><p><strong translate="no">{f.name}</strong><small><Dot on={f.on}/>{['Offline','Online','In a game'][f.on]}</small></p>{sure===f.user?<><button className="danger" disabled={busy} onClick={()=>{ask(null);go({action:'unfriend',who:f.user})}}>Remove</button><button onClick={()=>ask(null)}>Cancel</button></>:<>{f.on===1&&<button className="primary" disabled={busy} onClick={()=>invite(f)}>Invite</button>}<button aria-label={'Remove '+f.name} disabled={busy} onClick={()=>ask(f.user)}><X/></button></>}</div>)}
   {social.ready&&!list.length&&!social.asks.length&&<p className="wait">No friends yet</p>}</div>
 }
 const span=ms=>{const m=Math.max(0,Math.ceil(ms/60000));return m>=60?Math.floor(m/60)+'h '+m%60+'m':m+'m'}
@@ -65,7 +65,7 @@ function Leaders({send}){
  useEffect(()=>{let live=true;send({action:'leaders'}).then(r=>{if(live)r.error?warn(r.error):fill(r.list)}).catch(e=>live&&warn(e.message));return ()=>{live=false}},[])
  if(!list)return <p className="wait">{error||'…'}</p>
  if(!list.length)return <p className="wait">No online games yet</p>
- return <ol className="leaders">{list.map(p=><li key={p.n} className={(p.me?'me ':'')+'n'+p.n}><b>{p.n}</b><span className="avatar"><Face pic={p.pic}/></span><strong translate="no">{p.name}</strong><span className="wl"><i>{p.wins}</i> – <i>{p.losses}</i></span><em>{p.elo}</em></li>)}</ol>
+ return <ol className="leaders">{list.map(p=><li key={p.n} className={(p.me?'me ':'')+'n'+p.n}><b>{p.n}</b><span className="avatar"><Face pic={p.pic} hat={p.hat}/></span><strong translate="no">{p.name}</strong><span className="wl"><i>{p.wins}</i> – <i>{p.losses}</i></span><em>{p.elo}</em></li>)}</ol>
 }
 export default function Social({tab,open,social,send,invite}){
  const ref=useRef();useEffect(()=>{ref.current.focus();sfx('whoosh')},[])

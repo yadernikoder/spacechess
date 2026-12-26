@@ -5,8 +5,9 @@ import {parse,EMOTES} from '../src/skins.mjs'
 import {film,record} from './history.mjs'
 import {deeds,reward} from './social.mjs'
 import {wire,news,whole} from './wire.mjs'
+import {snowfall,snowy,spent,pay} from '../src/snow.mjs'
 // The table as one of the two may see it.
-const face=(s,side,code,ver)=>({ver,code,side,clock:s.arc?.veil?.side===side&&!s.end?null:s.clock,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,paired:s.paired===true,draw:s.end?undefined:s.draw,again:s.again&&Object.keys(s.again).join(''),next:s.next,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid&&(s.paid.side?s.paid:{side,n:s.paid[side]})})
+const face=(s,side,code,ver)=>({ver,code,side,clock:s.arc?.veil?.side===side&&!s.end?null:s.clock,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,snow:s.arc?snowy(s,side,s.arc.hands[side]):undefined,flakes:s.flakes?.[side],ready:!!s.b,paired:s.paired===true,draw:s.end?undefined:s.draw,again:s.again&&Object.keys(s.again).join(''),next:s.next,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid&&(s.paid.side?s.paid:{side,n:s.paid[side]})})
 export async function handleGame(db,id,body,after){
  const {action,code,ply,move,cheats,casual,profile,seconds}=body
  const error=(error)=>Response.json({error})
@@ -40,7 +41,8 @@ export async function handleGame(db,id,body,after){
  if(!row)return error('Lobby not found')
  const s=JSON.parse(row.state)
  if(!s.signed)return error('This guest lobby has ended. Create a new lobby.')
- let changed=false,delta,actual
+ let changed=false,delta,actual,frosty=0
+ const held=s.arc&&structuredClone(s.arc.hands)
  const spun=s.arc?.mod?.n||0,sold=s.arc?.sold?.n||0,open=!s.end
  if(action==='join'&&!s.b&&s.w!==key){s.b=key;s.players??={};s.ids??={};s.ids.b=id;s.players.b=await player();s.begin=Date.now()+(s.arc?0:7000);if(s.clock)s.clock.start=s.begin;changed=true}
  const side=s.w===key?'w':s.b===key?'b':null
@@ -140,12 +142,14 @@ export async function handleGame(db,id,body,after){
  if(s.paired&&changed&&open&&s.arc&&/^(White|Black) wins/.test(s.end)&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){const c=s.end[0].toLowerCase(),n=q=>Math.floor((s.arc.coins?.[q]||0)/(q===c?10:25));prize=s.paid={w:n('w'),b:n('b')}}
  if(changed){
  if(s.arc&&s.b)film(s)
+ if(s.arc&&s.b&&!s.end||s.arc&&s.snow)frosty=snowfall(s,s.arc.hands,held,side,action==='move'?spent(held[side],body):[])
  const update=db.prepare('update games set state=?,rev=rev+1 where code=? and rev=?').bind(JSON.stringify(s),code,row.rev)
  const adjust=(playerId,d)=>db.prepare('insert into ratings(id,elo) select ?,1200+? where exists(select 1 from games where code=? and rev=?) on conflict(id) do update set elo=ratings.elo+?').bind(playerId,d,code,row.rev,d)
  const bank=c=>db.prepare('insert into lockers(player,brooks) select ?,? where exists(select 1 from games where code=? and rev=?) on conflict(player) do update set brooks=lockers.brooks+excluded.brooks').bind(s.ids[c],prize[c],code,row.rev)
  const over=open&&(s.arc?s.end:delta!==undefined)&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b
  const r=(await db.batch([...['w','b'].filter(c=>prize?.[c]).map(bank),...(delta===undefined?[]:[adjust(s.ids.w,delta),adjust(s.ids.b,-delta)]),...(over?[record(db,s,code,row.rev,delta,actual)]:[]),update])).at(-1)
  if(!r.meta.changes)return error('Game changed. Try again.')
+ if(frosty&&s.ids.w!==s.ids.b)await pay(db,id,frosty)
  if(over)for(const c of ['w','b'])await reward(db,s.ids[c],deeds(s,c))
  {const t=await line(foe);if(t){const {players,...f}=face(s,foe,code,row.rev+1);after.news.push(news(t,whole(action==='join'||over?{players,...f}:f)))}}
  }
