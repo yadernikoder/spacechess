@@ -14,7 +14,7 @@ async function play2(end){// whoever is a person plays anything at all, the comp
   skew+=1100;const s=state(),a=s.a,people=Object.keys(s.ids).filter(c=>s.ids[c]!=='bot'&&a.alive.includes(c));if(!people.length){change(s=>{s.ids[a.alive[0]]=s.ids[a.alive[0]]});await call(end,'poll');continue}
   if(a.market){for(const c of people)if(state().a.market)await call(s.ids[c],'move',{market:state().a.market.n,out:true});await call(end,'poll');continue}
   if(!people.includes(a.turn)){const r=await call(end,'poll');assert(!r.error,r.error);continue}
-  const c=a.turn,l=plain(a,c),k=l[Math.floor(Math.random()*l.length)],o=k?{slots:[],move:{from:k.from,to:k.to,promotion:k.promotion}}:rescue(a,c)||{discard:0};lay(a.mode);const r=a.offer?.[c]?await call(s.ids[c],'move',{ply:a.ply,rule:false}):await call(s.ids[c],'move',{ply:a.ply,...o});if(r.error)assert.match(r.error,/Game (changed|finished)/)
+  const c=a.turn,l=plain(a,c),k=l[Math.floor(Math.random()*l.length)],o=a.full?{discard:0}:k?{slots:[],move:{from:k.from,to:k.to,promotion:k.promotion}}:rescue(a,c)||{discard:0};lay(a.mode);const r=a.offer?.[c]?await call(s.ids[c],'move',{ply:a.ply,rule:false}):await call(s.ids[c],'move',{ply:a.ply,...o});if(r.error)assert.match(r.error,/Game (changed|finished)/)
  }return n}
 {// Two against two: the first guest sits down as the partner, may change chairs, and computers fill the rest
  let r=await call('a','create',{mode:'duo',seconds:600});code=r.code;assert.equal(r.mode,'duo');assert.equal(r.side,'r');assert.equal((await call('b','join')).side,'y');assert.equal((await call('b','sit',{seat:'g'})).side,'g');assert((await call('b','sit',{seat:'r'})).error);assert.equal((await call('b','sit',{seat:'y'})).side,'y')

@@ -535,3 +535,7 @@ button:is(.guestDoor,.hostTimes *,.hostModes *,.mode,.choices *,.overlay .modes 
 :is(.home button,.setup>button:not(.xmasDoor))>svg{display:none}
 .comeBack:not(#x){white-space:nowrap;width:auto;padding-block:0 4px}.guestDoor:not(#x){width:100%;margin-top:10px}
 .hostModes button:not(#x){flex-direction:column}.hostModes button small:not(#x){color:inherit}
+/* At the big table the money is at the bottom of the screen, so the bets open upwards. */
+.tSelf .betBox{top:auto;bottom:calc(100% + 8px)}
+@media(max-width:1000px){.tSelf .betBox{position:fixed;translate:none;left:calc(50vw - 150px);right:auto;bottom:calc(var(--card)*1.9);width:300px}}
+@media(max-width:1000px){.trio:has(.tFoe.top):not(:has(.tFoe.left)) .tTale{bottom:auto;top:112px;max-width:56vw}.trio:has(.tFoe.top):not(:has(.tFoe.left)) .tTale ol{display:none}}

@@ -377,7 +377,8 @@ export function usable(a,side,id){
  if([FAKE,YOINK,SABOTAGE,PEEK].includes(id))return foes.some(f=>count(a,f)>0)
  if(id===REDO)return a.past?.[side]?.alive===a.alive.length
  if(id===TIMER)return !!a.timed&&!a.veil
- if(id===COIN)return !a.extra&&!a.bonus
+ if(id===COIN)return !a.extra&&!a.bonus&&!inCheck(a,side)
+ if(id===FROZEN&&(a.ice||[]).some(v=>v.by===side))return false
  if(id===GOLDEN)return inCheck(a,side)&&!(a.shield||[]).includes(side)
  if(id===WALL&&mineIn((a.holes||[]).filter(h=>h.wall))||id===ZOMBIE&&mineIn(a.zombies))return false
  if(id===HOLE&&mineIn((a.holes||[]).filter(h=>!h.wall))||id===PORTAL&&mineIn(a.portals)||id===ARMOR&&mineIn(a.armor)||id===GHOST&&mineIn(a.ghosts))return false

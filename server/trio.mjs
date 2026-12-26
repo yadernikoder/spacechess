@@ -4,10 +4,11 @@ import {accuracy,book,call,stakes,cardWorth,mark} from '../src/cardsman.mjs'
 import {ROT} from '../src/cards.mjs'
 import {has,held,sinks,cracks,dayCard,under,parts,payOf,giftOf,rollPrice,askPrice,betGoal,betPays,PAY,SPAN,CASH,MELT,LIGHTNING,WALL,ZOMBIE,agenda,spans,CHECKS,MONEY,INFINITE,SPINNING,BOUNTY,allowed,HAGGLE,ARRIVE,RAISE,GAVEL,HURRY,RUN,STAKES,BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT,OPENED,POTATO,BLIND,FLIP,MUDDLE,COPY,WHEEL,SHRINK,DECOY,BOMB,YEET,SWAP,duo,extensions,deck,volley,isSpell,isFake,disguise,secret,aimed,REDO,TIMER,FISH,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,HOLE,ARMOR,PEEK,REBORN} from '../src/cards.mjs'
 const any=l=>l[Math.floor(Math.random()*l.length)]
-const pool=(a,hand)=>[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!a.timed||hand.some(v=>look(v)===id)&&id!==DOUBLE?[]:id<7||id===DOUBLE?[id,id]:[id]).flatMap(id=>id===dayCard()?[id,id]:[id])
+// The same deck as at the small table: he may well hold two of a kind.
+const pool=a=>[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!a.timed?[]:id<7||id===DOUBLE?[id,id]:[id]).flatMap(id=>id===dayCard()?[id,id]:[id])
 const earn=(a,side,n)=>{a.coins={...a.coins,[side]:(a.coins?.[side]||0)+n}}
 // Under the Chess rule a card is money, and so is one that finds no room.
-const draw=(a,side)=>{if(a.bare)return;const h=a.hands[side];if(under(a.rule?.[side],CHESS))earn(a,side,MELT);else if(h.length<FULL)h.push(any(pool(a,h)));else earn(a,side,CASH)}
+const draw=(a,side)=>{if(a.bare)return;const h=a.hands[side];if(under(a.rule?.[side],CHESS))earn(a,side,MELT);else if(h.length<FULL)h.push(any(pool(a)));else earn(a,side,CASH)}
 const OFFERS=[BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT,OPENED,POTATO,BLIND,FLIP,MUDDLE,COPY,WHEEL]
 function propose(a,side){
  const kinds=[...new Set(Object.values(a.board).filter(p=>p[0]===side&&p[1]!=='k').map(p=>p[1]))]
@@ -81,7 +82,7 @@ function answer(a,side,yes){
 function visit(a){
  if(a.bare)return
  const round=Math.min(...a.alive.map(c=>a.turns?.[c]||0));const kind=round?agenda(round,!!a.mods?.length):null;if(a.market||kind!=='shop'&&kind!=='bid'||a.marketed===round)return
- const ids=new Set();while(ids.size<3)ids.add(any(pool(a,[])));a.marketed=round;const dark=Math.floor(Math.random()*3)
+ const ids=new Set();while(ids.size<3)ids.add(any(pool(a)));a.marketed=round;const dark=Math.floor(Math.random()*3)
  a.market={n:round,ends:Date.now()+HAGGLE+ARRIVE,out:{},cards:[],...(kind==='bid'?{lot:[...ids][0],bids:{},times:{}}:{cards:[...ids].map((id,i)=>i===dark?{id,price:Math.max(5,Math.round(askPrice(id)/10)*5),mystery:true}:{id,price:askPrice(id)})})}
 }
 const pack=a=>{for(const c of a.market?.cards||[])if(c.held&&a.alive.includes(c.sold)){if(a.drawn?.[c.sold]!=null)lay(a,c.sold,-1);a.drawn={...a.drawn,[c.sold]:c.id}}
@@ -141,7 +142,7 @@ function lift(a,side){
  if(a.drawn?.[side]!=null)return 'Place the card first'
  if(!hand.length||under(a.rule?.[side],CHESS))return 'Choose a card'
  if((a.coins?.[side]||0)<price)return 'Not enough bishoops'
- earn(a,side,-price);a.spins={...a.spins,[side]:(a.spins?.[side]||0)+1};a.drawn={...a.drawn,[side]:any(pool(a,hand).filter(id=>!hand.includes(id)))};a.stir={n:++a.n,side}
+ earn(a,side,-price);a.spins={...a.spins,[side]:(a.spins?.[side]||0)+1};a.drawn={...a.drawn,[side]:any(pool(a).filter(id=>!hand.map(look).includes(id)))};a.stir={n:++a.n,side}
 }
 function lay(a,side,i){
  const id=a.drawn?.[side],hand=a.hands[side];if(id==null)return 'Nothing to place'
@@ -470,7 +471,14 @@ function attempt(a,side,body){
   if(!a.full||!Number.isInteger(body.discard)||hand[body.discard]===undefined)return 'Invalid card'
   held.splice(body.discard,1);draw(a,side);earn(a,side,CASH);delete a.full;event(a,-1,side,{slot:body.discard});return
  }
- const acted=()=>{delete a.full;if(a.undo&&a.undo.color!==side)delete a.undo}
+ if(body.skip===true){
+  // Paying keeps all five cards. Nothing is drawn, and the next time costs more.
+  const price=rollPrice(a.skips?.[side]);if(!a.full)return 'Invalid card'
+  if((a.coins?.[side]||0)<price)return 'Not enough bishoops'
+  earn(a,side,-price);a.skips={...a.skips,[side]:(a.skips?.[side]||0)+1};delete a.full;return
+ }
+ if(a.full)return 'Sacrifice a card'
+ const acted=()=>{if(a.undo&&a.undo.color!==side)delete a.undo}
  if(body.use!=null)return cast(a,side,body,held,hand,acted)
  const slots=body.slots??[],{move}=body
  if(!Array.isArray(slots)||slots.length>hand.length||new Set(slots).size!==slots.length||slots.some(i=>!Number.isInteger(i)||hand[i]===undefined))return 'Invalid cards'
@@ -562,8 +570,8 @@ function cast(a,side,body,held,hand,acted){
  if(!secret(id)&&!quiet&&id!==MIRROR)a.played={...a.played,[side]:{id,n:a.n}}
  const theirs=foe&&a.hands[foe],put=(k,v)=>{a[k]=[...(a[k]||[]),v]}
  if(id===MIRROR){a.cast.card=copy;a.hands[side].push(copy)}
- if(id===FAKE){a.cast.foe=foe;const real=theirs.flatMap((v,k)=>isFake(v)?[]:[k]).sort((x,y)=>(y===pick.slot)-(x===pick.slot)||Math.random()-.5);for(const k of real.slice(0,is(FAKE,FAKE)?2:1))theirs[k]+=100}
- if(id===FROZEN){put('ice',{square,side:a.board[square][0]});a.cast.square=square}
+ if(id===FAKE){a.cast.foe=foe;const real=theirs.flatMap((v,k)=>isFake(v)?[]:[k]).sort(()=>Math.random()-.5);for(const k of real.slice(0,is(FAKE,FAKE)?2:1))theirs[k]+=100}
+ if(id===FROZEN){put('ice',{square,side:a.board[square][0],by:side});a.cast.square=square}
  if(id===GHOST){put('ghosts',{square,side,left:3});a.cast.square=square;if(is(GHOST,BOMB))put('bombs',{square,fuse:3,by:side,hidden:true})}
  if(id===ARMOR){put('armor',{square,side});a.cast.square=square}
  if(id===HOLE){for(const q of is(HOLE,HOLE)?quad(square):[square])put('holes',{square:q,side,left:3});a.cast.square=square}
@@ -631,7 +639,7 @@ export function view(a,side){
  const hush=cast&&cast.color!==side&&(secret(cast.id)||cast.quiet)&&!cast.fizz&&!cast.bump
  return {...rest,acc:a.end?Object.fromEntries(SIDES.map(c=>[c,accuracy(acc?.[c])])):undefined,zombies:(zombies||[]).filter(z=>!(ghosts||[]).some(g=>g.square===z.square&&!kin(g.side,side))),edge:a.holes?.some(h=>h.edge)?a.edge:0,round:rounds(a),crack:cracks(rounds(a)),board:seen.board,lost:lost(a),you:side,hand:hands[side].map(look),hands:Object.fromEntries(SIDES.map(c=>[c,hands[c].length])),last:mine?null:a.last,unseen:!!mine,
   cast:cast&&(hush?{n:cast.n,color:cast.color,id:-1,grade:cast.grade}:{...cast,card:cast.id!==YOINK||[cast.color,cast.foe].includes(side)?cast.card:undefined}),
-  coins:coins?.[side]||0,rule:{[side]:rule?.[side]},offer:a.turn===side?offer?.[side]:undefined,bets:bets?.[side],drawn:drawn?.[side],news:news?.[side],price:rollPrice(spins?.[side]),dueIn:due?Math.max(0,due-Date.now()):undefined,
+  coins:coins?.[side]||0,rule:{[side]:rule?.[side]},offer:a.turn===side?offer?.[side]:undefined,bets:bets?.[side],drawn:drawn?.[side],news:news?.[side],price:rollPrice(spins?.[side]),skipPrice:rollPrice(skips?.[side]),dueIn:due?Math.max(0,due-Date.now()):undefined,
   market:market&&{...market,cards:market.cards.map(c=>c.mystery&&c.sold!==side?{...c,id:-1}:c),...(market.lot!=null?{bids:{...Object.fromEntries(SIDES.map(c=>[c,0])),...market.bids},times:{...Object.fromEntries(SIDES.map(c=>[c,0])),...market.times}}:{}),ends:undefined,endsIn:Math.max(0,market.ends-Date.now())},
   duds:hollow({decoys:seen.decoys}),decoys:(decoys||[]).filter(d=>d.side===side).map(d=>({square:d.square})),bombs:(bombs||[]).filter(b=>b.by===side||!b.potato&&!(b.hidden&&(ghosts||[]).some(g=>g.square===b.square))).map(b=>({square:b.square,fuse:Math.max(0,b.fuse),side:b.by})),clear:clear?.[side],leak:Object.fromEntries(SIDES.filter(c=>c!==side&&under(rule?.[c],OPENED)&&hands[c].length).map(c=>[c,{slot:rule[c].slot%hands[c].length,id:look(hands[c][rule[c].slot%hands[c].length])}])),
   ghosts:(ghosts||[]).filter(g=>g.side===side),peek:peek&&{...peek,card:peek.side===side?peek.card:undefined},nope:!!undo&&!kin(undo.color,side),past:past?.[side]?{[side]:{alive:past[side].alive}}:undefined,check:a.alive.filter(c=>inCheck(seen,c))}

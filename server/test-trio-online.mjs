@@ -15,7 +15,7 @@ const state=()=>JSON.parse(lite.prepare('select state from games where code=?').
  while(!state().a.end&&n++<6000){
   skew+=900;const s=state(),a=s.a,p=['r','b'].find(c=>a.alive.includes(c));if(!p)break
   if(a.market){const start=s.clock.start;assert.equal(start,0,'clock stops');shops++;for(const c of ['r','b'])if(a.alive.includes(c)&&state().a.market)await call(c,'move',{market:state().a.market.n,out:true});await call(p,'poll');continue}
-  if(['r','b'].includes(a.turn)){const c=a.turn;let r;if(a.offer?.[c])r=await call(c,'move',{ply:a.ply,rule:true});else{const l=plain(a,c),k=l[Math.floor(Math.random()*l.length)],o=k?{slots:[],move:{from:k.from,to:k.to,promotion:k.promotion}}:rescue(a,c)||{discard:0};r=await call(c,'move',{ply:a.ply,...o})}if(r.error)assert.match(r.error,/Game (changed|finished)/);else moves++}
+  if(['r','b'].includes(a.turn)){const c=a.turn;let r;if(a.offer?.[c])r=await call(c,'move',{ply:a.ply,rule:true});else{const l=plain(a,c),k=l[Math.floor(Math.random()*l.length)],o=a.full?{discard:0}:k?{slots:[],move:{from:k.from,to:k.to,promotion:k.promotion}}:rescue(a,c)||{discard:0};r=await call(c,'move',{ply:a.ply,...o})}if(r.error)assert.match(r.error,/Game (changed|finished)/);else moves++}
   else{const r=await call(p,'poll');assert(!r.error,r.error)}
  }
  const s=state();console.log('Online game',{n,moves,shops,end:s.a.end,coins:s.a.coins,paid:s.paid,out:s.a.out});assert(s.a.end||!s.a.alive.some(c=>c!=='g'))

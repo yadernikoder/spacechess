@@ -1,4 +1,5 @@
 // The computer at a table of three. It is shown only what a player in its chair would see.
+import {cardWorth} from '../src/cardsman.mjs'
 import {view,play,wrath,WRATH,rescue} from './trio.mjs'
 import {kin,plain,moves,resolve,eaten,attacked,table,castable,usable,aims,trapped,inCheck,kingOf,depth,xy} from '../src/trio.mjs'
 import {askPrice,deck,extensions,isSpell,GOLDEN,COIN,YOINK,SABOTAGE,PEEK,FAKE,MIRROR,FROZEN,GHOST,ARMOR,REBORN,HOLE,PORTAL,TIMER,NOPE,SHRINK,DECOY,BOMB,LIGHTNING,WALL,ZOMBIE} from '../src/cards.mjs'
@@ -67,9 +68,9 @@ export function act(a,side){
  if(a.drawn?.[side]!=null)play(a,side,{place:a.hands[side].length<5?a.hands[side].length:Math.random()<.5?0:-1})
  const v=view(a,side),hand=v.hand,c=table(v,side)
  const nope=hand.indexOf(NOPE);if(nope>=0&&usable(v,side,NOPE)&&Math.random()<.45&&!play(a,side,{use:nope}))return
+ if(v.full){const worth=hand.map(cardWorth);play(a,side,{discard:worth.indexOf(Math.min(...worth))});return}
  // Only a card helps now.
  if(trapped(v,side)){const o=rescue(a,side);if(o&&!play(a,side,o))return}
- if(v.full&&(trapped(v,side)||Math.random()<.5)&&!play(a,side,{discard:Math.floor(Math.random()*hand.length)}))return
  if(!v.encore){const s=spell(v,side,hand);if(s&&!play(a,side,s))return}
  const list=plain(v,side,c).map(m=>({slots:[],m,score:judge(v,side,m,c)}))
  if(!v.encore){
@@ -82,5 +83,4 @@ export function act(a,side){
  for(const m of plain(a,side))if(!play(a,side,{slots:[],move:{from:m.from,to:m.to,exit:m.exit,promotion:m.promotion}}))return
  // Nothing to move: a card may still open a way.
  const way=rescue(a,side);if(way&&!play(a,side,way))return
- if(a.full)play(a,side,{discard:0})
 }

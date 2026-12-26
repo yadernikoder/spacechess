@@ -92,6 +92,12 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
  let a=T({},{r:[1,2,3,4,5]});a.full=true;ok(play(a,'r',{discard:2}));assert.equal(a.hands.r.length,5);assert(play(a,'r',{discard:0}))
  let out=0;for(let i=0;i<60;i++){a=T({h11:'br',g11:'gr',i11:'gr'},{r:[COIN,COIN,COIN,COIN,COIN]});assert(inCheck(a,'r'));assert.equal(plain(a,'r').length,0);a.full=true;ok(play(a,'r',{discard:2}));if(!a.alive.includes('r'))out++;else assert(rescue(a,'r'))}assert(out>5&&out<58,out)
 }
+{// The same rules as at the small table: burn or pay, one frozen piece at a time, no coin out of a check, and two of a kind in one hand
+ let a=T({},{r:[1,2,3,4,5]});a.full=true;assert.equal(play(a,'r',{skip:true}),'Not enough bishoops');a.coins={r:70,b:0,g:0};assert.equal(play(a,'r',{slots:[],move:{from:'h1',to:'h2'}}),'Sacrifice a card');ok(play(a,'r',{skip:true}));assert.equal(a.coins.r,50);assert.equal(a.hands.r.length,5);assert.equal(view(a,'r').skipPrice,40);assert(play(a,'r',{skip:true}));ok(go(a,'h1','h2'))
+ a=T({c7:'br',l7:'gr'},{r:[FROZEN,FROZEN]});ok(play(a,'r',{use:0,square:'c7'}));assert(!usable(a,'r',FROZEN));assert(play(a,'r',{use:0,square:'l7'}))
+ a=T({h5:'gr'},{r:[COIN]});assert(inCheck(a,'r'));assert(!usable(a,'r',COIN))
+ let twice=0;for(let i=0;i<300;i++){const h=initial(false).hands.r;if(h.some((c,k)=>c>7&&c!==DOUBLE&&h.indexOf(c)<k))twice++}assert(twice>0)
+}
 {// Random games: nothing ever breaks, everything offered is accepted, and somebody wins
  const any=l=>l[Math.floor(Math.random()*l.length)],seen={},tally={},count=k=>tally[k]=(tally[k]||0)+1;let ends=0,outs=0,draws=0,longest=0,at=Date.now()
  for(let g=0;g<Number(process.env.GAMES||150);g++){
@@ -110,7 +116,7 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
    const v=view(a,side),h=v.hand;longest=Math.max(longest,JSON.stringify(a).length)
    assert(a.alive.every(c=>kingOf(a.board,c)));assert(a.alive.includes(side));assert(SIDES.every(c=>a.hands[c].length<=6))
    const other=any(a.alive.filter(c=>c!==side)),ni=a.hands[other].findIndex(x=>x===NOPE);if(ni>=0&&view(a,other).nope&&Math.random()<.4){ok(play(a,other,{use:ni}));seen.nope=(seen.nope||0)+1;continue}
-   if(v.full&&Math.random()<.4){ok(play(a,side,{discard:0}));continue}
+   if(v.full){assert(play(a,side,{slots:[],move:{}}));if(a.coins[side]>=v.skipPrice&&Math.random()<.5){ok(play(a,side,{skip:true}));count('kept')}else ok(play(a,side,{discard:0}));continue}
    const spells=h.flatMap((id,i)=>isSpell(id)&&id!==NOPE&&canPlay(v,side,h,[i])?[i]:[])
    if(spells.length&&Math.random()<.35){
     const i=any(spells),id=h[i],b={use:i};seen[id]=(seen[id]||0)+1
@@ -163,6 +169,7 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
    for(const x of a.alive)if(a.hands[x].length<4&&Math.random()<.5)a.hands[x].push(any(pack))
    if(a.drawn?.[c]!=null){ok(play(a,c,{place:-1}));continue}
    if(a.offer?.[c]){seen['r'+a.offer[c].id]=1;ok(play(a,c,{rule:true}));continue}
+   if(a.full){ok(play(a,c,{discard:0}));continue}
    const v=JSON.parse(JSON.stringify(view(a,c)));for(const x of SIDES)view(a,x);assert(a.alive.every(x=>kingOf(a.board,x)))
    const sets=[],walk=l=>{for(const i of extensions(v.hand,l)){const k=[...l,i];if(k.length>3)continue;if(canPlay(v,c,v.hand,k))sets.push(k);walk(k)}};if(!v.encore)walk([])
    const pick=any(sets),ids=pick?.map(i=>v.hand[i]);let e,label='move'

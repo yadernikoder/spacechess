@@ -99,7 +99,7 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
  const kept=useRef({list:[],n:0}),known=useRef(new Set())
  const cards=useMemo(()=>{const old=[...kept.current.list],list=hand.map(id=>{const i=old.findIndex(c=>c.id===id);return i>=0?old.splice(i,1)[0]:{id,uid:'t'+ ++kept.current.n}});kept.current.list=list;return list},[hand])
  const fresh=c=>!known.current.has(c.uid);useEffect(()=>{cards.forEach(c=>known.current.add(c.uid))},[cards])
- const key=v.ply+':'+(v.cast?.n||0)+':'+hand.join(),[picked,raise]=useState({key:'',list:[]}),[at,pick]=useState({key:'',from:''}),[promote,ask2]=useState(null),[door,enter]=useState(null),[burning,burn]=useState(false),[turned,flip]=useState(null),[hover,look]=useState(-1)
+ const key=v.ply+':'+(v.cast?.n||0)+':'+hand.join(),[picked,raise]=useState({key:'',list:[]}),[at,pick]=useState({key:'',from:''}),[promote,ask2]=useState(null),[door,enter]=useState(null),[marked,mark]=useState(null),[turned,flip]=useState(null),[hover,look]=useState(-1)
  const slots=picked.key===key?picked.list:[],from=at.key===key?at.from:'',inside=door&&door.key===key&&door.from===from&&!!from?door.to:'',arm=list=>raise({key,list}),hold=s=>pick({key,from:s})
  const ids=slots.map(i=>hand[i]),coined=loaded(ids),spell=coined?slots.find(i=>hand[i]===duo(ids)[0]):ids.length===1&&isSpell(ids[0])?slots[0]:null,sid=spell==null?null:hand[spell]
  const aiming=sid!=null&&aimed(sid),choosing=sid!=null&&chooses(sid)
@@ -116,8 +116,12 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
   const i=q.ply===v.ply&&mine?cards.findIndex(c=>c.uid===q.uid):-1;if(i>=0)arm([i])
  },[castN,v.ply,key])
  const glance=useRef({sent:-1,want:-1,t:0}),peek=slot=>{const g=glance.current;g.want=slot;if(g.t||!ready)return;g.t=setTimeout(()=>{g.t=0;if(g.want!==g.sent){g.sent=g.want;send({action:'peek',code,slot:g.want}).catch(still)}},260)}
+ // Five in the hand: one has to go, or he pays to keep them all.
+ const burning=mine&&!!v.full&&!v.market&&!v.offer&&v.drawn==null,chosen=burning&&marked?.key===key?marked.i:-1
+ const burnOne=i=>{mark(null);sfx('burn',FLY);sfx('coins',calm()?200:FLY+300,1.15);gone(hand[i],i);ask('move',{discard:i})}
  function choose(i){
-  if(burning){burn(false);sfx('burn',FLY);gone(hand[i],i);ask('move',{discard:i});return}
+  if(performance.now()-dragged.current<350)return
+  if(burning&&hand[i]!==NOPE||burning&&!nopeReady){if(chosen===i)burnOne(i);else{sfx('flip',0,1.1);mark({key,i})}return}
   if(hand[i]===NOPE&&nopeReady&&!slots.includes(i)){launch.current=held(i);ask('move',{use:i,late:true});return}
   sfx('flip',0,1.1);hold('')
   if(i===waits){line(null);queued.current=null;return}
@@ -141,7 +145,7 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
  },[plan,dreaming,busy,v])
  useCall(ready&&alive&&!v.end&&!busy&&(v.turn===side||!!v.market));useSeat(who,code,ready&&!v.end&&alive)
  useEffect(()=>{if(room?.next)again(room.next)},[room?.next])
- useEffect(()=>{const k=e=>{if(e.key==='Escape'){document.activeElement?.closest?.('.card')?.blur();flip(null);think(null);arm([]);hold('');burn(false)}};addEventListener('keydown',k);return ()=>removeEventListener('keydown',k)})
+ useEffect(()=>{const k=e=>{if(e.key==='Escape'){document.activeElement?.closest?.('.card')?.blur();flip(null);think(null);arm([]);hold('');mark(null)}};addEventListener('keydown',k);return ()=>removeEventListener('keydown',k)})
  function tap(s){
   if(dreaming&&!pointing){if(v.board[s]?.[0]===side&&plan?.from!==s&&!(plan&&!plan.to&&v.board[plan.from]===side+'k'&&v.board[s]===side+'r')){sfx('flip',0,1.2);think({from:s})}else if(plan&&!plan.to&&s!==plan.from){sfx('tick',0,1.3);think({...plan,to:s})}else think(null);return}
   if(pointing){aimAt(false);perform(aimKind.current,ALL.indexOf(s));return}
@@ -159,6 +163,24 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
   if(hit.length>1)return ask2(hit)
   if(hit.length)return commit(hit[0])
   hold(s!==from&&list.some(m=>m.from===s)?s:'')
+ }
+ // A card can be dragged onto a square or onto an enemy's card. Holding it on a touch screen turns it over.
+ const latest=useRef({}),dragged=useRef(0);latest.current={slots,choose,choosing,aiming,spell,list,tap,release,hold,pickFoe:c=>pickFoe(c)}
+ function drag(e,i,uid,off){
+  if(e.button)return
+  const x=e.clientX,y=e.clientY,far=v=>Math.hypot(v.clientX-x,v.clientY-y);let on=false,over=false
+  const held=e.pointerType!=='mouse'&&setTimeout(()=>{over=true;flip(u=>u===uid?null:uid)},430)
+  const move=v=>{if(far(v)>12)clearTimeout(held);if(!off&&!over&&!burning&&mine&&!on&&far(v)>14){on=true;if(!latest.current.slots.includes(i))latest.current.choose(i)}}
+  const stop=v=>{
+   clearTimeout(held);removeEventListener('pointermove',move);removeEventListener('pointerup',stop);removeEventListener('pointercancel',stop)
+   if(over||on)dragged.current=performance.now()
+   if(!on||v.type!=='pointerup')return
+   const now=latest.current,el=document.elementFromPoint(v.clientX,v.clientY),foe=el?.closest('[data-foe]')?.dataset.foe
+   if(now.choosing){const slot=el?.closest('[data-slot]')?.dataset.slot;if(foe&&slot!=null)now.pickFoe(foe)?.(Number(slot));return}
+   const s=squareAt(v.clientX,v.clientY);if(!s)return
+   if(now.aiming||now.spell!=null)now.tap(s);else if(now.list.some(m=>m.from===s))now.hold(s)
+  }
+  addEventListener('pointermove',move);addEventListener('pointerup',stop);addEventListener('pointercancel',stop)
  }
  // What just happened, shown once.
  const [casts,conjure]=useState([]),[coin,toss]=useState(null),[flying,hush2]=useState(false),[shout,yell]=useState(null),[log,note]=useState([]),flyers=useRef(),counter=useRef(0),table=useRef(),lens=useRef(),stage=useRef(),layer=useRef(),hands=useRef()
@@ -223,7 +245,7 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
  // Coins: the deck, the bookie and the dealer.
  const seats=[side,...SIDES.filter(c=>c!==side&&v.alive.includes(c))].map(c=>({color:c,name:room?.players?.[c]?.name,coins:c===side?v.coins:null,mine:c===side,hand:c===side?hand:null,banned:c===side&&!!under(v.rule?.[side],CHESS)})),wares=useRef([])
  const ends=useMemo(()=>v.market?Date.now()+v.market.endsIn:0,[v]),due=useMemo(()=>v.dueIn!=null?Date.now()+v.dueIn:null,[v])
- const [stall,pitch]=useState(false);useEffect(()=>{if(!v.market){pitch(false);return}arm([]);hold('');burn(false);const t=setTimeout(()=>pitch(true),calm()?0:falling?3400:900);return ()=>clearTimeout(t)},[v.market?.n])
+ const [stall,pitch]=useState(false);useEffect(()=>{if(!v.market){pitch(false);return}arm([]);hold('');mark(null);const t=setTimeout(()=>pitch(true),calm()?0:falling?3400:900);return ()=>clearTimeout(t)},[v.market?.n])
  const [gavel,strike]=useState(null),sold=useRef(null);useEffect(()=>{const n=v.sold?.n||0;if(sold.current==null){sold.current=n;return}if(n<=sold.current)return;sold.current=n;strike(v.sold);const t=setTimeout(()=>strike(null),calm()?1800:3600);return ()=>clearTimeout(t)},[v.sold?.n])
  const trade=b=>ask('move',{...b,market:v.market.n})
  const [decree,present]=useState(null),deal=v.offer,answered=useRef(null),dealKey=deal&&mine?v.ply+':'+deal.id:null
@@ -341,9 +363,10 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
    <div className="tName"><strong translate="no">{room.players[side]?.name}</strong><Clock of={left(side)} text={veil}/><Money n={v.coins||0}/><Lost men={v.lost?.[side]} draw={t=><Man p={side+t}/>}/></div>{(v.extra||v.bonus)&&mine&&!flying&&<span className="aTwice">{Array.from({length:v.extra?Number(v.extra)+1:1},(_,i)=><i key={i}/>)}</span>}
    {v.rule?.[side]&&<div className="tRules"><RuleTag rule={v.rule[side]}/></div>}{!v.end&&alive&&<Bets bets={v.bets} coins={v.coins||0} ready={mine&&!busy&&!v.offer&&!v.market} place={(i,stake)=>{sfx('coins');ask('move',{bet:i,stake})}}/>}</div>}
   <div className={'aHand'+(mine?'':' resting')}><div className="aFan">{ready&&!v.end&&cards.map((c,i)=>{
-    const order=i===waits?1:slots.indexOf(i);return <Held snowy={room?.snow?.includes(i)} key={c.uid} card={c} index={i} count={cards.length} color="w" order={order} mate={mates.includes(i)&&order<0} discard={burning} alert={c.id===NOPE&&nopeReady} wait={250} fresh={fresh(c)} carry={still} disabled={busy||!burning&&!(c.id===NOPE&&nopeReady)&&(!mine||order<0&&!can.includes(i)&&!joined(i))} choose={choose} drag={still} turn={u=>{sfx('flip',0,.85);flip(x=>x===u?null:u)}} read={turned===c.uid} look={n=>{look(n);peek(n)}}/>})}</div>
+    const order=i===waits?1:slots.indexOf(i);return <Held snowy={room?.snow?.includes(i)} key={c.uid} card={c} index={i} count={cards.length} color="w" order={order} mate={mates.includes(i)&&order<0} discard={burning} marked={i===chosen} alert={c.id===NOPE&&nopeReady} wait={250} fresh={fresh(c)} carry={still} disabled={busy||!burning&&!(c.id===NOPE&&nopeReady)&&(!mine||order<0&&!can.includes(i)&&!joined(i))} choose={choose} drag={drag} turn={u=>{sfx('flip',0,.85);flip(x=>x===u?null:u)}} read={turned===c.uid} look={n=>{look(n);peek(n)}}/>})}</div>
    {ready&&<div className="aDeck" onPointerEnter={()=>flick(2)}><Back/><Back/><Back/>{!v.end&&alive&&<button className="reroll" aria-label={'Reroll a card for '+v.price+' bishoops'} disabled={!canRoll||busy} onClick={roll}><RotateCw/><Bishoop/>{v.price}</button>}</div>}
-   {mine&&v.full&&!v.market&&!v.offer&&<div className="aFull tFull" role="status"><strong>Hand full</strong><div className="fullModes"><button className="burnMode" aria-pressed={burning} disabled={busy} onClick={()=>{arm([]);burn(!burning)}}><Flame/><em>Burn 1 card</em><span className="gain">+{CASH}<Bishoop/></span></button></div></div>}
+   {burning&&<div className="aFull tFull" role="status"><strong>Hand full</strong><div className="fullModes"><button className="burnMode" disabled={busy} onClick={()=>{if(chosen>=0)burnOne(chosen)}}><Flame/><em>{chosen>=0?'Burn '+deck[hand[chosen]][0]:'Burn 1 card'}</em><span className="gain">+{CASH}<Bishoop/></span></button>
+    <button className="skipBurn" aria-label={'Skip for '+v.skipPrice+' bishoops'} disabled={busy||(v.coins||0)<v.skipPrice} onClick={()=>{mark(null);sfx('coins');ask('move',{skip:true})}}>Skip<Bishoop/>{v.skipPrice}</button></div></div>}
    {due&&v.turn===side&&!v.end&&!v.market&&<Fuse due={due}/>}</div>
   {decree&&<Decree key={decree.key} offer={decree.offer} hand={decree.hand} home={()=>{const el=document.querySelector('.tSelf .tHead');return el?centre(el):{x:80,y:innerHeight}}} effect={(kind,at)=>{if(kind==='land')sfx('whoosh');if(kind==='open')sfx('page');if(kind==='stamp')sfx('stamp');if(kind==='home'){sfx('coins');if(at)burst(at.x,at.y,'#ffcf4a',50,320)}}} answer={yes=>{answered.current=decree.key;if(!yes)sfx('tear');ask('move',{rule:yes})}} done={()=>present(null)}/>}
   {v.drawn!=null&&!v.end&&<Drawn key={'d'+v.stir?.n} id={v.drawn} color="w" hand={hand} busy={busy} place={putDown} pull={el=>pullFrom(el,m=>hands.current?.('near',m))}/>}
