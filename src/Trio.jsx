@@ -25,7 +25,7 @@ import {crunch,thunder,preload,setSound,sfx,hush,voice,shoutOut} from './sfx'
 import Zoom from './Zoom'
 import Flyers,{dwindle,scope,squeak} from './tricks'
 import {Bomb} from './Rules'
-import {SHRINK,BOMB,MUDDLE,FLIP,WHEEL,guise,duo} from './cards.mjs'
+import {GOLDEN,REBORN,SHRINK,BOMB,MUDDLE,FLIP,WHEEL,guise,duo} from './cards.mjs'
 import Wrath,{Hearts} from './Boss'
 import {lay,kin,mate as partner,shore,targets,castable} from './trio.mjs'
 import {Arrows,DrawButton,DrawOffer,Lost,Rematch,useCall,useKeys,useSeat} from './comfort'
@@ -208,7 +208,7 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
    setTimeout(()=>pelt(own,at,{ms:520,size:Math.max(34,at().size*.7),done:()=>{stunts.current?.splat({at,size:at().size});if(!flat)table.current?.wave?.()}}),calm()?0:500)
   }else if(kind===SNAPS||kind===FLAKE){
    const ice=kind===FLAKE,q=v.last&&(v.last.exit||v.last.to),at=()=>q?spot(q,.6):middle();snap(c,at())
-   setTimeout(()=>{const b=at();if(ice)sfx('bell',0,1.8);else shoutOut('great');stunts.current?.badge({x:b.x,y:b.y-b.size*.2,size:b.size,ice});ring(b.x,b.y,ice?'#a8dcff':'#38e0d0',b.size*3.2,0,.7);burst(b.x,b.y,ice?'#ffffff':'#7ff5ea',70,460)},calm()?0:FLY)
+   setTimeout(()=>{const b=at();if(ice)sfx('freeze');else shoutOut('great');stunts.current?.badge({x:b.x,y:b.y-b.size*.2,size:b.size,ice});ring(b.x,b.y,ice?'#a8dcff':'#38e0d0',b.size*3.2,0,.7);burst(b.x,b.y,ice?'#ffffff':'#7ff5ea',70,460)},calm()?0:FLY)
   }else if(kind===LASER){
    stunts.current?.play({...base,aim:far?()=>{const n=aims3.current[c];return n!=null?spot(ALL[n],.2):{x:innerWidth/2+Math.sin(performance.now()/420)*180,y:innerHeight*.45+Math.cos(performance.now()/610)*110}}:()=>cursor.current||middle()})
    if(!far){let sent=-1;const t=setInterval(()=>{const p=cursor.current;if(!p)return;let best=0,near=1e9;ALL.forEach((q,i)=>{const c=spot(q,.2),d=Math.hypot(c.x-p.x,c.y-p.y);if(d<near){near=d;best=i}});if(best!==sent){sent=best;send({action:'emote',code,aim:best}).catch(still)}},300);setTimeout(()=>clearInterval(t),BURN_TIME)}
@@ -291,7 +291,8 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
     if(id===YOINK)setTimeout(()=>sfx('yoink'),late);if(id===SABOTAGE)sfx('burn',late+150,.9)
     cast.with?.forEach((w,k)=>throwCard(w,color,{to:p,delay:(k+1)*90,shift:(k+1)*.62,down:color!==side,from:color===side?own||{x:innerWidth/2,y:innerHeight}:chair(color)}))
     if(id===LIGHTNING)setTimeout(()=>{thunder();storm({key:++counter.current,x:p.x,y:p.y,size:p.size});table.current?.wave?.();burst(p.x,p.y,'#bfe4ff',90,620);dust(p.x,p.y,'#3a3348',50)},late)
-    if(id===WALL)setTimeout(()=>{sfx('slam');for(const q of cast.squares||[]){const w=spot(q,.1);dust(w.x,w.y,'#c98a68',34)}},late)
+    if(id===GOLDEN||id===REBORN)setTimeout(()=>sfx(id===GOLDEN?'shine':'reborn'),late)
+    if(id===WALL)setTimeout(()=>{sfx('bricks');for(const q of cast.squares||[]){const w=spot(q,.1);dust(w.x,w.y,'#c98a68',34)}},late)
     if(id===ZOMBIE)setTimeout(()=>{burst(p.x,p.y,'#9be04f',70,300);dust(p.x,p.y,'#4d7f28',40)},late)
     if(id===SHRINK)setTimeout(()=>{squeak();if(cast.now)flat?dwindle(document.querySelector(`.triFlat [data-sq="${cast.square}"]>*`)):table.current?.shrink?.(cast.square);else{voice(10);yell({key:++counter.current,text:'FAKE!',at:p,tone:'fake'})}},late)
     if(id===BOMB&&!cast.with)setTimeout(()=>{sfx('tick');sfx('tick',220,1.2);sfx('tick',440,1.5)},late)

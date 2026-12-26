@@ -307,10 +307,10 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   played.forEach((_,i)=>sfx('burn',lead?FLY+i*STAGGER:0,1+i*.08))
   const style=last.defender&&!last.back&&!last.seam?skins[last.color].take:null,land=calm()?0:lead+(flat?430:TRAVEL)+(style==='sword'?SLASH*.45:style==='laser'?ZAP:style==='snowball'?WINDUP:0),hit=!!last.defender,shot=style==='laser'&&!calm(),balled=style==='snowball'&&!calm(),gonner=shot?lead+FIRE:balled?lead+PELT:land
   if(balled)setTimeout(()=>pelt(spot(last.from,.8),()=>spot(last.victim||last.to,.55),{ms:PELT,size:Math.max(26,spot(last.to).size*.42)}),lead)
-  if(style==='gift')setTimeout(()=>{const p=spot(last.victim||last.to,.5);sfx('bell',0,1.5);burst(p.x,p.y,'#ffe08a',40,300);burst(p.x,p.y,'#ee4650',30,260)},land+40)
+  if(style==='gift')setTimeout(()=>{const p=spot(last.victim||last.to,.5);sfx('gift');burst(p.x,p.y,'#ffe08a',40,300);burst(p.x,p.y,'#ee4650',30,260)},land+40)
   if(shot)setTimeout(()=>{
    // A red beam across the board, gone again in a blink.
-   const a=spot(last.from,.75),b=spot(last.victim||last.to,.45),d=document.createElement('div');sfx('zap')
+   const a=spot(last.from,.75),b=spot(last.victim||last.to,.45),d=document.createElement('div');sfx('laser')
    d.className='zapBeam';d.style.cssText=`left:${a.x}px;top:${a.y}px;width:${Math.hypot(b.x-a.x,b.y-a.y)}px;rotate:${Math.atan2(b.y-a.y,b.x-a.x)}rad`;document.body.append(d);setTimeout(()=>d.remove(),320)
   },lead+FIRE)
   if(style==='teleport'){voice(11)}
@@ -415,10 +415,12 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   if(cast.squares&&cast.id===PORTAL){const far=spot(cast.squares[1],.2),c=GATES[cast.color][1];ring(far.x,far.y,c,far.size*2,wait+160,.55);burst(far.x,far.y,c,40,300,wait+160)}
   ring(to.x,to.y,tint,tight?to.size*2:innerWidth*.34,wait,.55);burst(to.x,to.y,tint,tight?40:70,tight?300:560,wait)
   const t=setTimeout(()=>{
-   voice({[REDO]:4,[FROZEN]:7,[NOPE]:8,[GHOST]:9,[FAKE]:9,[-1]:9,[PORTAL]:11,[WALL]:3,[HOLE]:12,[ARMOR]:13,[REBORN]:9}[cast.id]||5)
+   if(cast.id===GOLDEN)sfx('shine')
+   else if(cast.id===REBORN)sfx('reborn')
+   else if(cast.id!==WALL&&cast.id!==SHRINK&&cast.id!==LIGHTNING)voice({[REDO]:4,[FROZEN]:7,[NOPE]:8,[GHOST]:9,[FAKE]:9,[-1]:9,[PORTAL]:11,[HOLE]:12,[ARMOR]:13}[cast.id]||5)
    if(cast.id===REBORN){table.current?.quake?.(.3);burst(to.x,to.y,'#8dffb0',60,360);if(cast.felled)sfx('capture')}
    if(cast.id===LIGHTNING){thunder();storm({key:++counter.current,x:to.x,y:to.y,size:to.size});table.current?.quake?.(1);burst(to.x,to.y,'#bfe4ff',90,620);burst(to.x,to.y,'#ffffff',40,380);dust(to.x,to.y,'#3a3348',50)}
-   if(cast.id===WALL){sfx('slam');table.current?.quake?.(.5);for(const q of cast.squares||[]){const p=spot(q,.1);dust(p.x,p.y,'#c98a68',34)}}
+   if(cast.id===WALL){sfx('bricks');table.current?.quake?.(.5);for(const q of cast.squares||[]){const p=spot(q,.1);dust(p.x,p.y,'#c98a68',34)}}
    if(cast.id===ZOMBIE){burst(to.x,to.y,'#9be04f',70,300);dust(to.x,to.y,'#4d7f28',40)}
    if(cast.id===HOLE)table.current?.quake?.(.4)
    if(cast.id===SHRINK){squeak();if(cast.now)flat?dwindle(document.querySelector(`.flatBoard [data-sq=${cast.square}]>span`)):table.current?.shrink?.(cast.square);else{voice(10);yell({key:++counter.current,text:'FAKE!',at:to,tone:'fake'})}}
@@ -542,7 +544,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   }else if(kind===SNAPS||kind===FLAKE){
    const ice=kind===FLAKE,q=last&&(last.exit||last.to),at=()=>q?spot(q,.6):{x:innerWidth/2,y:innerHeight*.42,size:80},p=at()
    gesture(color,snapAt(color,p));if(calm())sfx('snap')
-   setTimeout(()=>{const b=at();if(ice)sfx('bell',0,1.8);else shoutOut('great');stunts.current?.badge({x:b.x,y:b.y-b.size*.2,size:b.size,ice});ring(b.x,b.y,ice?'#a8dcff':'#38e0d0',b.size*3.200,0,.7);burst(b.x,b.y,ice?'#ffffff':'#7ff5ea',70,460)},calm()?0:FLY)
+   setTimeout(()=>{const b=at();if(ice)sfx('freeze');else shoutOut('great');stunts.current?.badge({x:b.x,y:b.y-b.size*.2,size:b.size,ice});ring(b.x,b.y,ice?'#a8dcff':'#38e0d0',b.size*3.200,0,.7);burst(b.x,b.y,ice?'#ffffff':'#7ff5ea',70,460)},calm()?0:FLY)
   }else if(kind===LASER){
    aimSeen.current=null
    stunts.current?.play({...base,aim:far?()=>aimSeen.current!=null?toScreen(unpack(aimSeen.current)):toScreen([3.500+Math.sin(performance.now()/420)*2.500,3+Math.cos(performance.now()/610)*2]):()=>cursorAt.current||{x:innerWidth/2,y:innerHeight/2}})

@@ -9,7 +9,7 @@ export function FlakePop({n}){
  useEffect(()=>{
   // What he had before he came back to the table is not news.
   const first=was.current==null,more=n-was.current;was.current=n;if(first||n==null||more<=0)return
-  show({more,key:n});sfx('bell',500,1.9);const t=setTimeout(()=>show(null),2600);return ()=>clearTimeout(t)
+  show({more,key:n});sfx('sparkle',450);const t=setTimeout(()=>show(null),2600);return ()=>clearTimeout(t)
  },[n])
  return pop&&<div key={pop.key} className="flakePop" role="status"><FlakeArt/>+{pop.more}</div>
 }

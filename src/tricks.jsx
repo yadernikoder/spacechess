@@ -8,7 +8,7 @@ const speed=()=>pace()==='fast'?.55:1
 export const AIM=1150
 // The scope wanders over the board, finds its man, steadies, and then there is a bang.
 export function scope(at,done){
- if(calm()){sfx('blast',0,1.6);done();return}
+ if(calm()){sfx('sniper');done();return}
  const k=speed(),p=at(),d=document.createElement('div');d.className='scope'
  d.innerHTML='<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="none" stroke="#0a0610" stroke-width="16"/><circle cx="100" cy="100" r="83" fill="#7dffb011" stroke="#8effc0" stroke-width="1.500"/><path d="M100 18V82M100 118V182M18 100H82M118 100H182" stroke="#0a0610" stroke-width="3"/><path d="M100 50h-8m8 0h8M100 150h-8m8 0h8M50 100v-8m0 8v8M150 100v-8m0 8v8" stroke="#0a0610" stroke-width="2"/></svg><i></i>'
  const size=Math.max(150,p.size*2.6);d.style.cssText=`left:${p.x-size/2}px;top:${p.y-size/2}px;width:${size}px;height:${size}px`;document.body.append(d)
@@ -17,7 +17,7 @@ export function scope(at,done){
  d.querySelector('i').animate([{opacity:0,scale:3},{opacity:0,scale:3,offset:.62},{opacity:1,scale:1,offset:.7},{opacity:1,scale:1.2,offset:.85},{opacity:1,scale:1}],{duration:AIM*k,fill:'both'})
  sfx('slide',60*k,1.5);sfx('tick',AIM*k*.7,1.6)
  setTimeout(()=>{
-  const q=at();sfx('blast',0,1.75);sfx('zap',0,.6);done()
+  const q=at();sfx('sniper');done()
   burst(q.x,q.y,'#ffe9a8',60,520);burst(q.x,q.y,'#ff5a3d',30,300);ring(q.x,q.y,'#fff3b8',q.size*2)
   d.animate([{transform:'translateY(-26px) scale(1.12)',opacity:1},{transform:'none',opacity:1,offset:.35},{transform:'scale(1.5)',opacity:0}],{duration:340*k,fill:'both'}).finished.finally(()=>d.remove())
  },AIM*k)
@@ -25,7 +25,7 @@ export function scope(at,done){
 // He wobbles, he squeaks, he gets tiny, and pops out as something else.
 export const TINY=900
 export function dwindle(el){if(!el||calm())return;const k=speed();el.animate([{transform:'scale(1.25)'},{transform:'scale(1.15,.8) rotate(-9deg)',offset:.14},{transform:'scale(.8,1.08) rotate(8deg)',offset:.28},{transform:'scale(.85,.6) rotate(-10deg)',offset:.42},{transform:'scale(.45,.6) rotate(9deg)',offset:.56},{transform:'scale(.12)',offset:.74},{transform:'scale(1.22)',offset:.9},{transform:'none'}],{duration:TINY*k,easing:'ease-in-out'})}
-export function squeak(){const k=speed();[1.9,2.3,2.8].forEach((r,i)=>sfx('slide',i*170*k,r));sfx('flip',TINY*k*.78,1.7)}
+export function squeak(){const k=speed();sfx('shrink');sfx('flip',TINY*k*.78,1.7)}
 // A snowball flies in a high arc and bursts where it lands. `to` is asked again and again, in case the board moves.
 export const Ball=()=><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="#fff" stroke="#8fb6d6" strokeWidth="3"/><path d="M9 38A25 25 0 0 0 55 40Q44 54 28 52T9 38" fill="#cfe4f4"/><path d="M20 20Q26 14 33 15M42 27l5 2M25 34l5 1" stroke="#b4d2ea" strokeWidth="3" strokeLinecap="round" fill="none"/></svg>
 export function pelt(from,to,{ms=430,size=34,done}={}){
@@ -37,7 +37,7 @@ export function pelt(from,to,{ms=430,size=34,done}={}){
   const t=Math.min(1,(now-start)/ms),b=to(),lift=Math.max(50,Math.hypot(b.x-a.x,b.y-a.y)*.24)
   el.style.transform=`translate(${a.x+(b.x-a.x)*t-size/2}px,${a.y+(b.y-a.y)*t-Math.sin(t*Math.PI)*lift-size/2}px) rotate(${t*720}deg) scale(${1+Math.sin(t*Math.PI)*.5})`
   if(t<1){requestAnimationFrame(tick);return}
-  el.remove();sfx('poof',0,1.5);sfx('capture',0,.7);burst(b.x,b.y,'#ffffff',60,420);burst(b.x,b.y,'#bfe0f8',30,260);ring(b.x,b.y,'#e6f6ff',size*2.6);done?.(b)
+  el.remove();sfx('snowball');burst(b.x,b.y,'#ffffff',60,420);burst(b.x,b.y,'#bfe0f8',30,260);ring(b.x,b.y,'#e6f6ff',size*2.6);done?.(b)
  }
  requestAnimationFrame(tick)
 }

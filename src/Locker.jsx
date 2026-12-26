@@ -57,7 +57,7 @@ export default function Locker({bank,close,start:first='board'}){
  useEffect(()=>{ref.current.focus();sfx('whoosh');bank.load().then(take).catch(e=>warn(e.message))},[])
  useEffect(()=>{const k=e=>{if(e.key==='Escape'&&!spin)prize?show(null):close()};addEventListener('keydown',k);return ()=>removeEventListener('keydown',k)})
  const call=async job=>{if(busy)return;wait(true);warn('');try{const r=await job();if(r.error)throw Error(r.error);return r}catch(e){warn(e.message)}finally{wait(false)}}
- const open=async()=>{show(null);sfx('coins');const r=await call(()=>bank.open(tab));if(r){fill(b=>party?{...b,flakes:(b.flakes||0)-CASE}:{...b,brooks:b.brooks-CASE});start({kind:tab,id:r.won,twice:r.twice,after:r,key:Math.random()})}}
+ const open=async()=>{show(null);sfx(party?'sleigh':'coins');const r=await call(()=>bank.open(tab));if(r){fill(b=>party?{...b,flakes:(b.flakes||0)-CASE}:{...b,brooks:b.brooks-CASE});start({kind:tab,id:r.won,twice:r.twice,after:r,key:Math.random()})}}
  const land=()=>{const {id:won,twice,after}=spin,{kind,id}=EVENTS[spin.kind]?split(won):{kind:spin.kind,id:won},tier=SKINS[kind][id][0];take(after);start(null);show({kind,id,twice,tier});sfx('coin',0,1+tier*.12);voice(tier>1?5:20);if(tier===3)sfx('great',120)}
  const wear=async(id,kind=tab)=>{sfx('flip');const r=await call(()=>bank.wear(kind,id));if(r)take(r)}
  // What belongs to an event shows up on the other shelves once it is his.

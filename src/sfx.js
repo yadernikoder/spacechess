@@ -1,6 +1,6 @@
 import {loudness} from './volume'
 // Start offsets skip the silence at the front of the older clips.
-const clips={zap:[1,0],stamp:[1,0],tear:[.8,0],blast:[.8,0],press:[.5,0],tock1:[.5,0],tock2:[.5,0],toll:[.75,0],gavel:[.9,0],slash:[.75,0],blink:[.75,0],hole:[.95,0],ice:[.85,0],clang:[.75,0],slam:[.95,0],yoink:[.8,0],poof:[.8,0],rewind:[.7,0],slide:[.65,0],bell:[.35,0],tick:[.55,0],snap:[.85,0],coins:[.95,0],page:[1,0],leaf:[.8,0],whoosh:[.7,0],open:[.9,0],shut:[1,0],coin:[.95,0],click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
+const clips={snowball:[.9,0],landslide:[.9,0],sparkle:[.8,0],freeze:[.8,0],gift:[.85,0],sleigh:[.8,0],laser:[.7,0],thunder:[1,0],bite:[.9,0],shrink:[.7,0],sniper:[.9,0],bricks:[1,0],reborn:[.85,0],shine:[.75,0],zap:[1,0],stamp:[1,0],tear:[.8,0],blast:[.8,0],press:[.5,0],tock1:[.5,0],tock2:[.5,0],toll:[.75,0],gavel:[.9,0],slash:[.75,0],blink:[.75,0],hole:[.95,0],ice:[.85,0],clang:[.75,0],slam:[.95,0],yoink:[.8,0],poof:[.8,0],rewind:[.7,0],slide:[.65,0],bell:[.35,0],tick:[.55,0],snap:[.85,0],coins:[.95,0],page:[1,0],leaf:[.8,0],whoosh:[.7,0],open:[.9,0],shut:[1,0],coin:[.95,0],click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
 const GROUP={move:'pieces',capture:'pieces',check:'pieces',promotion:'pieces',end:'pieces',slash:'pieces',slide:'pieces',press:'buttons',click:'buttons',tock1:'clock',tock2:'clock',toll:'clock'}
 const bank={},timers=new Set()
 let on=true
@@ -65,28 +65,14 @@ export function beam(len){
   return ()=>{try{out.gain.cancelScheduledValues(ac.currentTime);out.gain.setTargetAtTime(.0001,ac.currentTime,.03)}catch{}}
  }catch{}
 }
-const noise=(len,shape)=>{const b=ac.createBuffer(1,Math.ceil(ac.sampleRate*len),ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=shape(i/ac.sampleRate,i);const s=ac.createBufferSource();s.buffer=b;return s}
-// Thunder: a dry crack, then a long roll that comes and goes.
-export function thunder(){
- const v=loudness('cards');if(!on||!v)return
- try{
-  ac??=new AudioContext();ac.resume()
-  const t=ac.currentTime,out=ac.createGain();out.gain.value=v;out.connect(ac.destination)
-  const crack=noise(.35,x=>(Math.random()*2-1)*Math.exp(-x*16)*(Math.random()<.35?1:.35)),high=ac.createBiquadFilter(),a=ac.createGain();high.type='highpass';high.frequency.value=900;a.gain.value=.7;crack.connect(high);high.connect(a);a.connect(out);crack.start(t)
-  let low=0;const roll=noise(3.2,x=>{low+=((Math.random()*2-1)-low)*.045;const swell=Math.exp(-x*1.15)*(.55+.45*Math.sin(x*9+Math.sin(x*23)*1.4));return low*swell*Math.min(1,x*30)}),deep=ac.createBiquadFilter(),b=ac.createGain();deep.type='lowpass';deep.frequency.setValueAtTime(900,t);deep.frequency.exponentialRampToValueAtTime(140,t+2.6);b.gain.value=5;roll.connect(deep);deep.connect(b);b.connect(out);roll.start(t+.03)
-  const boom=ac.createOscillator(),g=ac.createGain();boom.frequency.setValueAtTime(95,t);boom.frequency.exponentialRampToValueAtTime(34,t+.7);g.gain.setValueAtTime(.7,t);g.gain.exponentialRampToValueAtTime(.0001,t+.9);boom.connect(g);g.connect(out);boom.start(t);boom.stop(t+1)
- }catch{}
-}
-// A bite: many tiny snaps close together, each one duller than the last. The fourth is a gulp.
+export const thunder=()=>sfx('thunder')
+// Three bites, each one duller than the last. The fourth is a gulp.
 export function crunch(n=0){
+ if(n<3)return sfx('bite',0,1.06-n*.09)
  const v=loudness('cards');if(!on||!v)return
  try{
   ac??=new AudioContext();ac.resume()
-  const t=ac.currentTime,out=ac.createGain();out.gain.value=v;out.connect(ac.destination)
-  if(n===3){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(320,t);o.frequency.exponentialRampToValueAtTime(90,t+.16);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.03);g.gain.exponentialRampToValueAtTime(.0001,t+.2);o.connect(g);g.connect(out);o.start(t);o.stop(t+.22);return}
-  const snaps=Array.from({length:17},(_,i)=>[Math.random()**1.4*.27,.4+Math.random()*.6]);snaps.push([0,1.2],[.012,1])
-  const s=noise(.36,x=>{let e=0;for(const [a,p] of snaps)if(x>=a)e+=p*Math.exp(-(x-a)*230);return (Math.random()*2-1)*e*.62}),f=ac.createBiquadFilter(),lift=ac.createBiquadFilter()
-  f.type='bandpass';f.frequency.setValueAtTime(3100-n*380,t);f.frequency.exponentialRampToValueAtTime(1300,t+.3);f.Q.value=.7;lift.type='peaking';lift.frequency.value=1700;lift.gain.value=9;s.connect(f);f.connect(lift);lift.connect(out);s.start(t)
+  const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(320,t);o.frequency.exponentialRampToValueAtTime(90,t+.16);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5*v,t+.03);g.gain.exponentialRampToValueAtTime(.0001,t+.2);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.22)
  }catch{}
 }
 // Short made-up noises for the emotes, so no extra files are needed.

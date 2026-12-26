@@ -58,7 +58,7 @@ function Show({style,piece,at,near,pic,hat,head,gesture,hide,quake,shout,ink,end
     const strike=big=>{born=performance.now();const from=p.x+(Math.random()-.5)*innerWidth*.16,main=fork(from,-10,p.x,p.y+size*.2,13,big?70:46);bolts=[[main,big?1:.6],...Array.from({length:big?5:2},()=>{const [x,y]=main[2+Math.floor(Math.random()*8)];return [fork(x,y,x+(Math.random()-.5)*340,y+80+Math.random()*170,6,34),.4]})]}
     hide();show(true)
     later(330,()=>{strike(false);sfx('zap',0,1.4);man.style.filter='brightness(3)'});later(430,()=>{man.style.filter=''})
-    later(760,()=>{strike(true);thunder();shake(1.5);sfx('zap',0,.7);burst(p.x,p.y,'#bfe4ff',100,700);burst(p.x,p.y,'#ffffff',50,420);ring(p.x,p.y+size*.3,'#8fd0ff',size*5)});later(960,()=>strike(true))
+    later(760,()=>{strike(true);thunder();shake(1.5);burst(p.x,p.y,'#bfe4ff',100,700);burst(p.x,p.y,'#ffffff',50,420);ring(p.x,p.y+size*.3,'#8fd0ff',size*5)});later(960,()=>strike(true))
     later(1090,()=>{for(let i=0;i<5;i++)dust(p.x+(Math.random()-.5)*size*.5,p.y+size*.3,'#6d6478',i*90)})
     film(2200,(t,now)=>{
      g.clearRect(0,0,innerWidth,innerHeight);const age=now-born,ms=t*2200
@@ -69,7 +69,7 @@ function Show({style,piece,at,near,pic,hat,head,gesture,hide,quake,shout,ink,end
     }).then(()=>{show(false);g.clearRect(0,0,innerWidth,innerHeight)})
    }else{
     hide();show(true);const START=620,LONG=850,cuts=[]
-    later(START,()=>{sfx('zap');shake(.5)});later(START+300,()=>sfx('zap',0,.86));later(START+580,()=>sfx('zap',0,.72))
+    later(START,()=>{sfx('laser');shake(.5)});later(START+300,()=>sfx('laser',0,.9));later(START+580,()=>sfx('laser',0,.8))
     later(START+LONG,()=>{show(false);sfx('poof');shake(.8);burst(p.x,p.y,'#ff3048',90,560);burst(p.x,p.y,'#ffd0a0',46,320);ring(p.x,p.y,'#ff3048',size*4);for(let i=0;i<4;i++)dust(p.x+(Math.random()-.5)*size*.6,p.y+size*.3,'#54404a',i*70)})
     film(1950,(t,now)=>{
      g.clearRect(0,0,innerWidth,innerHeight);const ms=t*1950,m=middle(),eyes=EYES.map(([x,y])=>({x:m.l+m.w*x,y:m.t+m.w*y})),warm=clip((ms-240)/(START-240)),on=ms>START&&ms<START+LONG
@@ -112,7 +112,7 @@ function Show({style,piece,at,near,pic,hat,head,gesture,hide,quake,shout,ink,end
    ball.innerHTML='<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#fff" stroke="#8fb6d6" stroke-width="2"/><path d="M6 38A27 27 0 0 0 58 40Q46 57 27 54T6 38" fill="#cfe4f4"/><path d="M18 20Q25 12 34 14M44 26l6 2M22 34l6 1M36 40l5-2" stroke="#b4d2ea" stroke-width="2.500" stroke-linecap="round" fill="none"/></svg>'
    for(const e of [dark,ball]){e.style.width=e.style.height=big+'px';box.current.insertBefore(e,man)}box.current.append(ball)
    const HIT=1000;sfx('whoosh',120*k,.6);sfx('whoosh',560*k,.8)
-   later(HIT,()=>{sfx('slam',0,.7);sfx('blast',60,1.1);sfx('poof',90,.7);shake(1.8);burst(p.x,p.y,'#ffffff',150,820);burst(p.x,p.y,'#cfe8ff',80,520);ring(p.x,p.y,'#e6f6ff',size*6);for(let i=0;i<7;i++)dust(p.x+(Math.random()-.5)*size*2.200,p.y+size*.3,'#eaf6ff',i*50)})
+   later(HIT,()=>{sfx('landslide');sfx('slam',0,.7);shake(1.8);burst(p.x,p.y,'#ffffff',150,820);burst(p.x,p.y,'#cfe8ff',80,520);ring(p.x,p.y,'#e6f6ff',size*6);for(let i=0;i<7;i++)dust(p.x+(Math.random()-.5)*size*2.200,p.y+size*.3,'#eaf6ff',i*50)})
    film(2400,t=>{
     const ms=t*2400,f=clip((ms-160)/(HIT-160)),drop=f*f*f,sq=ms>HIT?Math.max(0,1-(ms-HIT)/260):0,away=soft(clip((ms-1750)/600)),y=between(-big,p.y-big*.18,drop)
     dark.style.transform=`translate(${p.x-big/2}px,${p.y+size*.3-big*.16}px) scale(${.25+f*.8},${(.25+f*.8)*.32})`;dark.style.opacity=ms<HIT?f*.6:.6*(1-away)

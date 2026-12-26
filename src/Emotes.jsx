@@ -41,7 +41,7 @@ function Lasers({eyes,aim,near}){
  const ref=useRef()
  useLayoutEffect(()=>{
   const c=ref.current,g=c.getContext('2d'),dpr=sharp(1.5);c.width=innerWidth*dpr;c.height=innerHeight*dpr;g.scale(dpr,dpr)
-  const start=performance.now(),burns=[],sparks=[];let frame,at=null,was=start,hush=beam(BURN_TIME/1000)
+  const start=performance.now(),burns=[],sparks=[];let frame,at=null,was=start,hush=beam(BURN_TIME/1000);sfx('laser')
   const tick=now=>{
    const t=Math.max(0,now-start),dt=Math.max(0,Math.min(50,now-was));was=now;g.clearRect(0,0,innerWidth,innerHeight)
    const goal=aim(),from=eyes()
