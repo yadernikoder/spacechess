@@ -400,7 +400,6 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   }
   if(flip){
    const quiet=calm(),middle={x:to.x,y:to.y,size:a.size}
-   sfx('coin',quiet?0:LAUNCH);if(!quiet)sfx('coin',LAUNCH+FLIGHT*.94,.72)
    const thumb=()=>({x:middle.x,y:middle.y+12})
    gesture(cast.color,[{t:LAUNCH-110,at:thumb,pose:'coin',prop:'coin'},{t:LAUNCH-15,at:()=>({x:middle.x,y:middle.y+24}),pose:'coin',prop:'coin'},{t:LAUNCH+45,at:()=>({x:middle.x,y:middle.y+2}),pose:'flick',sharp:true,act:()=>voice(17)},{t:LAUNCH+260,at:thumb,pose:'flick'}])
    toss({key:++counter.current,at:middle,side:cast.coin,two:cast.coins!=null||cast.with?.filter(v=>v===COIN).length?cast.coins===2?'heads':'tails':null})
@@ -1057,7 +1056,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  {reads&&<Book seen={k=>browse(k==='combos'?21:20)} close={()=>{browse(-1);read(false)}}/>}
  {stats&&<Stats close={()=>openStats(false)}/>}
  {decree&&<Decree key={decree.key} offer={decree.offer} hand={decree.hand} home={chair} effect={herald} answer={yes=>{answered.current=decree.key;answer(yes)}} done={()=>present(null)}/>}
- {coin&&<Coin key={coin.key} at={coin.two?{...coin.at,x:coin.at.x-coin.at.size*.9}:coin.at} side={coin.side} done={()=>toss(null)}/>}{coin?.two&&<Coin key={coin.key+'b'} at={{...coin.at,x:coin.at.x+coin.at.size*.9}} side={coin.two} done={still}/>}<Flyers api={flyers}/>
+ {coin&&<Coin key={coin.key} at={coin.two?{...coin.at,x:coin.at.x-Math.max(96,coin.at.size*.9)}:coin.at} side={coin.side} done={()=>toss(null)}/>}{coin?.two&&<Coin key={coin.key+'b'} at={{...coin.at,x:coin.at.x+Math.max(96,coin.at.size*.9)}} side={coin.two} twin done={still}/>}<Flyers api={flyers}/>
  {risen&&<Drawn key={risen.id+':'+position.price+':'+ply} id={risen.id} color={risen.color} hand={arc||risen.color===owner?hand:raw.hands[risen.color].map(look)} busy={busy} place={placeCard} pull={pull}/>}
  {stall&&stock.current?.lot!=null&&!stall.leaving&&<Auction key={'a'+stall.n} market={arc?position.market||stock.current:publicArc(game,buyer).market||stock.current} ends={lastEnds.current} busy={busy} buyer={buyer} choose={serve} leave={leaveShop} bid={placeBid} seats={seating(buyer)}/>}
  {unveiling&&<Sold sold={raw.sold} seats={seating(owner)}/>}
