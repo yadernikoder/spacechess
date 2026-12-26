@@ -1,5 +1,6 @@
 import {Chess} from '../chess.js'
-import {accuracy,aim,book,cardWorth,deals,mark,rate} from '../src/cardsman.mjs'
+import {rateCast} from '../src/plan.mjs'
+import {accuracy,book,cardWorth,deals,mark,rate} from '../src/cardsman.mjs'
 import {has,held,goal,sinks,cracks,rim,volley,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,extensions,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,spans,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,MELT,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,SHRINK,DECOY,BOMB,YEET,COPY,WHEEL,duo,castable,targets,edit,blast,quad,queenOf,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,GAVEL,RAISE,LIGHTNING,WALL,ZOMBIE,agenda,MODS,CHECKS,MONEY,INFINITE,SPINNING,tie,seam,BOUNTY,allowed,prowl,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
@@ -204,7 +205,7 @@ export function publicArc(s,side){
  const mine=a.rule?.[side],his=a.rule?.[foeOf(side)],bare=under(mine,OPENED),open=a.open?null:under(his,OPENED),plain=r=>r&&{...r,card:undefined}
  return {...context(a,side),lost:lost(a.fen.split(' ')[0]),duds:((dark?a.prior.decoys:a.decoys)||[]).map(d=>d.square),rev:a.rev||0,bare:a.bare,acc:s.end?{w:accuracy(a.acc?.w),b:accuracy(a.acc?.b)}:undefined,mod:a.mod,mods:a.mods,lurch:a.lurch,boon:a.boon,rot:a.zombies?.map(z=>z.square).filter(s=>s!==(a.ghost?.side!==side?a.ghost?.square:null)),coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine&&{...plain(mine),also:plain(mine.also)},bareSlot:bare?a.hands[side].indexOf(bare.card):undefined,leak:open&&foe.includes(open.card)?{slot:foe.indexOf(open.card),id:look(open.card)}:undefined,boom:a.boom,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.spins?.[side]),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),dim:dark||undefined,clear:a.clear?.side===side?a.clear.n:undefined,slip:a.slip&&{...a.slip,card:a.open||a.slip.side===side?look(a.slip.card):undefined},toll:a.toll&&(a.open||a.toll.side===side)?a.toll:undefined,last:dark||last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
   sold:a.sold,stir:a.stir,market:a.market&&{...a.market,cards:a.market.cards.map(c=>c.mystery&&c.sold!==side?{...c,id:-1}:c),...(a.market.bids?{times:{w:0,b:0,...a.market.times}}:{}),ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],drawn:a.market?undefined:a.drawn?.[side],
-  round:Math.min(a.moved?.w||0,a.moved?.b||0),edge:a.holes?.some(h=>h.edge)?a.edge:0,fall:a.fall,crack:cracks(Math.min(a.moved?.w||0,a.moved?.b||0)),rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color}:cast,ply:s.moves.length}
+  round:Math.min(a.moved?.w||0,a.moved?.b||0),edge:a.holes?.some(h=>h.edge)?a.edge:0,fall:a.fall,crack:cracks(Math.min(a.moved?.w||0,a.moved?.b||0)),rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color,grade:cast.grade}:cast,ply:s.moves.length}
 }
 const full={w:'White',b:'Black'}
 // Every spell and pair of spells somebody could cast now, at everything it could be aimed at.
@@ -566,7 +567,7 @@ function appraise(s,side,body){
   if(side!==actor(a))return null
   if(Number.isInteger(body.discard)&&a.discard&&hand[body.discard]!=null){const worth=hand.map(cardWorth);return {score:mark(worth[body.discard]*1.500,Math.min(...worth)*1.500),weight:.5}}
   const board=at(a),now=situation(board,hand,context(a))
-  if(body.use!=null)return {score:body.boost?null:aim(board,hand[body.use],aims(board,hand[body.use],now),body.square),weight:.7}
+  if(body.use!=null)return rateCast(a,side,body)
   const {move}=body,slots=body.slots??(body.slot==null?[]:[body.slot]);if(!move||a.discard)return null
   const ids=slots.map(i=>hand[i]),m=options(board,ids.length?ids:null,now).find(x=>x.from===move.from&&x.to===move.to&&x.promotion===move.promotion&&(move.exit===undefined||x.exit===move.exit))
   return m?rate(board,a,side,now,hand,{m,ids}):null
@@ -580,7 +581,7 @@ function looksRight(a,side,{slots,move}){
 export function playArc(s,side,body){
  tidy(s.arc)
  const a=s.arc,was=actor(a)+s.moves.length,rules=a.rule
- const verdict=!house.judge||dim(a,side)?null:appraise(s,side,body),turned=a.last
+ const verdict=!house.judge||dim(a,side)?null:appraise(s,side,body),turned=a.last,threw=a.cast?.n||0
  let error=act(s,side,body)
  // What he tried cannot be done any more, and now he sees why.
  if(error&&dim(a,side)&&(error===LOST||error==='Invalid move'&&looksRight(a,side,body)||body.use!=null)){a.clear={side,n:(a.stare=(a.stare||0)+1)};error=undefined}
@@ -589,6 +590,7 @@ export function playArc(s,side,body){
  if(verdict){
   if(verdict.score!=null&&!verdict.only)a.acc=book(a.acc,side,verdict.score,verdict.weight)
   if(s.ratings&&verdict.grade&&a.last&&a.last!==turned)Object.assign(a.last,{grade:verdict.grade,missed:verdict.missed})
+  if(s.ratings&&verdict.grade&&body.use!=null&&(a.cast?.n||0)>threw&&!a.cast.fizz&&!a.cast.bump)a.cast.grade=verdict.grade
  }
  a.rev=(a.rev||0)+1
  expose(a)

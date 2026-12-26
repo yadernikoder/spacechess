@@ -355,7 +355,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
    return
   }
   const foreign=cast.color!==owner,taken=grabs(cast.id)?(foreign?places.current.mine:places.current.theirs)[cast.slot]:null
-  const flip=cast.id===COIN,write=()=>note(l=>[...l.slice(-40),{color:cast.color,ids:masked?[]:cast.id<0?[]:[cast.id],hidden:masked||cast.id<0,ply:'s'+castN,spell:true,coin:cast.coin,card:cast.card,place:cast.bump||cast.squares?.join(' ↔ ')||cast.square}])
+  const flip=cast.id===COIN,write=()=>note(l=>[...l.slice(-40),{color:cast.color,ids:masked?[]:cast.id<0?[]:[cast.id],hidden:masked||cast.id<0,ply:'s'+castN,spell:true,grade:cast.grade,coin:cast.coin,card:cast.card,place:cast.bump||cast.squares?.join(' ↔ ')||cast.square}])
   if(!flip&&!taken)write()
   const me=arc&&cast.color===room.side,them=arc&&!me
   if(me&&cast.id>=0&&!cast.fizz&&!cast.bump)tally([cast.id])
@@ -1038,7 +1038,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  <div className="aSide aTale">{(!arc||room.ready)&&<Moves n={position.round} hot={!!(position.crack||position.edge)}/>}{(!arc||room.ready)&&<ModTag mod={position.mod}/>}<h2 aria-live="polite">{title}</h2>
  {message&&<p role="status">{message}</p>}
  {arc&&!room.ready&&<button className="primary" onClick={invite}>Copy invite link</button>}{arc&&!room.ready&&party}
- <ol>{log.slice(-6).reverse().map(m=><li key={m.ply} className={m.color}><Piece p={{type:'p',color:m.color}}/><div>{m.ids.length>0&&<b>{m.ids.map((id,i)=><i key={i} style={{color:hues[id]}}>{i>0&&' + '}{deck[id][0]}</i>)}</b>}<span>{m.say||m.late?m.say||'Too slow':m.unseen?'Moved unseen':m.hidden?'Hidden card':m.place?m.place:m.spell?m.coin?(m.coin==='heads'?'Two moves':'Turn skipped'):m.card!=null?deck[m.card][0]:names[m.color]:m.from+' → '+(m.exit||m.to)}{m.promotion?' = '+pieces[m.promotion]:''}</span></div>{graded[m.ply]?<em className="graded" style={{color:tints[graded[m.ply]]}}><Mark grade={graded[m.ply]} marks={marks}/>{graded[m.ply]}</em>:m.grade&&!(room||game).ratings&&<em>{m.grade}</em>}</li>)}</ol></div>
+ <ol>{log.slice(-6).reverse().map(m=><li key={m.ply} className={m.color}><Piece p={{type:'p',color:m.color}}/><div>{m.ids.length>0&&<b>{m.ids.map((id,i)=><i key={i} style={{color:hues[id]}}>{i>0&&' + '}{deck[id][0]}</i>)}</b>}<span>{m.say||m.late?m.say||'Too slow':m.unseen?'Moved unseen':m.hidden?'Hidden card':m.place?m.place:m.spell?m.coin?(m.coin==='heads'?'Two moves':'Turn skipped'):m.card!=null?deck[m.card][0]:names[m.color]:m.from+' → '+(m.exit||m.to)}{m.promotion?' = '+pieces[m.promotion]:''}</span></div>{(graded[m.ply]||m.spell&&m.grade)?<em className="graded" style={{color:tints[graded[m.ply]||m.grade]}}><Mark grade={graded[m.ply]||m.grade} marks={marks}/>{graded[m.ply]||m.grade}</em>:m.grade&&!(room||game).ratings&&<em>{m.grade}</em>}</li>)}</ol></div>
  </div>
  <div className={'aHand'+(phase==='wait'||end?' resting':'')}>
  <div className="aFan" key={owner}>{!end&&cards.map((c,i)=>{

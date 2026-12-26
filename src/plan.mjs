@@ -2,7 +2,7 @@
 // table, and Cardsman follows what comes of it move by move. The cards both sides can still use are part of the calculation.
 import {has,cracks,rim,deck,options,extensions,situation,resolve,load,isSpell,look,under,volley,tie,eats,BOUNTY,MONEY,CHECKS,BOMB,COIN,YOINK,SABOTAGE,PEEK,FAKE,TIMER,MIRROR,GHOST,ZOMBIE,NOPE,DECOY,FRIENDLY,DOUBLE,FROZEN,ARMOR,LIGHTNING,SHRINK,SNIPER,REBORN,BOOMERANG,GOLDEN} from './cards.mjs'
 import {casts,context,trial} from '../server/arcana.mjs'
-import {cardWorth} from './cardsman.mjs'
+import {call,cardWorth,mark} from './cardsman.mjs'
 import {compare,dangers,index,spot,TYPE,VALUE} from './deep.mjs'
 const STEPS=[[4,3],[4,2],[3,4],[2,3],[3,2],[5,2]]
 const T={p:1,n:2,b:3,r:4,q:5,k:6},other=c=>c==='w'?'b':'w'
@@ -27,7 +27,7 @@ const value=(b,s)=>{const p=b.get(s);return p&&!(b.walls?.duds||[]).includes(s)?
 const ride=(arc,m)=>{const land=m.bounce?m.from:m.exit||m.to,gone=new Set([m.victim||m.to,m.exit].filter(Boolean)),go=l=>(l||[]).filter(v=>v.square===m.from||m.swap||!gone.has(v.square)).map(v=>v.square===m.from?{...v,square:land}:m.swap&&v.square===m.to?{...v,square:m.from}:v);return {...arc,decoys:go(arc.decoys),zombies:go(arc.zombies),bombs:[...(arc.bombs||[]).filter(v=>v.ground),...go((arc.bombs||[]).filter(v=>!v.ground))]}}
 // Who stands next to a bomb, and how soon it goes off. The enemy may still walk away from it, he himself may too.
 const dread=(b,arc,foe)=>(arc.bombs||[]).reduce((n,v)=>{let sum=0;for(let y=-1;y<2;y++)for(let x=-1;x<2;x++){const q=String.fromCharCode(v.square.charCodeAt(0)+x)+(Number(v.square[1])+y),p=/^[a-h][1-8]$/.test(q)&&b.get(q);if(p&&p.type!=='k')sum+=value(b,q)*(p.color===foe?1:-1)}return n+sum*(v.fuse<2?.8:v.fuse<3?.4:.2)},0)
-export function plan(arc,side,{ms=500,deepest=30,spells=true,margin=0}={}){
+export function plan(arc,side,{ms=500,deepest=30,spells=true,margin=0,must}={}){
  const began=performance.now(),hand=arc.hands[side].map(look),b=board(arc),now=situation(b,hand,context(arc,side)),me=side==='w'?1:-1,foe=other(side),n=hand.length,list=[],brink=arc.bare?0:cracks(Math.min(arc.moved?.w||0,arc.moved?.b||0)),shaky=x=>x.board().flat().reduce((v,p)=>v+(p&&p.type!=='k'&&rim(p.square,brink)?value(x,p.square)*(p.color===foe?.35:-.35):0),0),odds=arc.open?0:Math.min(.4,arc.hands[foe].length/34)
  // His cards count when they lie open.
  const foes=arc.open?loans(arc.hands[foe].map(look)):[],mod=arc.mod,his=b.board().flat().find(p=>p?.type==='k'&&p.color===foe)?.square
@@ -47,22 +47,24 @@ export function plan(arc,side,{ms=500,deepest=30,spells=true,margin=0}={}){
  const extras=[]
  if(spells&&!now.encore){
   const all=casts(arc,side,hand,b,now,[NOPE]),limit=began+ms*.45,most=all.length>150?150/all.length:1
+  const same=x=>must&&x.use===must.use&&[x.boost??[]].flat().join()===[must.boost??[]].flat().join()&&x.square===must.square&&[...(x.squares||[])].sort().join()===[...(must.squares||[])].sort().join()
+  if(must)all.sort((x,y)=>same(y)-same(x))
   for(const body of all){
-   const id=hand[body.use],ids=[id,...(body.boost||[])].map((v,i)=>i?hand[v]:v),pay=ids.reduce((v,x)=>v+hold(x,n),0)
-   if(body.squares&&most<1&&Math.random()>most||performance.now()>limit)continue
+   const chosen=same(body)||undefined,id=hand[body.use],ids=[id,...(body.boost||[])].map((v,i)=>i?hand[v]:v),pay=ids.reduce((v,x)=>v+hold(x,n),0)
+   if(!chosen&&body.squares&&most<1&&Math.random()>most||!chosen&&performance.now()>limit)continue
    // Some things cannot be calculated, only judged.
-   if(id===COIN){list.push({body,coin:true,next:me,base:-pay+(arc.bombs?.length?dread(b,arc,foe)*.5:0),sure:ids.includes(DOUBLE),at:sketch(b,arc,side,hand,[body.use,...(body.boost||[])],foes)});continue}
-   if([YOINK,SABOTAGE,PEEK,FAKE,TIMER].includes(id)){extras.push({body,base:id===YOINK?70-pay*.3:id===SABOTAGE?34-pay*.3:id===FAKE?26-pay*.3:id===PEEK?4:8});continue}
+   if(id===COIN){list.push({body,must:chosen,coin:true,next:me,base:-pay+(arc.bombs?.length?dread(b,arc,foe)*.5:0),sure:ids.includes(DOUBLE),at:sketch(b,arc,side,hand,[body.use,...(body.boost||[])],foes)});continue}
+   if([YOINK,SABOTAGE,PEEK,FAKE,TIMER].includes(id)){extras.push({body,must:chosen,base:id===YOINK?70-pay*.3:id===SABOTAGE?34-pay*.3:id===FAKE?26-pay*.3:id===PEEK?4:8});continue}
    const t=trial(arc,side,body,hand);if(!t)continue
    const c=t.arc,nb=board(c),turn=nb.turn()===side;let base=-pay
-   if(id===MIRROR){extras.push({body,base:hold(c.hands[side].at(-1),n)-pay});continue}
-   if(id===BOMB&&ids.length<2){const s=body.square;let sum=0;for(let y=-1;y<2;y++)for(let x=-1;x<2;x++){const q=String.fromCharCode(s.charCodeAt(0)+x)+(Number(s[1])+y),p=/^[a-h][1-8]$/.test(q)&&b.get(q);if(p&&p.type!=='k')sum+=value(b,q)*(p.color===foe?1:-1)}extras.push({body,base:sum*.3-pay});continue}
-   if(id===GHOST&&ids.length<2){extras.push({body,base:14+value(b,body.square)*.03-pay*.4});continue}
-   if(id===ZOMBIE){extras.push({body,base:45-Math.abs(value(b,body.square)-320)*.2-pay*.5});continue}
+   if(id===MIRROR){extras.push({body,must:chosen,base:hold(c.hands[side].at(-1),n)-pay});continue}
+   if(id===BOMB&&ids.length<2){const s=body.square;let sum=0;for(let y=-1;y<2;y++)for(let x=-1;x<2;x++){const q=String.fromCharCode(s.charCodeAt(0)+x)+(Number(s[1])+y),p=/^[a-h][1-8]$/.test(q)&&b.get(q);if(p&&p.type!=='k')sum+=value(b,q)*(p.color===foe?1:-1)}extras.push({body,must:chosen,base:sum*.3-pay});continue}
+   if(id===GHOST&&ids.length<2){extras.push({body,must:chosen,base:14+value(b,body.square)*.03-pay*.4});continue}
+   if(id===ZOMBIE){extras.push({body,must:chosen,base:45-Math.abs(value(b,body.square)-320)*.2-pay*.5});continue}
    if(id===DECOY)base+=18
    if(c.bombs?.length)base+=dread(nb,c,foe)
    if(brink)base+=shaky(nb)
-   list.push({body,next:turn?me:-me,base,at:Object.assign(sketch(nb,c,side,c.hands[side],[],foes),{ice:c.ice?.side===foe&&id===FROZEN?index(c.ice.square):-1,safe:c.armor?.side===side&&id===ARMOR?index(c.armor.square):-1}),spell:id})
+   list.push({body,must:chosen,next:turn?me:-me,base,at:Object.assign(sketch(nb,c,side,c.hands[side],[],foes),{ice:c.ice?.side===foe&&id===FROZEN?index(c.ice.square):-1,safe:c.armor?.side===side&&id===ARMOR?index(c.armor.square):-1}),spell:id})
   }
  }
  board(arc)
@@ -74,6 +76,13 @@ export function plan(arc,side,{ms=500,deepest=30,spells=true,margin=0}={}){
  const left=Math.max(40,ms-(performance.now()-began)),r=compare(list,me,{ms:left,deepest,margin})
  const still=r.list.find(p=>p.plain)?.v??r.list[0].v
  // What only helps on the side is free: the move comes after it.
- const free=extras.filter(e=>e.base>0).map(e=>({...e,v:still+e.base}))
+ const free=extras.filter(e=>e.base>0||e.must).map(e=>({...e,v:still+e.base}))
  return {list:[...r.list,...free].sort((x,y)=>y.v-x.v),depth:r.depth,nodes:r.nodes,plans:list.length}
+}
+// Was it a good idea to play this card, on this target, now? Judged before anybody knows how the coin lands.
+export function rateCast(arc,side,body){
+ const r=plan(arc,side,{ms:typeof document==='undefined'?120:45,deepest:4,must:body}),mine=r.list.find(p=>p.must);if(!mine)return null
+ // The only way out of a mate is the best one there is.
+ const plain=r.list.filter(p=>p.plain),best=Math.max(mine.v,r.list[0].v);if(!plain.length)return {score:100,grade:mine.v>-20000||mine.v>=best?'Best':'Terrible',weight:.7}
+ return {score:mark(best,mine.v),grade:call(best,mine.v,Math.max(...plain.map(p=>p.v))),weight:.7}
 }

@@ -1,6 +1,6 @@
 import {lay as setTable,kin,made,mate,shore,ALL,xy,SIDES,FULL,HOME,setup,moves,plain,resolve,eaten,usable,aims,between,rebirth,chooses,mirrored,inCheck,kingOf,attacked,table,dues,stumble,depth,look,targets,blast,quad,queenOf,hollow,castable,prowl,tie3,seam3} from '../src/trio.mjs'
 import {judge} from './trio-bot.mjs'
-import {accuracy,book,cardWorth,mark} from '../src/cardsman.mjs'
+import {accuracy,book,call,cardWorth,mark} from '../src/cardsman.mjs'
 import {has,held,sinks,cracks,dayCard,under,parts,payOf,giftOf,rollPrice,askPrice,betGoal,betPays,PAY,SPAN,CASH,MELT,LIGHTNING,WALL,ZOMBIE,agenda,spans,CHECKS,MONEY,INFINITE,SPINNING,BOUNTY,allowed,HAGGLE,ARRIVE,RAISE,GAVEL,HURRY,RUN,STAKES,BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT,OPENED,POTATO,BLIND,FLIP,MUDDLE,COPY,WHEEL,SHRINK,DECOY,BOMB,YEET,SWAP,duo,extensions,deck,volley,isSpell,isFake,disguise,secret,aimed,REDO,TIMER,FISH,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,HOLE,ARMOR,PEEK,REBORN} from '../src/cards.mjs'
 const any=l=>l[Math.floor(Math.random()*l.length)]
 const pool=(a,hand)=>[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!a.timed||hand.some(v=>look(v)===id)&&id!==DOUBLE?[]:id<7||id===DOUBLE?[id,id]:[id]).flatMap(id=>id===dayCard()?[id,id]:[id])
@@ -401,13 +401,32 @@ const dim=(a,side)=>a.turn===side&&!!under(a.rule?.[side],BLIND)&&!under(a.rule[
 const glimpse=(a,side)=>{if(dim(a,side)){const old=a.prior[side],board={...old.board};for(const g of old.ghosts||[])if(!kin(g.side,side))delete board[g.square];return {...a,board,decoys:old.decoys,duds:undefined}}const hidden=(a.ghosts||[]).filter(g=>!kin(g.side,side));if(!hidden.length)return a;const board={...a.board};hidden.forEach(g=>delete board[g.square]);return {...a,board}}
 export function play(a,side,body){
  setTable(a.mode);if(a.portals?.some(p=>p.inf))a.portals=a.portals.filter(p=>!p.inf);joinSides(a)
- const dark=!a.end&&dim(a,side),verdict=dark||a.end||a.market||a.turn!==side||!body.move?null:appraise(a,side,body),was=a.last,error=attempt(a,side,body)
- if(!error&&verdict){a.acc=book(a.acc,side,verdict.score);if(a.last&&a.last!==was)a.last.grade=verdict.grade}
+ const dark=!a.end&&dim(a,side),verdict=dark||a.end||a.market||a.turn!==side?null:body.move?appraise(a,side,body):body.use!=null&&!isFake(a.hands[side][body.use])?rateCast(a,side,body):null,was=a.last,threw=a.cast?.n,error=attempt(a,side,body)
+ if(!error&&verdict){a.acc=book(a.acc,side,verdict.score);if(body.move){if(a.last&&a.last!==was)a.last.grade=verdict.grade}else if(a.cast&&a.cast.n!==threw&&!a.cast.bump&&!a.cast.fizz)a.cast.grade=verdict.grade}
  // A spell or a burnt card may have been the last thing he could still do.
  if(!error)rouse(a)
  // What he tried cannot be done any more, and now he sees why.
  if(error&&dark&&(error==='Invalid move'||body.use!=null)){a.clear={...a.clear,[side]:++a.n};return}
  return error
+}
+// Cardsman's opinion of a card at a big table: what his best move is worth after it, next to the same card on other targets and to keeping it.
+function rateCast(a,side,body){
+ try{
+  const hand=a.hands[side].map(look),more=[body.boost??[]].flat(),ids=[body.use,...more].map(i=>hand[i]),id=ids[0];if(id===NOPE||id===COIN)return null
+  const top=t=>{const c=table(t,side),l=plain(t,side).slice(0,60);return l.length?Math.max(...l.map(m=>judge(t,side,m,c,true)))*100:-3000},men=t=>Object.entries(t.board).reduce((n,[s,p])=>n+((t.decoys||[]).some(d=>d.square===s)?0:({p:100,n:320,b:335,r:500,q:950,k:0}[p[1]])*(kin(p[0],side)?1:-1)),0)
+  const now=men(a),keepIt=top(a),price=ids.reduce((n,v)=>n+cardWorth(v)*.45,0),{undo,...rest}=a,began=Date.now()
+  if(!plain(a,side).length)return {score:100,grade:'Best'}
+  // These are judged, not calculated.
+  const side2={[YOINK]:90,[SABOTAGE]:60,[FAKE]:45,[PEEK]:35,[TIMER]:35,[GHOST]:45,[MIRROR]:60,[ZOMBIE]:55,[BOMB]:0}
+  const worth=b=>{
+   const t=structuredClone(rest);t.probe=true;t.hands[side]=[...hand];if(attempt(t,side,b))return null;if(t.passed)return men(t)-now+60-price
+   if(id===BOMB&&!more.length){const [x,y]=xy(b.square);return keepIt+Object.entries(a.board).reduce((n,[s,p])=>{const [u,v]=xy(s);return Math.max(Math.abs(u-x),Math.abs(v-y))<2&&p[1]!=='k'?n+({p:100,n:320,b:335,r:500,q:950}[p[1]])*(kin(p[0],side)?-.3:.3):n},0)-price}
+   return id in side2?keepIt+side2[id]-price*.4:men(t)-now+top(t)-price
+  }
+  const mine=worth(body);if(mine==null)return null;let best=Math.max(mine,keepIt)
+  if(aimed(id)&&!spans(id))for(const square of targets(a,side,ids).sort(()=>Math.random()-.5)){if(Date.now()-began>110)break;if(square!==body.square)best=Math.max(best,worth({...body,square})??best)}
+  return {score:mark(best,mine),grade:call(best,mine,keepIt)}
+ }catch(e){console.error('Cardsman stumbled',e?.message);return null}
 }
 // Cardsman's opinion of a move at a big table.
 function appraise(a,side,body){
@@ -603,7 +622,7 @@ export function view(a,side){
  const {acc,zombies,spun,owed,hands,undo,past,ghosts,peek,cast,coins,rule,offer,bets,drawn,news,skips,spins,market,due,decoys,bombs,prior,sleep,shrunk,clear,offered,...rest}=a,seen=glimpse(a,side),dark=dim(a,side),mine=dark||a.last?.veiled&&a.last.color!==side
  const hush=cast&&cast.color!==side&&(secret(cast.id)||cast.quiet)&&!cast.fizz&&!cast.bump
  return {...rest,acc:a.end?Object.fromEntries(SIDES.map(c=>[c,accuracy(acc?.[c])])):undefined,zombies:(zombies||[]).filter(z=>!(ghosts||[]).some(g=>g.square===z.square&&!kin(g.side,side))),edge:a.holes?.some(h=>h.edge)?a.edge:0,round:rounds(a),crack:cracks(rounds(a)),board:seen.board,lost:lost(a),you:side,hand:hands[side].map(look),hands:Object.fromEntries(SIDES.map(c=>[c,hands[c].length])),last:mine?null:a.last,unseen:!!mine,
-  cast:cast&&(hush?{n:cast.n,color:cast.color,id:-1}:{...cast,card:cast.id!==YOINK||[cast.color,cast.foe].includes(side)?cast.card:undefined}),
+  cast:cast&&(hush?{n:cast.n,color:cast.color,id:-1,grade:cast.grade}:{...cast,card:cast.id!==YOINK||[cast.color,cast.foe].includes(side)?cast.card:undefined}),
   coins:coins?.[side]||0,rule:{[side]:rule?.[side]},offer:a.turn===side?offer?.[side]:undefined,bets:bets?.[side],drawn:drawn?.[side],news:news?.[side],price:rollPrice(spins?.[side]),dueIn:due?Math.max(0,due-Date.now()):undefined,
   market:market&&{...market,cards:market.cards.map(c=>c.mystery&&c.sold!==side?{...c,id:-1}:c),...(market.lot!=null?{bids:{...Object.fromEntries(SIDES.map(c=>[c,0])),...market.bids},times:{...Object.fromEntries(SIDES.map(c=>[c,0])),...market.times}}:{}),ends:undefined,endsIn:Math.max(0,market.ends-Date.now())},
   duds:hollow({decoys:seen.decoys}),decoys:(decoys||[]).filter(d=>d.side===side).map(d=>({square:d.square})),bombs:(bombs||[]).filter(b=>b.by===side||!b.potato&&!(b.hidden&&(ghosts||[]).some(g=>g.square===b.square))).map(b=>({square:b.square,fuse:Math.max(0,b.fuse),side:b.by})),clear:clear?.[side],leak:Object.fromEntries(SIDES.filter(c=>c!==side&&under(rule?.[c],OPENED)&&hands[c].length).map(c=>[c,{slot:rule[c].slot%hands[c].length,id:look(hands[c][rule[c].slot%hands[c].length])}])),

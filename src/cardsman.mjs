@@ -21,6 +21,8 @@ export function deals(arc,side){
 // Everything a side owns: men, cards, bishoops and the best offer on the table.
 export function estate(arc,side){return handWorth(arc.hands[side])+moneyWorth(arc.coins?.[side]||0)+Math.max(0,...deals(arc,side).map(d=>d.gain))*.5}
 const chance=cp=>50+50*(2/(1+Math.exp(-.00368208*Math.max(-1500,Math.min(1500,cp))))-1)
+// What a decision is called, by the winning chances it gave away.
+export const call=(best,mine,second=mine)=>{const lost=chance(best)-chance(mine);return best>=15000&&mine<15000?'Missed Chance':lost<.700?chance(mine)-chance(second)>13?'Great':'Best':lost<5?'Good':lost<10?'Slight Inaccuracy':lost<20?'Bad':lost<36?'Blunder':'Terrible'}
 export const mark=(best,mine)=>Math.max(0,Math.min(100,103.1668*Math.exp(-.04354*Math.max(0,chance(best)-chance(mine)))-3.1669))
 // Adds one decision to somebody's account, and reads the account.
 export const book=(acc,side,score,weight=1)=>{const a=acc?.[side]?.every?.(Number.isFinite)?acc[side]:[0,0,0];return !Number.isFinite(score)?acc:{...acc,[side]:[a[0]+score*weight,a[1]+weight,a[2]+weight/Math.max(8,score)]}}

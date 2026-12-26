@@ -186,7 +186,7 @@ export function compare(plans,me,{ms=400,deepest=30,margin=0,keep=60}={}){
   let best=-MATE*2;const fresh=[]
   for(const p of list){
    const low=best-margin;let v
-   if(d<2||best===-MATE*2)v=one(p,d,-MATE*2,MATE*2)
+   if(d<2||p.must||best===-MATE*2)v=one(p,d,-MATE*2,MATE*2)
    else{v=one(p,d,low-1,low);if(v>=low&&!stop)v=one(p,d,low-1,MATE*2)}
    if(stop)break
    fresh.push([p,v]);if(v>best)best=v
@@ -195,7 +195,7 @@ export function compare(plans,me,{ms=400,deepest=30,margin=0,keep=60}={}){
   if(stop&&fresh.length<2)break
   for(const [p,v] of fresh)p.v=v
   if(stop){const seen=new Set(fresh.map(f=>f[0]));list=[...list.filter(p=>seen.has(p)).sort((x,y)=>y.v-x.v),...list.filter(p=>!seen.has(p))];break}
-  done=d;list.sort((x,y)=>y.v-x.v);if(d>0){const cut=Math.max(6,Math.round(keep/(1<<Math.max(0,d-1))));list=list.filter((p,i)=>i<cut||p.stay&&i<cut*2)}
+  done=d;list.sort((x,y)=>y.v-x.v);if(d>0){const cut=Math.max(6,Math.round(keep/(1<<Math.max(0,d-1))));list=list.filter((p,i)=>i<cut||p.must||p.stay&&i<cut*2)}
   if(list.length<2||best>MATE-200&&MATE-best<=d+2||best<200-MATE&&d>3)break
   if(performance.now()-t0>ms*.6)break
  }
