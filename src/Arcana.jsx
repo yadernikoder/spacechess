@@ -1,3 +1,4 @@
+import {useDeeper,blend} from './scale'
 import {onPace} from './pace'
 import {initial,playArc,publicArc,expire,actor,mayRoll} from '../server/arcana.mjs'
 import {format,Face as Portrait} from './round'
@@ -176,7 +177,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   return ()=>clearTimeout(timer)
  },[game,timedOut])
  if(game)clocks=game.w||game.b?c=>Math.max(0,left(c)):null
- const measured=!!(room||game)?.evaluation,balance=measured?position.bar||0:0
+ const measured=!!(room||game)?.evaluation,further=useDeeper(!!(measured&&room&&arc&&!room.end&&room.ready),arc,room?.side||'w'),balance=measured?blend(position.bar,further)||0:0
  const before=useRef({}),dealtHand=position.hand
  const hand=tossing&&owner!==cast.color?before.current.hand||dealtHand:dealtHand
  const rivals=position.rival,rivalCount=tossing&&owner===cast.color?before.current.rivals??rivals:rivals
@@ -273,6 +274,8 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
    gesture(owner,[{t:start-20,at,pose:'pinch'},{t:end+590,at,pose:'pinch'},{t:end+730,at,pose:'open'}])
   })
  }
+ // What a move was worth may arrive a moment after the move itself.
+ useEffect(()=>{if(position.marks?.length)grade(v=>({...v,...Object.fromEntries(position.marks.map(m=>[m.k,m.g]))}))},[JSON.stringify(position.marks)])
  const seenCast=useRef(castN),[shout,yell]=useState(null)
  const seen=useRef(ply),counter=useRef(0)
  useLayoutEffect(()=>{

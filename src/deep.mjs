@@ -195,7 +195,7 @@ export function worth(at,side,depth,most=6000,ms=1000){
  // Somebody is far ahead: is there a short mate? For that nothing may be skipped.
  if(Math.abs(base)>450&&depth>5&&!at.extra){
   const end=ends;ends=performance.now()+ms*.4;whole=true
-  for(let d=1;d<=5;d++){const w=search(side,d,-MATE,MATE,0,base,false);if(stop)break;v=w;if(Math.abs(w)>MATE-200)break}
+  for(let d=1;d<=(ms>500?9:5);d++){const w=search(side,d,-MATE,MATE,0,base,false);if(stop)break;v=w;if(Math.abs(w)>MATE-200)break}
   whole=false;ends=end;stop=false;if(Math.abs(v)>MATE-200)return v
  }
  for(let d=at.extra?1:0;d<=depth;d++){const w=search(side,d,-MATE,MATE,0,base,!at.extra);if(stop)break;v=w;if(Math.abs(w)>MATE-200&&MATE-Math.abs(w)<=d)break}

@@ -8,7 +8,8 @@ import {Aurora} from './particles'
 import Game from './game'
 import {lang,setLang,speak} from './lang'
 speak()
-const api='https://fpilfiqgqaslqrevuaxw.supabase.co/functions/v1/play'
+// Next door to the database, so nothing travels twice.
+const api='https://fpilfiqgqaslqrevuaxw.supabase.co/functions/v1/play?forceFunctionRegion=eu-central-1'
 const sessionKey='spacechess.session'
 // The browser remembers who is logged in. A tab that logged in for itself keeps its own player.
 const ticket={get(){return sessionStorage.getItem(sessionKey)||localStorage.getItem(sessionKey)},set(t){sessionStorage.setItem(sessionKey,t);localStorage.setItem(sessionKey,t)},drop(){const t=this.get();sessionStorage.removeItem(sessionKey);if(localStorage.getItem(sessionKey)===t)localStorage.removeItem(sessionKey)}}
@@ -50,7 +51,7 @@ function App(){
  }catch(err){alert(err.message)}
  finally{busy(false)}
  }
- if(user)return <Game {...user} send={send} trio={body=>send(body,api.replace(/play$/,'trio'))} signOut={signOut}/>
+ if(user)return <Game {...user} send={send} trio={body=>send(body,api.replace('/play?','/trio?'))} signOut={signOut}/>
  return <><Sky/><Aurora/><main className="welcome"><article>
  <div className="crest"><span/><MoonStar/><div><Piece p={{type:'n',color:'w'}}/></div><div><Piece p={{type:'n',color:'b'}}/></div></div>
  <div className="loginCopy"><h1>SpaceChess</h1>

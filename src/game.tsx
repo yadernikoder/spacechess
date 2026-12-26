@@ -1,5 +1,6 @@
 // @ts-nocheck
 "use client"
+import {useWire} from './wire'
 import Trio from './Trio'
 import Lobby from './Lobby'
 import Home from './Home'
@@ -188,6 +189,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  if(r.error){if(!polling||!snapshot.code)toastMsg(r.error);if(!snapshot.code&&polling)show('join');return}
  if(action==='create'&&extra.arcana&&!r.arc){toastMsg('Arcana needs the updated game server.');return}
  if(r.now&&(!snapshot.ready||snapshot.code!==r.code||r.arc?.ply!==snapshot.arc?.ply||r.moves.length!==snapshot.moves.length))offset.current=r.now-(Date.now()+sent)/2
+ if(r.code===current.current.code&&(r.ver||0)<(current.current.ver||0))return
  if(!snapshot.arc)tick(Date.now())
  disconnect(false);localStorage[account+':seat:'+r.code]='yes'
  if(action==='create'||action==='join'||snapshot.code!==r.code)replace(r)
@@ -196,6 +198,15 @@ export default function Game({account,elo,username,signOut,send,trio}){
  }catch{if(polling&&snapshot.code)disconnect(true);else toastMsg('Connection failed. Try again.')}
  finally{if(!polling){pending.current=false;block(false)}}
  }
+ // What the other side does arrives by itself.
+ const wired=useWire(online&&room.wire,m=>{
+ const now=current.current;if(!m||m.code!==now.code)return
+ if(m.ver==null){set({...now,...m});return}
+ if(m.ver<=(now.ver||0))return
+ if(!now.arc)tick(Date.now())
+ const fresh=m.moves?.length!==now.moves.length||m.arc?.ply!==now.arc?.ply||m.ready!==now.ready||m.end!==now.end
+ disconnect(false);set({...now,...m});if(fresh){pick('');seek(null)}
+ })
  // While the other side's lasers burn, look more often.
  const [hot,heat]=state(false)
  effect(()=>{if(Math.floor((room.emote||0)%1e5/1000)!==5)return;heat(true);const t=setTimeout(()=>heat(false),6000);return()=>clearTimeout(t)},[room.emote])
@@ -212,7 +223,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  // The game he left behind, if it is still going on.
  const [lastGame,recall]=state(null)
  effect(()=>{const id=lastSeat(account);if(!id||online||three||location.hash)return;(id[0]==='T'&&id.length===8&&!/^[A-F0-9]{8}$/.test(id)?trio:send)({action:'poll',code:id}).then(r=>{if(r.error||r.end||r.v?.end||!r.ready||r.v&&!r.v.alive.includes(r.side))leaveSeat();else recall(id)}).catch(()=>{})},[])
- effect(()=>{if(online&&!room.end&&!gameOver){let t=setInterval(async()=>{if(waiting.current||pending.current)return;waiting.current=true;try{await request('poll')}finally{waiting.current=false}},room.arc?(hot?300:600):time?650:1000);return()=>clearInterval(t)}},[room,cursor])
+ effect(()=>{if(online&&!room.end&&!gameOver){let t=setInterval(async()=>{if(waiting.current||pending.current)return;waiting.current=true;try{await request('poll')}finally{waiting.current=false}},room.arc?(hot?300:wired&&ready&&!room.arc.market&&room.arc.dueIn==null?1500:600):wired&&ready?1500:time?650:1000);return()=>clearInterval(t)}},[room,cursor,wired])
  effect(()=>{
  rate([]);last.current=0;worker.current=null
  if(!analyze)return

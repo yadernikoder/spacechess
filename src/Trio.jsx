@@ -1,3 +1,4 @@
+import {useWire} from './wire'
 import {lazy,memo,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Volume2,VolumeX,Box,Grid3x3,BookOpen,Flag,Flame,Link2,Bot,X,RotateCw} from 'lucide-react'
 import {Piece,Sky as Scenery} from './art'
@@ -68,10 +69,16 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
  useEffect(()=>{preload()},[]);useEffect(()=>setSound(audio),[audio])
  function take(r,sent){
   if(r.error){say(r.error);return false}
+  if((r.ver||0)<(current.current?.ver||0))return true
   offset.current=r.now-(sent+Date.now())/2;localStorage['spacechess.trio.'+r.code]='yes'
   const was=current.current;if(!was||was.v?.n!==r.v?.n||was.v?.ply!==r.v?.ply||SIDES.some(c=>r.players[c]?.name!==was.players[c]?.name)||JSON.stringify([was.gaze,was.mood,was.aim,was.draw,was.again,was.next])!==JSON.stringify([r.gaze,r.mood,r.aim,r.draw,r.again,r.next])||was.v?.full!==r.v?.full||was.clock?.start!==r.clock?.start||!!was.v?.end!==!!r.v?.end)set(r)
   return true
  }
+ const wired=useWire(room?.wire,m=>{
+  const now=current.current;if(!now||!m||m.code!==now.code)return
+  if(m.bits){set({...now,...Object.fromEntries(Object.entries(m.bits).map(([k,v])=>[k,{...now[k],...v}]))});return}
+  if(m.ver>(now.ver||0))set({...now,...m})
+ }),calm3=useRef(false);calm3.current=wired&&!!room?.ready&&!room.v?.market&&room.v?.dueIn==null&&!Object.values(room.players).some(p=>p?.bot)
  async function ask(action,extra){
   if(work.current)return;work.current=true;block(true);say('')
   try{const sent=Date.now();take(await send({action,code,ply:current.current?.v?.ply,...extra}),sent)}catch{say('Connection failed. Try again.')}
@@ -79,8 +86,8 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
  }
  useEffect(()=>{if(!start)ask('join',{profile})},[])
  useEffect(()=>{
-  let live=true,going=false,idle=0
-  const t=setInterval(async()=>{if(going||work.current)return;if(current.current?.v?.end&&(document.hidden||++idle%3))return;going=true;try{const sent=Date.now(),r=await send({action:'poll',code});if(live&&!work.current&&!r.error)take(r,sent)}catch{if(live)say('Reconnecting…')}finally{going=false}},650)
+  let live=true,going=false,idle=0,rest=0
+  const t=setInterval(async()=>{if(going||work.current||calm3.current&&++rest%3)return;if(current.current?.v?.end&&(document.hidden||++idle%3))return;going=true;try{const sent=Date.now(),r=await send({action:'poll',code});if(live&&!work.current&&!r.error)take(r,sent)}catch{if(live)say('Reconnecting…')}finally{going=false}},650)
   return ()=>{live=false;clearInterval(t)}
  },[])
  dress(room?.mode)

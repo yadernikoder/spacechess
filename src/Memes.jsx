@@ -29,7 +29,7 @@ function Burst({scene,board,spot}){
 }
 // Celebrates or mourns every move, exactly like the classic game. The opinion is Cardsman's.
 export default function Memes({on,last,ply,fen,end,lead,spot,stage,report,hold=0}){
- const [scene,play]=useState(null),before=useRef(fen),seen=useRef(ply),timers=useRef([]),now=useRef({}),ended=useRef(!!end)
+ const [scene,play]=useState(null),before=useRef(fen),seen=useRef(ply),timers=useRef([]),now=useRef({}),ended=useRef(!!end),mover=useRef(null)
  now.current={ply,spot,stage,report,end}
  const later=(ms,fn)=>timers.current.push(setTimeout(fn,ms))
  const show=(s,clip)=>{play({...s,id:Math.random()});shoutOut(clip)}
@@ -38,7 +38,7 @@ export default function Memes({on,last,ply,fen,end,lead,spot,stage,report,hold=0
   const old=before.current,step=ply-seen.current
   before.current=fen;seen.current=ply
   if(!on||step<=0)return
-  play(null);hushVoice();timers.current.forEach(clearTimeout);timers.current=[]
+  mover.current=null;play(null);hushVoice();timers.current.forEach(clearTimeout);timers.current=[]
   if(step>2||!last||old===fen)return
   const piece=new Chess(old,{skipValidation:true}).get(last.from),lands=performance.now()+lead+560
   if(!piece||piece.color!==last.color)return
@@ -50,15 +50,18 @@ export default function Memes({on,last,ply,fen,end,lead,spot,stage,report,hold=0
    else if(last.victim&&!last.exit&&!last.ids?.length)big('WHERE DID IT GO?','#94ebfc','En passant','up')
    else if(last.defender?.type==='q'&&last.defender.color!==last.color)big('QUEEN DOWN!','#ff9eca','Royal capture','up')
   }
-  // Cardsman has rated the move already. The loud ones get a picture.
-  const g=last.grade;if(!g)return
+  mover.current={ply,p,lands}
+ },[ply])
+ // Cardsman's rating comes with the move or just after it. The loud ones get a picture.
+ useEffect(()=>{
+  const g=last?.grade,m=mover.current;if(!on||!g||m?.ply!==ply||m.told)return;m.told=true;const {p,lands}=m
   now.current.report(ply,g);const text=g==='Brilliant'?'SAC THE '+names[p.type]+'!':titles[g];if(!text||calm())return
   later(Math.max(0,lands-performance.now()),()=>{
    if(now.current.ply!==ply||now.current.end)return
    const r=now.current.stage.current?.getBoundingClientRect();if(!r)return;const size=Math.min(r.width,r.height,innerWidth*.96,innerHeight*.8)
    show({grade:g,text,color:tints[g],tag:last.missed?last.missed:g,p,board:{x:r.left+r.width/2,y:r.top+r.height/2,size},spot:now.current.spot(last.exit||last.to,.3)},g==='Brilliant'?p.type:g==='Great'?'great':g==='Tricky'?'great':g==='Blunder'?'terrible':'down')
   })
- },[ply])
+ },[ply,last?.grade])
  useEffect(()=>{
   if(!on||!end||ended.current)return
   ended.current=true

@@ -19,7 +19,7 @@ function matches(x,y){
  return diff===0
 }
 const fail=(error,status=400)=>Response.json({error},{status})
-export async function serve(db,req,ip){
+export async function serve(db,req,ip,after){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return fail('JSON POST required',400)
  if(Number(req.headers.get('content-length'))>36000)return fail('Request too large',413)
  const body=await req.json().catch(()=>null)
@@ -68,5 +68,5 @@ export async function serve(db,req,ip){
  if(action==='seek')return handleSeek(db,person.id,body)
  if(['home','claim','leaders','befriend','unfriend','hangup','call'].includes(action))return handleSocial(db,person.id,body)
  if(!['move','poll','join','resign','create','peek','emote','draw','rematch'].includes(action))return fail('Invalid action')
- return handleGame(db,person.id,body)
+ return handleGame(db,person.id,body,after)
 }

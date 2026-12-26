@@ -153,7 +153,7 @@ export function balance(arc,viewer,ms=LIMIT()){
  let v=worth(at,me,30,Infinity,mine?ms*.4:ms)*me;v=sum(v,(scare(side)-scare(other(side)))*me)
  // It is his turn and we know his hand: every card he could play this very moment counts, not only the ones that lend a step.
  if(mine){
-  const all=plan(arc,side,{ms:ms*.4,deepest:8}).list,best=all.filter(p=>p.at&&!p.coin).slice(0,2),still=all.find(p=>p.plain)?.v??all[0]?.v??0;board(arc)
+  const all=plan(arc,side,{ms:ms*.4,deepest:ms>300?30:8}).list,best=all.filter(p=>p.at&&!p.coin).slice(0,2),still=all.find(p=>p.plain)?.v??all[0]?.v??0;board(arc)
   // Spells that cost no move come on top, and a coin is worth trying when it promises more.
   const gifts=new Map();for(const p of all)if(!p.at)gifts.set(p.body.use,Math.max(gifts.get(p.body.use)||0,p.v-still));const coin=all.find(p=>p.coin),free=[...gifts.values()].reduce((n,x)=>n+Math.max(0,x),0)*.7+(coin&&all.indexOf(coin)<all.findIndex(p=>p.plain)?Math.max(0,coin.v-still)*.8:0)
   if(free)v=sum(v,free*me)

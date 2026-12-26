@@ -203,7 +203,7 @@ export function publicArc(s,side){
  const a=s.arc,foe=a.hands[foeOf(side)],dark=dim(a,side),{last,discard,cast}=a,hidden=cast&&cast.color!==side&&(secret(cast.id)||cast.quiet)&&!cast.bump&&!cast.fizz
  // The enemy's cards leave the server only when the host chose open hands. Secrets never do.
  const mine=a.rule?.[side],his=a.rule?.[foeOf(side)],bare=under(mine,OPENED),open=a.open?null:under(his,OPENED),plain=r=>r&&{...r,card:undefined}
- return {...context(a,side),lost:lost(a.fen.split(' ')[0]),duds:((dark?a.prior.decoys:a.decoys)||[]).map(d=>d.square),rev:a.rev||0,bare:a.bare,bar:s.evaluation?a.bar?.[side]:undefined,acc:s.end?{w:accuracy(a.acc?.w),b:accuracy(a.acc?.b)}:undefined,mod:a.mod,mods:a.mods,lurch:a.lurch,boon:a.boon,rot:a.zombies?.map(z=>z.square).filter(s=>s!==(a.ghost?.side!==side?a.ghost?.square:null)),coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine&&{...plain(mine),also:plain(mine.also)},bareSlot:bare?a.hands[side].indexOf(bare.card):undefined,leak:open&&foe.includes(open.card)?{slot:foe.indexOf(open.card),id:look(open.card)}:undefined,boom:a.boom,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.spins?.[side]),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),dim:dark||undefined,clear:a.clear?.side===side?a.clear.n:undefined,slip:a.slip&&{...a.slip,card:a.open||a.slip.side===side?look(a.slip.card):undefined},toll:a.toll&&(a.open||a.toll.side===side)?a.toll:undefined,last:dark||last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
+ return {...context(a,side),lost:lost(a.fen.split(' ')[0]),duds:((dark?a.prior.decoys:a.decoys)||[]).map(d=>d.square),rev:a.rev||0,marks:a.marks,bare:a.bare,bar:s.evaluation?a.bar?.[side]:undefined,acc:s.end?{w:accuracy(a.acc?.w),b:accuracy(a.acc?.b)}:undefined,mod:a.mod,mods:a.mods,lurch:a.lurch,boon:a.boon,rot:a.zombies?.map(z=>z.square).filter(s=>s!==(a.ghost?.side!==side?a.ghost?.square:null)),coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine&&{...plain(mine),also:plain(mine.also)},bareSlot:bare?a.hands[side].indexOf(bare.card):undefined,leak:open&&foe.includes(open.card)?{slot:foe.indexOf(open.card),id:look(open.card)}:undefined,boom:a.boom,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.spins?.[side]),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),dim:dark||undefined,clear:a.clear?.side===side?a.clear.n:undefined,slip:a.slip&&{...a.slip,card:a.open||a.slip.side===side?look(a.slip.card):undefined},toll:a.toll&&(a.open||a.toll.side===side)?a.toll:undefined,last:dark||last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
   sold:a.sold,stir:a.stir,market:a.market&&{...a.market,cards:a.market.cards.map(c=>c.mystery&&c.sold!==side?{...c,id:-1}:c),...(a.market.bids?{times:{w:0,b:0,...a.market.times}}:{}),ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],drawn:a.market?undefined:a.drawn?.[side],
   round:Math.min(a.moved?.w||0,a.moved?.b||0),edge:a.holes?.some(h=>h.edge)?a.edge:0,fall:a.fall,crack:cracks(Math.min(a.moved?.w||0,a.moved?.b||0)),rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color,grade:cast.grade}:cast,ply:s.moves.length}
 }
@@ -599,8 +599,24 @@ export function playArc(s,side,body,opinion){
  if(a.due&&body.use!=null&&a.cast?.id===COIN)a.due+=TOSS
  if(body.move||body.use!=null||body.swap!=null||body.buy!=null||body.out||body.rule!=null||body.bid!=null||body.discard!=null||body.place!=null)weigh(s)
 }
+// Online a move goes out first. What it was worth is worked out afterwards and written into the table as it is by then.
+export const opinion=(s,side,body)=>!house.judge||dim(s.arc,side)?null:appraise(s,side,body)
+// The same table as before, whatever has been written on its edge since.
+export const stamp=s=>JSON.stringify([s.arc.fen,s.moves.length,s.arc.cast?.n,s.arc.hands,s.arc.coins,s.arc.discard,s.arc.market?.n,s.end])
+export function adjudge(s,verdict,{side,key,as,bar}){
+ const a=s.arc;let shown=false
+ if(verdict&&verdict.score!=null&&!verdict.only)a.acc=book(a.acc,side,verdict.score,verdict.weight)
+ if(s.ratings&&verdict?.grade&&key!=null){
+  a.marks=[...(a.marks||[]),{k:key,g:verdict.grade}].slice(-8);shown=true
+  if(key===s.moves.length&&a.last?.color===side)Object.assign(a.last,{grade:verdict.grade,missed:verdict.missed})
+  if(key==='s'+a.cast?.n)a.cast.grade=verdict.grade
+ }
+ if(bar&&stamp(s)===as){a.bar=bar;shown=true}
+ if(shown)a.rev=(a.rev||0)+1
+ return shown
+}
 // The bar beside the board. Each player's own cards count on his own screen.
-function weigh(s){
+export function weigh(s){
  if(!s.evaluation||!house.judge||s.beside)return
  try{const a=s.arc,over=s.end&&(s.end.startsWith('White')?TOP:s.end.startsWith('Black')?-TOP:0),ms=typeof document==='undefined'?110:50,w=s.end?over:balance(a,'w',ms);a.bar={w,b:s.end||a.open||s.solo?w:balance(a,'b',ms)}}catch(e){console.error('Cardsman stumbled',e?.message)}
 }

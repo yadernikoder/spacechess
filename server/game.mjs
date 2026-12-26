@@ -1,10 +1,13 @@
 import {Chess} from '../chess.js'
-import {initial,publicArc,playArc,expire,actor} from './arcana.mjs'
+import {initial,publicArc,playArc,expire,actor,opinion,adjudge,stamp,weigh} from './arcana.mjs'
 import {COIN,TOSS,GAVEL,SPINNING} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
 import {film,record} from './history.mjs'
 import {deeds,reward} from './social.mjs'
-export async function handleGame(db,id,body){
+import {wire,news,whole} from './wire.mjs'
+// The table as one of the two may see it.
+const face=(s,side,code,ver)=>({ver,code,side,clock:s.arc?.veil?.side===side&&!s.end?null:s.clock,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,paired:s.paired===true,draw:s.end?undefined:s.draw,again:s.again&&Object.keys(s.again).join(''),next:s.next,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid&&(s.paid.side?s.paid:{side,n:s.paid[side]})})
+export async function handleGame(db,id,body,after){
  const {action,code,ply,move,cheats,casual,profile,seconds}=body
  const error=(error)=>Response.json({error})
  const key=id
@@ -33,7 +36,7 @@ export async function handleGame(db,id,body){
  return Response.json({...flags,arc:arc?publicArc({arc,moves:[]},'w'):null,code,clock,players,side:'w',moves:[],ready:false,cheats:cheats===true,casual:casual===true&&cheats!==true})
  }
  if(!/^[A-F0-9]{8}$/.test(code))return error('Check your lobby code')
- const row=await db.prepare('select * from games where code=?').bind(code).first()
+ const row=await db.prepare('select * from games where code=?'+(['poll','peek','emote'].includes(action)?'':db.lock||'')).bind(code).first()
  if(!row)return error('Lobby not found')
  const s=JSON.parse(row.state)
  if(!s.signed)return error('This guest lobby has ended. Create a new lobby.')
@@ -42,21 +45,23 @@ export async function handleGame(db,id,body){
  if(action==='join'&&!s.b&&s.w!==key){s.b=key;s.players??={};s.ids??={};s.ids.b=id;s.players.b=await player();s.begin=Date.now()+(s.arc?0:7000);if(s.clock)s.clock.start=s.begin;changed=true}
  const side=s.w===key?'w':s.b===key?'b':null
  if(!side)return error(s.b?'Lobby full':'Join the lobby first')
+ const foe=side==='w'?'b':'w',line=c=>s.b?wire(after,code,c,s.ids?.[c]):undefined,whisper=async bits=>{const t=await line(foe);if(t)after.news.push(news(t,{code,...bits}))}
  // Only the position in the hand is shared, never the card. Rows expire with the login limits.
  const gazeKey=c=>'peek:'+code+':'+c
  if(action==='peek'){
  if(!s.arc||s.end||!Number.isInteger(body.slot)||body.slot<-1||body.slot>21&&body.slot!==30||body.slot>4&&body.slot<10||body.slot>14&&body.slot<20)return error('Nothing to look at')
  await db.prepare('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires').bind(gazeKey(side),body.slot,Date.now()+20000).run()
+ await whisper({gaze:body.slot})
  return Response.json({ok:true})
  }
  if(action==='emote'){
  const at=Date.now(),{kind,arg=0,aim}=body,put=(key,n,ms)=>db.prepare('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires').bind(key+code+':'+side,n,at+ms).run()
  // Where the lasers look, sent a few times a second while they burn.
- if(s.arc&&Number.isInteger(aim)&&aim>=0&&aim<4096){await put('aim:',aim,3000);return Response.json({ok:true})}
+ if(s.arc&&Number.isInteger(aim)&&aim>=0&&aim<4096){await put('aim:',aim,3000);await whisper({aim});return Response.json({ok:true})}
  if(!s.arc||!Number.isInteger(kind)||kind<1||kind>=EMOTES.length||!Number.isInteger(arg)||arg<0||arg>63)return error('Unknown emote')
  if(kind>1&&!parse(await db.prepare('select data from lockers where player=?').bind(id).first('data')).own.includes('emote:'+EMOTES[kind]))return error('You do not own that')
  if(at<Number(await db.prepare('select expires from limits where bucket=?').bind('emote:'+code+':'+side).first('expires')||0)+22500)return error('Not now')
- await put('emote:',Math.floor(at/1000)%20000*1e5+kind*1000+arg,7000)
+ const mood=Math.floor(at/1000)%20000*1e5+kind*1000+arg;await put('emote:',mood,7000);await whisper({emote:mood})
  return Response.json({ok:true})
  }
  if(action==='rematch'){
@@ -94,8 +99,22 @@ export async function handleGame(db,id,body){
  else{
  if(s.draw&&s.draw!==side&&!loose)delete s.draw
  if(s.arc){
- const problem=playArc(s,side,body)
+ // Where the news can go out first, nobody waits for Cardsman's opinion.
+ const prior=after?structuredClone({arc:s.arc,players:{w:{elo:s.players.w.elo},b:{elo:s.players.b.elo}},moves:[]}):null,turned=s.arc.last,threw=s.arc.cast?.n||0;if(after)s.beside=true
+ const problem=after?playArc(s,side,body,null):playArc(s,side,body);if(after)delete s.beside
  if(problem)return error(problem)
+ if(after){
+ const cast=s.arc.cast,key=s.arc.last&&s.arc.last!==turned?s.moves.length:body.use!=null&&(cast?.n||0)>threw&&!cast.fizz&&!cast.bump?'s'+cast.n:null;if(s.end)weigh(s)
+ after.late=async(inside,out)=>{
+ const verdict=opinion(prior,side,body),as=stamp(s);let bar;if(s.evaluation&&!s.end){const c=structuredClone(s);weigh(c);bar=c.arc.bar}
+ if(!verdict&&!bar)return
+ await inside(async db=>{
+ const row=await db.prepare('select * from games where code=?'+(db.lock||'')).bind(code).first();if(!row)return
+ const s=JSON.parse(row.state);if(!s.arc)return
+ const shown=adjudge(s,verdict,{side,key,as,bar});await db.prepare('update games set state=?,rev=rev+1 where code=? and rev=?').bind(JSON.stringify(s),code,row.rev).run()
+ if(shown||s.end)for(const c of ['w','b']){const t=await wire(after,code,c,s.ids?.[c]);if(t){const {players,...f}=face(s,c,code,row.rev+1);out.push(news(t,whole(f)))}}
+ })}
+ }
  if(t&&same())t[turn]+=elapsed
  }else{
  if(c.turn()!==side)return error('Wait for your turn')
@@ -128,10 +147,10 @@ export async function handleGame(db,id,body){
  const r=(await db.batch([...['w','b'].filter(c=>prize?.[c]).map(bank),...(delta===undefined?[]:[adjust(s.ids.w,delta),adjust(s.ids.b,-delta)]),...(over?[record(db,s,code,row.rev,delta,actual)]:[]),update])).at(-1)
  if(!r.meta.changes)return error('Game changed. Try again.')
  if(over)for(const c of ['w','b'])await reward(db,s.ids[c],deeds(s,c))
+ {const t=await line(foe);if(t){const {players,...f}=face(s,foe,code,row.rev+1);after.news.push(news(t,whole(action==='join'||over?{players,...f}:f)))}}
  }
  const gaze=s.arc&&!s.end?await db.prepare('select attempts from limits where bucket=? and expires>?').bind(gazeKey(side==='w'?'b':'w'),now).first('attempts')??-1:undefined
  const emote=s.arc?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('emote:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??0:undefined
  const aim=emote&&Math.floor(emote%1e5/1000)===5?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('aim:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??undefined:undefined
- const hidden=s.arc?.veil?.side===side&&!s.end
- return Response.json({gaze,emote,aim,code,side,clock:hidden?null:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,paired:s.paired===true,draw:s.end?undefined:s.draw,again:s.again&&Object.keys(s.again).join(''),next:s.next,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid&&(s.paid.side?s.paid:{side,n:s.paid[side]})})
+ return Response.json({...face(s,side,code,row.rev+(changed?1:0)),gaze,emote,aim,wire:await line(side)})
 }

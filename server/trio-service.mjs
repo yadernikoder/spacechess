@@ -5,6 +5,7 @@ import {seatsOf,plain} from '../src/trio.mjs'
 import {COIN,TOSS,SPINNING} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
 import {reward} from './social.mjs'
+import {wire,news,whole} from './wire.mjs'
 const enc=new TextEncoder()
 const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(text))),n=>n.toString(16).padStart(2,'0')).join('')
 const fail=(error,status=400)=>Response.json({error},{status}),error=text=>Response.json({error:text})
@@ -15,7 +16,7 @@ function note(s,side,[moved,cast]){
  if(l&&l.n!==moved&&l.color===side){const k=l.ids?.length||0;d.card+=k;if(k>1)d.combo++;if(l.defender&&l.defender[0]!==side){d.eat++;if(l.defender[1]==='q')d.queen++}d.man=(a.board[l.exit||l.to]||'')[1]}
  if(c&&c.n!==cast&&c.color===side&&c.id>=0){d.card+=1+(c.with?.length||0);if(c.with?.length)d.combo++}
 }
-export async function serve(db,req){
+export async function serve(db,req,ip,after){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return fail('JSON POST required')
  if(Number(req.headers.get('content-length'))>36000)return fail('Request too large',413)
  const body=await req.json().catch(()=>null)
@@ -29,7 +30,7 @@ export async function serve(db,req){
   const wear=parse(await sql('select data from lockers where player=?',id).first('data')).wear
   return {name:name||'Knight',wear,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
  }
- const answer=(s,side,key,others)=>Response.json({code:key,mode:s.mode,ratings:s.ratings,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,paid:s.paid?.[side],draw:s.a?.end?undefined:s.draw,again:s.again,next:s.next,...others})
+ const face=(s,side,key,others)=>({code:key,mode:s.mode,ratings:s.ratings,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,paid:s.paid?.[side],draw:s.a?.end?undefined:s.draw,again:s.again,next:s.next,...others}),answer=(...v)=>Response.json(face(...v))
  if(action==='create'){
   const ms=[10,30,60,180,300,600].includes(body.seconds)?body.seconds*1000:0,key='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase()
   const mode=['duo','boss'].includes(body.mode)?body.mode:undefined,mine=mode==='boss'?'b':'r'
@@ -38,7 +39,7 @@ export async function serve(db,req){
   return answer(s,mine,key)
  }
  if(!/^T[A-F0-9]{7}$/.test(code))return error('Check your lobby code')
- const row=await sql('select * from games where code=?',code).first()
+ const row=await sql('select * from games where code=?'+(['poll','peek','emote'].includes(action)?'':db.lock||''),code).first()
  if(!row)return error('Lobby not found')
  const s=JSON.parse(row.state);if(!s.trio)return error('Lobby not found')
  const SIDES=seatsOf(s.mode)
@@ -61,20 +62,22 @@ export async function serve(db,req){
  }
  if(action==='sit'){if(s.a||!SIDES.includes(body.seat)||s.ids[body.seat])return error('Not now');s.ids[body.seat]=id;s.players[body.seat]=s.players[side];delete s.ids[side];delete s.players[side];side=body.seat;changed=true}
  const a=s.a,t=s.clock,put=(key,n,ms)=>sql('insert into limits(bucket,attempts,expires) values(?,?,?) on conflict(bucket) do update set attempts=excluded.attempts,expires=excluded.expires',key+code+':'+side,n,now+ms).run()
+ // Everybody else at the table hears it at once.
+ const tell=async bits=>{if(after?.secret)for(const c of SIDES)if(c!==side&&s.ids[c]&&s.ids[c]!=='bot')after.news.push(news(await wire(after,code,c,s.ids[c]),bits(c)))}
  // Where the pointer is over a hand. Only the place is shared, never the card.
  if(action==='peek'){
   if(!a||!Number.isInteger(body.slot)||body.slot<-1||body.slot>5)return error('Nothing to look at')
-  await put('peek:',body.slot,20000);return Response.json({ok:true})
+  await put('peek:',body.slot,20000);await tell(()=>({code,bits:{gaze:{[side]:body.slot}}}));return Response.json({ok:true})
  }
  if(action==='emote'){
   const {kind,arg=0,aim}=body
   if(!a||a.end)return error('Not now')
   // Where the lasers look: the number of a square.
-  if(Number.isInteger(aim)&&aim>=0&&aim<136){await put('aim:',aim,3000);return Response.json({ok:true})}
+  if(Number.isInteger(aim)&&aim>=0&&aim<136){await put('aim:',aim,3000);await tell(()=>({code,bits:{aim:{[side]:aim}}}));return Response.json({ok:true})}
   if(!Number.isInteger(kind)||kind<1||kind>=EMOTES.length||!Number.isInteger(arg)||arg<0||arg>135)return error('Unknown emote')
   if(kind>1&&!parse(await sql('select data from lockers where player=?',id).first('data')).own.includes('emote:'+EMOTES[kind]))return error('You do not own that')
   if(now<Number(await sql('select expires from limits where bucket=?','emote:'+code+':'+side).first('expires')||0)+22500)return error('Not now')
-  await put('emote:',Math.floor(now/1000)%20000*1e5+kind*1000+arg,7000);return Response.json({ok:true})
+  const mood=Math.floor(now/1000)%20000*1e5+kind*1000+arg;await put('emote:',mood,7000);await tell(()=>({code,bits:{mood:{[side]:mood}}}));return Response.json({ok:true})
  }
  // The same three again. Everybody moves one chair along.
  if(action==='rematch'){
@@ -147,7 +150,8 @@ export async function serve(db,req){
   for(const c in prize)if(prize[c])await sql('insert into lockers(player,brooks) values(?,?) on conflict(player) do update set brooks=lockers.brooks+excluded.brooks',s.ids[c],prize[c]).run()
   if(a?.end&&!over)for(const c of SIDES)if(s.ids[c]&&s.ids[c]!=='bot'){const {man,...d}=s.deeds?.[c]||{},win=won(c),long=a.ply>=10;await reward(db,s.ids[c],{...d,play:+long,win:+(win&&long),pawn:+(win&&long&&man==='p'&&a.last?.color===c&&a.out.some(o=>o.why==='mate'&&o.by===c)),rich:+((a.coins?.[c]||0)>=100)})}
  }
- const others={gaze:{},mood:{},aim:{}}
+ if(changed)await tell(c=>whole(face(s,c,code,{ver:row.rev+1})))
+ const others={gaze:{},mood:{},aim:{},ver:row.rev+(changed?1:0),wire:await wire(after,code,side,id)}
  if(a&&!a.end){
   const seats=SIDES.filter(c=>c!==side),names=seats.flatMap(c=>['peek:','emote:','aim:'].map(k=>k+code+':'+c))
   const rows=await sql('select bucket,attempts from limits where bucket in ('+names.map(()=>'?').join()+') and expires>?',...names,now).all(),get=k=>{const v=rows.find(r=>r.bucket===k)?.attempts;return v==null?undefined:Number(v)}
