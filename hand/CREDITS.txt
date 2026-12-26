@@ -1,0 +1,4 @@
+Hand model: "Hand" by dagtholander
+https://sketchfab.com/3d-models/hand-94b9ea65c31b421ba6e0daf7479f5013
+Licensed under CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+Changed: made smaller, a longer arm and bones added, folds lit into the colours.

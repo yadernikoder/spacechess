@@ -475,3 +475,4 @@ main.home{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;wi
 .lite .aurora:before,.lite .aurora:after,.lite .stars i,.lite .skyAurora *{animation:none!important}.lite .aurora i{display:none}.lite *,.lite *:before,.lite *:after{backdrop-filter:none!important}
 .lite .aBoard .aReady,.lite .aBoard .aFrom{box-shadow:inset 0 0 0 3px var(--glow)}.lite .aBoard .aReady span,.lite .doom .cFace,.lite .mate .cFace,.lite .mate .cReverse,.lite .veil,.lite .dealer,.lite .crate{animation:none!important}
 @media(max-width:560px){.arcTop{gap:6px}.arcTop a{font-size:0;padding:8px 10px 8px 0}.arcTop a:first-letter{font-size:22px}.aTools{gap:4px}.aTools button{font-size:0;gap:0;padding:0;width:36px;height:36px;justify-content:center}.aTools button svg{width:17px;height:17px}.aTools button:not(:has(svg)){font-size:13px;width:auto;padding:0 9px}}
+.credit{display:block;margin-top:22px;opacity:.6;font-size:13px}.credit a{color:inherit}

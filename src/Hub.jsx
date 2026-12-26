@@ -105,6 +105,6 @@ export default function Hub({tab:first='profile',send,bank,self,save,locker,game
  return createPortal(<div className="locker hub" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Settings"><Inks/><div className="lockerIn"><header><h2>Settings</h2><button className="tomeClose" aria-label="Close" onClick={close}><X/></button></header>
   <nav>{[['profile','Profile'],['matches','Matches'],['style','Style'],['sound','Sound'],['game','Game']].map(([k,n])=><button key={k} aria-pressed={tab===k} onClick={()=>turn(k)}>{n}</button>)}</nav>
   {tab==='profile'&&(data?<EditProfile data={data} save={store}/>:<p className="wait">{error||'…'}</p>)}
-  {tab==='matches'&&<Matches send={send} visit={visit}/>}{tab==='style'&&<Style bank={bank} locker={locker}/>}{tab==='sound'&&<div className="hubPlain">{sound}<Volumes/></div>}{tab==='game'&&<div className="hubPlain">{game}</div>}</div>
+  {tab==='matches'&&<Matches send={send} visit={visit}/>}{tab==='style'&&<Style bank={bank} locker={locker}/>}{tab==='sound'&&<div className="hubPlain">{sound}<Volumes/></div>}{tab==='game'&&<div className="hubPlain">{game}<small className="credit"><a href="https://sketchfab.com/3d-models/hand-94b9ea65c31b421ba6e0daf7479f5013" target="_blank" rel="noreferrer" translate="no">3D hand by dagtholander</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" translate="no">CC BY 4.0</a></small></div>}</div>
   {guest&&<Visit load={()=>send({action:'card',...guest})} close={()=>visit(null)}/>}</div>,document.body)
 }

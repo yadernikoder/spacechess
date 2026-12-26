@@ -1,4 +1,5 @@
 import {lite,sharp} from './lite'
+import {blend3,draw3,real,spot as spot3,whenReal} from './hand3'
 import {useLayoutEffect,useRef} from 'react'
 import {calm} from './spells'
 import {GLOVES} from './looks'
@@ -28,6 +29,27 @@ export const poses={
  snapped:palmed([[56,-114],[44,-168],[12,-184],[-20,-160]],[[34,-112],[2,-146],[-14,-104],[-14,-48]],[[8,-108],[-30,-136],[-42,-98],[-33,-38]],[[-14,-108],[-58,-134],[-70,-102],[-62,-58]],[[16,-36],[36,-88],[60,-138],[84,-196]]),
  snap:palmed([[56,-114],[42,-170],[10,-187],[-22,-164]],[[34,-112],[1,-150],[-14,-110],[-15,-56]],[[8,-108],[-30,-138],[-42,-100],[-32,-42]],[[-14,-108],[-58,-135],[-70,-104],[-62,-62]],[[16,-36],[31,-88],[50,-140],[66,-202]])
 }
+// The same poses for the real hand: how it is held, how every finger is bent, and where it takes hold of things.
+const deep=Object.fromEntries(Object.entries({
+ open:[[0,16,0],[[8,14,8,3],[9,14,8,0],[11,15,8,-2],[14,16,10,-5]],[0,0,-8,12,12],'pinch'],
+ pinch:[[-6,46,0],[[56,44,20,0],[44,50,24,0],[34,46,22,0],[26,40,20,0]],[-30,-3,-40,0,1],'pinch'],
+ coin:[[-6,44,0],[[70,72,40,0],[80,84,48,0],[84,90,52,0],[86,92,54,0]],[-8,-9,-12,51,41],[-66,-84]],
+ flick:[[-6,44,0],[[66,70,40,0],[80,84,48,0],[84,90,52,0],[86,92,54,0]],[-25,-15,-28,0,0],[-66,-84]],
+ press:[[-4,40,0],[[14,14,8,4],[54,50,24,0],[70,80,45,0],[78,86,50,0]],[-25,-5,-40,22,14],'pinch'],
+ point:[[0,20,0],[[2,6,4,0],[82,95,58,0],[84,95,58,0],[84,95,58,0]],[-20,-20,-18,35,45],'index'],
+ rest:[[-10,24,0],[[22,26,14,2],[26,30,16,0],[30,32,18,-2],[34,34,20,-5]],[12,10,-14,16,16],'palm'],
+ fist:[[-14,18,0],[[80,95,55,0],[82,95,58,0],[84,95,58,0],[84,95,58,0]],[-20,-20,-18,35,45],'palm'],
+ chin:[[0,30,0],[[12,12,6,4],[82,95,58,0],[84,95,58,0],[84,95,58,0]],[-10,-10,10,0,0],'pinch'],
+ thumb:[[0,24,0],[[80,95,55,0],[82,95,58,0],[84,95,58,0],[84,95,58,0]],[-35,-15,28,0,-8],[-60,-60]],
+ drum0:[[-8,22,0],[[52,18,8,2],[10,14,8,0],[12,14,8,-2],[14,16,10,-5]],[10,10,-8,14,14],'palm'],
+ drum1:[[-8,22,0],[[10,14,8,2],[52,18,8,0],[12,14,8,-2],[14,16,10,-5]],[10,10,-8,14,14],'palm'],
+ drum2:[[-8,22,0],[[10,14,8,2],[10,14,8,0],[52,18,8,-2],[14,16,10,-5]],[10,10,-8,14,14],'palm'],
+ drum3:[[-8,22,0],[[10,14,8,2],[10,14,8,0],[12,14,8,-2],[52,18,8,-5]],[10,10,-8,14,14],'palm'],
+ squeeze:[[-6,148,0],[[34,40,20,4],[48,48,24,0],[74,84,46,0],[80,88,50,0]],[-39,-18,-53,0,1],[-24,-112]],
+ tense:[[-6,148,0],[[30,36,18,4],[42,40,20,0],[74,84,46,0],[80,88,50,0]],[-38,-37,-50,0,0],[-24,-112]],
+ snapped:[[-6,148,0],[[32,38,20,4],[88,86,48,0],[78,86,48,0],[82,90,50,0]],[22,14,-30,6,4],[-24,-112]],
+ snap:[[-6,148,0],[[34,40,20,4],[84,80,42,0],[76,86,46,0],[82,90,50,0]],[16,8,-26,8,6],[-24,-112]]
+}).map(([n,[r,f,t,grip]])=>[n,{r,f,t,grip}]))
 const fingers=['pinky','ring','middle','index','thumb'],INK='#0a0418'
 const W=460,H=700,OX=250,OY=300
 const mix=(a,b,k)=>a+(b-a)*k
@@ -60,15 +82,22 @@ const back=new Path2D('M-46 -100Q-34 -113 -20 -112Q-10 -119 2 -114Q14 -117 23 -1
 const inner=new Path2D('M-31 108Q-28 44 -34 20Q-52 -14 -50 -60Q-50 -100 -28 -116Q16 -134 56 -132Q74 -124 68 -98Q54 -62 50 -24Q45 6 36 24Q30 50 32 108Z')
 const swipes=[new Path2D('M-66 -176Q-22 -246 72 -226Q0 -222 -50 -160Z'),new Path2D('M-76 -196Q-104 -120 -34 -44Q-74 -118 -50 -190Z')]
 const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),tone=(a,b,k)=>{const x=rgb(a),y=rgb(b);return `rgb(${x.map((v,i)=>Math.round(mix(v,y[i],k)))})`}
+const card2=(g,x,y)=>{g.save();g.translate(x,y);g.rotate(-.2);const card=new Path2D();card.roundRect(-46,-64,92,128,9);g.lineWidth=7;g.strokeStyle=INK;g.stroke(card);g.fillStyle='#7d1d39';g.fill(card);g.lineWidth=4;g.strokeStyle='#efcf9b';g.stroke(card);const moon=new Path2D();moon.arc(0,0,22,.6,5.300);moon.arc(9,-4,17,4.900,.9,true);g.fillStyle='#f3d5a4';g.fill(moon);g.restore()}
+const coin2=(g,x,y)=>{const ring=(ry,rx,h)=>{const q=new Path2D();q.ellipse(x,ry,rx,h,-.12,0,7);return q},c=ring(y-9,29,9.500),under=ring(y-4,29,9.500);g.lineWidth=5;g.strokeStyle=INK;g.stroke(under);g.stroke(c);g.fillStyle='#a86a0c';g.fill(under);g.fillStyle='#ffd866';g.fill(c);g.lineWidth=2;g.strokeStyle='#c98412';g.stroke(ring(y-9,20,5.800))}
+// The real hand, with whatever it holds.
+function paint3(g,p,prop,skin,turned){
+ g.clearRect(0,0,W,H)
+ if(prop==='card'){const [x,y]=spot3(p,'pinch');g.save();g.translate(OX,OY);card2(g,x-20,y-44);g.restore()}
+ draw3(g,p,skin,W,H,OX,OY,turned)
+ if(prop==='coin'){const [x,y]=spot3(p,'thumb');g.save();g.translate(OX,OY);coin2(g,x,y);g.restore()}
+}
 export function paint(g,p,prop,skin){
  const bare=!skin||skin==='bare'||!GLOVES[skin],[light,mid,shade,shiny,,,,trim]=GLOVES[bare?'':skin],edge=bare?'#7a3f2a':INK,rim=bare?2:3.500
  g.clearRect(0,0,W,H);g.save();g.translate(OX,OY);g.lineJoin=g.lineCap='round'
  const fill=(path,style)=>{g.fillStyle=style;g.fill(path)},line=(path,w,style=edge,alpha=1)=>{g.globalAlpha=alpha;g.lineWidth=w;g.strokeStyle=style;g.stroke(path);g.globalAlpha=1}
  const steps=lite()?3:6
  if(prop==='card'){
-  g.save();g.translate(p.grip[0]+2,p.grip[1]-22);g.rotate(-.2)
-  const card=new Path2D();card.roundRect(-46,-64,92,128,9);line(card,7,INK);fill(card,'#7d1d39');g.lineWidth=4;g.strokeStyle='#efcf9b';g.stroke(card)
-  const moon=new Path2D();moon.arc(0,0,22,.6,5.300);moon.arc(9,-4,17,4.900,.9,true);fill(moon,'#f3d5a4');g.restore()
+  card2(g,p.grip[0]+2,p.grip[1]-22)
  }
  // Roundness: the same shape again and again, thinner, brighter and nearer to the light.
  const round=(pts,rs)=>{for(let k=0;k<=steps;k++){const t=k/steps;fill(tube(new Path2D(),pts,rs,-t*rs[0]*.62,-t*3.400,-t*2.200),t<.55?tone(shade,mid,t/.55):tone(mid,light,(t-.55)/.45))}}
@@ -126,8 +155,7 @@ export function paint(g,p,prop,skin){
  for(const [f,k] of [['index',1],['middle',1.100],['ring',1],['pinky',.85]]){const [x,y]=p[f][0],h=g.createRadialGradient(x-3,y+7,1,x,y+9,15*k);h.addColorStop(0,bare?'#ffe9d6cc':shiny+'88');h.addColorStop(.5,bare?'#f4a98a44':light+'44');h.addColorStop(1,light+'00');g.fillStyle=h;g.fillRect(x-20,y-12,40,42);line(new Path2D(`M${x-7*k} ${y+15}Q${x} ${y+20} ${x+7*k} ${y+15}`),1.500,edge,.2)}
  g.restore();cuff()
  if(prop==='coin'){
-  const [x,y]=p.thumb[3],c=new Path2D();c.ellipse(x-4,y-15,29,9.500,-.12,0,7);const under=new Path2D();under.ellipse(x-4,y-10,29,9.500,-.12,0,7)
-  line(under,5,INK);line(c,5,INK);fill(under,'#a86a0c');fill(c,'#ffd866');const ring=new Path2D();ring.ellipse(x-4,y-15,20,5.800,-.12,0,7);line(ring,2,'#c98412')
+  coin2(g,p.thumb[3][0]-4,p.thumb[3][1]-6)
  }
  g.restore()
 }
@@ -137,7 +165,7 @@ export default function Hands({api,skins}){
  const wear=useRef(skins);wear.current=skins
  const near=useRef(),far=useRef()
  useLayoutEffect(()=>{
-  let frame=0
+  let frame=0;whenReal(()=>{})
   const make=(el,turned)=>{
    const g=el.getContext('2d'),dpr=sharp(2);el.width=W*dpr;el.height=H*dpr;g.scale(dpr,dpr)
    return {el,g,turned,acts:[],keys:[],spot:null}
@@ -175,10 +203,11 @@ export default function Hands({api,skins}){
    // A streak grows with the slip and is gone a moment later.
    shape.smear=b.sharp?k:a.sharp?1-(now-a.t)/130:0
    const size=Math.max(.42,Math.min(.78,innerHeight/1150,innerWidth/900))*(s.turned?.86:1),base=s.turned?Math.PI:0,face=q=>q.turn??base+(q.side==='left'?-Math.PI/2:q.side==='right'?Math.PI/2:0)+(q.rot??-.34),from=face(a),swing=Math.atan2(Math.sin(face(b)-from),Math.cos(face(b)-from)),turn=from+swing*k
-   const [gx,gy]=shape.grip,c=Math.cos(turn)*size,n=Math.sin(turn)*size
-   paint(s.g,shape,a.prop,wear.current?.[s.turned?'far':'near'])
+   const three=real(),P=deep[a.pose],Q=deep[b.pose],solid=three&&blend3(P,Q,k),hold=q=>typeof q.grip==='string'?spot3(solid,q.grip):q.grip,u=three&&hold(P),v=three&&hold(Q)
+   const [gx,gy]=three?[mix(u[0],v[0],k),mix(u[1],v[1],k)]:shape.grip,c=Math.cos(turn)*size,n=Math.sin(turn)*size
+   const skin=wear.current?.[s.turned?'far':'near'];if(three)paint3(s.g,solid,a.prop,skin,s.turned);else paint(s.g,shape,a.prop,skin)
    s.el.style.visibility='visible'
-   s.el.style.transform=`translate(${spot.x-(gx*c-gy*n)}px,${spot.y-(gx*n+gy*c)}px) rotate(${turn}rad) scale(${size*(turning?Math.max(.08,Math.abs(Math.cos(k*Math.PI))):1)},${size}) translate(${-OX}px,${-OY}px)`
+   s.el.style.transform=`translate(${spot.x-(gx*c-gy*n)}px,${spot.y-(gx*n+gy*c)}px) rotate(${turn}rad) scale(${size*(turning&&!three?Math.max(.08,Math.abs(Math.cos(k*Math.PI))):1)},${size}) translate(${-OX}px,${-OY}px)`
    return true
   }
   const tick=now=>{frame=0;const a=draw(seats.near,now),b=draw(seats.far,now);if(a||b)frame=requestAnimationFrame(tick)}
@@ -199,6 +228,6 @@ export default function Hands({api,skins}){
 // A small picture of a gesture, for buttons.
 export function Glove({name,turn=0,skin}){
  const ref=useRef()
- useLayoutEffect(()=>paint(ref.current.getContext('2d'),poses[name],null,skin),[name,skin])
+ useLayoutEffect(()=>{const g=ref.current.getContext('2d'),show=()=>real()?paint3(g,deep[name],null,skin,Math.abs(turn)>100):paint(g,poses[name],null,skin);if(!real())show();return whenReal(show)},[name,skin])
  return <span className="glove"><canvas ref={ref} width={W} height={H} style={{'--turn':turn+'deg'}}/></span>
 }
