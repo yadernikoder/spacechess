@@ -4,6 +4,7 @@ export const SKINS={
  glove:{ember:[0,'Ember'],moss:[0,'Moss'],frost:[1,'Frost'],shadow:[1,'Shadow'],bone:[2,'Bone'],gold:[3,'Midas']},
  piece:{jade:[0,'Jade'],clay:[0,'Clay'],candy:[1,'Candy'],ice:[1,'Glacier'],neon:[2,'Neon'],royal:[3,'Royal Gold']},
  take:{teleport:[0,'Teleport'],backflip:[1,'Backflip'],fling:[2,'Fling'],laser:[2,'Laser'],dropkick:[2,'Drop Kick'],sword:[3,'Slay']},
+ mate:{ko:[0,'K.O.'],blast:[0,'Explosion'],laser:[1,'Laser Eyes'],thunder:[2,'Thunder'],eat:[3,'Snack']},
  back:{emerald:[0,'Emerald'],ink:[0,'Ink'],sakura:[1,'Sakura'],sunset:[1,'Sunset'],galaxy:[2,'Galaxy'],leaf:[3,'Gold Leaf']},
  board:{mint:[0,'Mint'],sand:[0,'Sandstone'],ocean:[1,'Ocean'],rose:[1,'Rose Quartz'],lava:[2,'Lava'],star:[3,'Starlight']},
  sky:{crimson:[0,'Crimson Dusk'],lagoon:[0,'Lagoon'],aurora:[1,'Northern Lights'],desert:[1,'Desert Night'],nebula:[2,'Nebula'],void:[3,'Event Horizon']},

@@ -26,7 +26,7 @@ function Burst({scene,board,spot}){
  {grade==='Brilliant'&&<div className="offering"><Piece p={p}/></div>}</div></div>
 }
 // Rates every move with Stockfish and celebrates or mourns it, exactly like the classic game.
-export default function Memes({on,last,ply,fen,plain,end,lead,spot,stage,report}){
+export default function Memes({on,last,ply,fen,plain,end,lead,spot,stage,report,hold=0}){
  const [scene,play]=useState(null),worker=useRef(),before=useRef(fen),seen=useRef(ply),timers=useRef([]),now=useRef({}),ended=useRef(!!end)
  now.current={ply,spot,stage,report,end}
  const later=(ms,fn)=>timers.current.push(setTimeout(fn,ms))
@@ -84,7 +84,7 @@ export default function Memes({on,last,ply,fen,plain,end,lead,spot,stage,report}
   ended.current=true
   if(!/checkmate|eating/.test(end)||calm())return
   const winner=end.startsWith('White')?'w':'b'
-  setTimeout(()=>show({text:end.includes('eating')?'KING EATEN!':'CHECKMATE!',p:{type:last?.color===winner&&before.current?new Chess(before.current,{skipValidation:true}).get(last.exit||last.to)?.type||'q':'q',color:winner},color:'#ffdb89',tag:end,cls:'mate',full:true},'mate'),lead+1500)
+  setTimeout(()=>show({text:end.includes('eating')?'KING EATEN!':'CHECKMATE!',p:{type:last?.color===winner&&before.current?new Chess(before.current,{skipValidation:true}).get(last.exit||last.to)?.type||'q':'q',color:winner},color:'#ffdb89',tag:end,cls:'mate',full:true},'mate'),lead+1500+hold)
  },[end])
  useEffect(()=>{if(!scene)return;const t=setTimeout(()=>play(null),scene.cls==='mate'?6500:2150);return ()=>clearTimeout(t)},[scene])
  if(!scene)return null

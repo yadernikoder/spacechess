@@ -8,6 +8,7 @@ import {Piece,Ghost,Sky as Scenery} from './art'
 import {Table,TRAVEL,GATES,SLASH,ZAP,FIRE,extra} from './Table'
 import Auction,{Sold} from './Auction'
 import {emotesOwned,useWear,GLOVES,Inks,backVars,pieceVars,worn,Brook} from './looks'
+import Mates,{SHOW,showFor} from './mates'
 import Stunts,{BURN_TIME,EmoteArt,LASER,LAST,POINT,REST,SLAM,SNAPS,THINK,emoteName} from './Emotes'
 import {EMOTES} from './skins.mjs'
 import {say} from './lang'
@@ -511,11 +512,11 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
  const express=color=>kind=>{if(coolOf(color))return;if(kind===POINT){arm([]);pick('');aimAt(color)}else perform(color,kind)}
  useEffect(()=>{if(!pointing)return;const k=e=>{if(e.key==='Escape')aimAt(null)};addEventListener('keydown',k);return ()=>removeEventListener('keydown',k)},[pointing])
  useEffect(()=>{if(end)aimAt(null)},[end])
- const finished=useRef(!!end)
+ const finished=useRef(!!end),late=useRef(!!end),endWait=useRef(0)
  useEffect(()=>{
   if(!end||finished.current)return
   finished.current=true
-  if(!arc||room.solo)sfx('end',lead+900)
+  if(!arc||room.solo)sfx('end',lead+900+endWait.current)
   if(arc){bump('games');if(end.startsWith(names[room.side]+' wins'))bump('wins')}
  },[end])
  useEffect(()=>{
@@ -916,6 +917,16 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
  const picks=!end&&phase==='play'?position.law?.picks:null
  const loser=end&&/^(White|Black) wins/.test(end)?end.startsWith('White')?'b':'w':null
  const who=c=>room?.players?.[c]?.name||names[c]
+ // A checkmate ends the way the winner likes it.
+ const victor=loser?loser==='w'?'b':'w':null,finale=victor&&/checkmate|eating/.test(end)&&!late.current&&!calm()&&SHOW[skins[victor].mate]?skins[victor].mate:null,after=finale?showFor(finale):0,mater=useRef(),[felled,fell]=useState(null);endWait.current=after
+ useEffect(()=>{
+  if(!end){late.current=false;fell(null);return}
+  if(!finale)return
+  const eaten=end.includes('eating'),q=eaten?last?.victim||last?.exit||last?.to:board.board().flat().find(p=>p?.type==='k'&&p.color===loser)?.square,far=seat(victor)==='far'
+  if(!q)return
+  const t=setTimeout(()=>mater.current?.play({style:finale,piece:{type:'k',color:loser},at:()=>spot(q,.55),near:!far,pic:room?.players?.[victor]?.pic,head:'.aRival .aHead',gesture:m=>gesture(victor,m),hide:()=>{if(!eaten)fell(q)},quake:n=>flat?stage.current?.animate([0,-9,8,-6,4,0].map(x=>({translate:x*n+'px '+-x*n/2+'px'})),{duration:380}):table.current?.quake?.(n),shout:(text,at,tone)=>yell({key:++counter.current,text,at,tone})}),lead+TRAVEL+(last?.snipe?1150:320))
+  return ()=>clearTimeout(t)
+ },[finale,!end])
  const top=flipped?'w':'b',low=flipped?'b':'w'
  const hidden=veil&&(arc?veil.side===room.side:veil.side===side)&&!end
  const hush=c=>veil&&!hidden&&veil.side===c?veil.left:0
@@ -941,12 +952,12 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
  {(room||game).evaluation&&<div className="arcMeter" aria-label={'Material '+material}><div style={{width:(50+45*Math.tanh(material/6))+'%'}}/>{material!==0&&<b>{material>0?'+':''}{material}</b>}</div>}
  <Player visit={visiting(low)} name={who(low)} color={low} ms={clocks?.[low]} active={!end&&acting===low} twice={pair(low)} pic={room?.players?.[low]?.pic} blind={hidden} hush={hush(low)} mood={feelings[low]} feel={canFeel(low)?express(low):null} emotes={emotesOwned()} cool={coolOf(low)} {...purse(low)} lost={position.lost?.[low]}>{low===owner?<Bets bets={end?null:position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player></div>
  <div className="aStage" ref={stage}>
- {!flat&&<Table pointing={!!pointing} plank={plank} {...{board:scene,check:board.inCheck(),pits,gates:shownGates||undefined,armor:state.shell,bombs:end?undefined:state.bombs,flipped:turned,from:shownFrom,moves:shownMoves,last:last?.snipe?null:last,fakes:state.decoys?.join(),picks:picks?.join(),armor2:state.shell2,tap,hue,lead,loser,undone,fog,banned,owner,skins}} golden={state.shield} ice={state.frost} ghost={state.ghost?.square} api={table} lens={lens} glow={played.length?hues[played.at(-1)]:null} mask={veneer} active={!!slots.length||!!state.encore} disabled={locked&&!pointing} fallback={()=>view(true)}/>}
+ {!flat&&<Table pointing={!!pointing} plank={plank} {...{board:scene,check:board.inCheck(),pits,gates:shownGates||undefined,armor:state.shell,bombs:end?undefined:state.bombs,flipped:turned,from:shownFrom,moves:shownMoves,last:last?.snipe?null:last,fakes:state.decoys?.join(),picks:picks?.join(),armor2:state.shell2,tap,hue,lead,loser,gone:finale?felled||'':null,undone,fog,banned,owner,skins}} golden={state.shield} ice={state.frost} ghost={state.ghost?.square} api={table} lens={lens} glow={played.length?hues[played.at(-1)]:null} mask={veneer} active={!!slots.length||!!state.encore} disabled={locked&&!pointing} fallback={()=>view(true)}/>}
  <div className={'aBoard '+(flat?'flatBoard':'srBoard')+(spell!=null&&!aiming&&!reach?' spellBoard':'')}>
  {(turned?[...SQUARES].reverse():SQUARES).map((s,i)=>{
  const swapped=last?.swap&&last.from===s,flung=last?.back&&last.from===s,warped=last?.exit===s&&log.length>0,landing=(last?.to===s&&!last.back&&!last.exit||swapped||flung)&&log.length>0,direction=turned?-100:100,start=landing?s===last.from?last.to:last.from:''
  const travel=landing?{'--dx':direction*(start.charCodeAt(0)-s.charCodeAt(0))+'%','--dy':direction*(s[1]-start[1])+'%','--sx':Math.sign(direction*(start.charCodeAt(0)-s.charCodeAt(0))),'--sy':Math.sign(direction*(s[1]-start[1]))}:{}
- const real=scene.get(s),bomb=!end&&state.bombs?.find(b=>b.square===s),p=real&&{...real,type:figure(s,real.type)},target=shownMoves.some(m=>m.from===shownFrom&&m.to===s)
+ const real=scene.get(s),bomb=!end&&state.bombs?.find(b=>b.square===s),p=real&&s!==felled&&{...real,type:figure(s,real.type)},target=shownMoves.some(m=>m.from===shownFrom&&m.to===s)
  const ready=!locked&&!dreaming&&(slots.length>0||state.encore)&&!from&&moves.some(m=>m.from===s)
  return <button key={s} data-sq={s} tabIndex={flat||!locked?0:-1} aria-label={s+(p?' '+names[p.color]+' '+pieces[p.type]:'')} disabled={locked&&!pointing} onClick={()=>tap(s)}
  className={[(i+(i>>3))%2?'aDark':'',mark2?.includes(s)?'aLast':'',position.pits?.includes(s)?'aHole':'',gateAt(s),s===state.shell||s===state.shell2?'aArmor':'',state.decoys?.includes(s)?'aFake':'',picks?.includes(s)?'aPick':'',ready?'aReady':'',s===shownFrom?'aFrom'+(plan?' aPlan':''):'',plan?.to===s?'aPlan':'',target?'aTarget':'',real?.type==='k'&&real.color===state.shield?'aGold':'',s===state.frost?'aIced':'',s===state.ghost?.square?'aGhost':'',banned&&real?.type===banned&&real.color===owner?'aBanned':'',real?.type==='k'&&real.color===side&&board.inCheck()?'aCheck':''].join(' ')}>
@@ -956,7 +967,7 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
  })}</div>
  <Arrows stage={stage} at={squareAt} spot={spot} wipe={ply+!!end} cancel={()=>{if(!plan)return false;think(null);return true}}/>
  {promote&&<div className="aPromote" onClick={()=>ask(null)}>{promote.map(m=><button key={m.promotion} aria-label={pieces[m.promotion]} onClick={()=>{ask(null);commit(m)}}><Piece p={{type:m.promotion,color:side}}/></button>)}</div>}
- {end&&<div className="aEnd" role="status"><strong>{end.split(' by ')[0]}</strong>{room?.paid?.side===room?.side&&room?.paid?.n>0&&<em className="earned">+<Brook n={room.paid.n}/></em>}{end.includes(' by ')&&<span>{end.split(' by ')[1]}</span>}{arc?<>{!room.solo&&<Rematch mine={!!room.again?.includes(room.side)} theirs={room.again?.replace(room.side,'').length||0} busy={busy} ask={()=>send('rematch')}/>}{room.solo&&<button className="primary" onClick={()=>location.reload()}>Play again</button>}<a className="primary" href={location.pathname}>Leave</a></>:<button className="primary" onClick={()=>location.reload()}>Play again</button>}</div>}
+ {end&&<div className="aEnd" role="status" style={after?{animationDelay:lead+TRAVEL+500+after+'ms'}:null}><strong>{end.split(' by ')[0]}</strong>{room?.paid?.side===room?.side&&room?.paid?.n>0&&<em className="earned">+<Brook n={room.paid.n}/></em>}{end.includes(' by ')&&<span>{end.split(' by ')[1]}</span>}{arc?<>{!room.solo&&<Rematch mine={!!room.again?.includes(room.side)} theirs={room.again?.replace(room.side,'').length||0} busy={busy} ask={()=>send('rematch')}/>}{room.solo&&<button className="primary" onClick={()=>location.reload()}>Play again</button>}<a className="primary" href={location.pathname}>Leave</a></>:<button className="primary" onClick={()=>location.reload()}>Play again</button>}</div>}
  </div>
  <div className="aSide aTale"><h2 aria-live="polite">{title}</h2>
  {message&&<p role="status">{message}</p>}
@@ -986,8 +997,8 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
  {unveiling&&<Sold sold={raw.sold} seats={seating(owner)}/>}
  {stall&&stock.current&&stock.current.lot==null&&<Market key={stall.n} market={stock.current} ends={lastEnds.current} leaving={stall.leaving} busy={busy} buyer={buyer} choose={serve} buy={deal3} burn={burnWare} leave={leaveShop} spots={wares}
   seats={[owner,rival].map(c=>({color:c,name:who(c),mine:!arc||c===owner,coins:c===owner?position.coins:arc?position.foeCoins:raw.coins?.[c]||0,hand:c===owner?hand:arc?null:raw.hands[c].map(look),banned:!!under(c===owner?position.rule:arc?null:raw.rule?.[c],CHESS)}))}/>}
- <Guard quiet><Memes on={!!(room||game).ratings} last={last} ply={ply} fen={position.fen} plain={!pits&&!state.portal&&!state.shield&&!ctx.trapped} end={end} lead={lead+(last?.ids?.length?250:0)} spot={spot} stage={stage} report={(n,g)=>grade(v=>({...v,[n]:g}))}/></Guard>
- <Stunts api={stunts}/><Hands api={hands} skins={{near:skins[arc?room.side:owner].glove,far:skins[arc?(room.side==='w'?'b':'w'):owner].glove}}/>
+ <Guard quiet><Memes on={!!(room||game).ratings} last={last} ply={ply} fen={position.fen} plain={!pits&&!state.portal&&!state.shield&&!ctx.trapped} end={end} hold={after} lead={lead+(last?.ids?.length?250:0)} spot={spot} stage={stage} report={(n,g)=>grade(v=>({...v,[n]:g}))}/></Guard>
+ <Stunts api={stunts}/><Mates api={mater}/><Hands api={hands} skins={{near:skins[arc?room.side:owner].glove,far:skins[arc?(room.side==='w'?'b':'w'):owner].glove}}/>
  <canvas className="spells" ref={layer} aria-hidden="true"/>
  </div>
 }

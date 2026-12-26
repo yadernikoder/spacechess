@@ -27,6 +27,7 @@ import Fuse from './Fuse'
 import {Money,RuleTag,Coin as Bishoop} from './Rules'
 import Stunts,{BURN_TIME,EmoteArt,LASER,LAST,POINT,REST,SLAM,SNAPS,THINK,emoteName} from './Emotes'
 import {EMOTES} from './skins.mjs'
+import Mates,{SHOW,showFor} from './mates'
 import {deck,extensions,isSpell,loaded,partners,aimed,COIN,NOPE,PORTAL,YOINK,SABOTAGE,CASH,CHESS,under} from './cards.mjs'
 import {SIDES,ALL,xy,setup,moves as options,plain,canPlay,aims,usable,chooses,trapped} from './trio.mjs'
 const Sky=memo(Scenery),names={r:'Red',b:'Blue',g:'Green'},still=()=>{}
@@ -194,7 +195,10 @@ export default function Trio({code,start,send,profile,audio,toggleAudio,leave,ag
   const t=setTimeout(()=>{const p=spot(v.boom.square,.4);bang(boomN);sfx('blast');table.current?.wave?.();burst(p.x,p.y,'#ff8a3d',110,620);burst(p.x,p.y,'#ffe08a',60,420);ring(p.x,p.y,'#ff5a2c',p.size*4.2);yell({key:++counter.current,text:'BOOM!',at:p,tone:'nope'})},calm()?100:lead+760);return ()=>clearTimeout(t)
  },[boomN])
  useEffect(()=>{if(v.clear){voice(10);yell({key:++counter.current,text:'WAIT, WHAT?!',at:{x:innerWidth/2,y:innerHeight*.4},tone:'fake'})}},[v.clear])
- const lead=v.last?.ids?.length&&!calm()?FLY+500:0,seen=useRef(null),middle=()=>({x:innerWidth/2,y:innerHeight*.44,size:70})
+ // The king was eaten by a piece, so its owner gets to finish in his own style.
+ const mater=useRef(),finale=c=>{const m=v.last,w=m&&m.color!==c&&m.defender===c+'k'&&!calm()?room?.players?.[m.color]?.wear?.mate:null;return SHOW[w]?w:null}
+ const crown=(style,c,when)=>{const m=v.last,w=m.color,q=m.victim||m.exit||m.to;setTimeout(()=>mater.current?.play({style,piece:{type:'k',color:'w'},ink:`url(#dye-${c})`,at:()=>spot(q,.55),near:w===side,pic:room.players[w]?.pic??'0',head:`[data-foe="${w}"] .tHead`,gesture:g=>reach(w,g),hide:()=>{},quake:()=>flat?stage.current?.animate([0,-9,8,-6,4,0].map(x=>({translate:x+'px '+-x/2+'px'})),{duration:380}):table.current?.wave?.(),shout:(text,at,tone)=>yell({key:++counter.current,text,at,tone})}),when)}
+ const lead=v.last?.ids?.length&&!calm()?FLY+500:0,seen=useRef(null),endWait=v.end?.winner&&v.last?.color===v.end.winner&&v.last.defender?.[1]==='k'?showFor(finale(v.last.defender[0])):0,middle=()=>({x:innerWidth/2,y:innerHeight*.44,size:70})
  useLayoutEffect(()=>{
   if(!room?.v)return
   const was=seen.current;seen.current={last:v.last?.n||0,cast:v.cast?.n||0,out:v.out.length,end:!!v.end,turn:v.turn,stir:v.stir?.n||0}
@@ -229,8 +233,8 @@ export default function Trio({code,start,send,profile,audio,toggleAudio,leave,ag
    }
    if(!cast.bump)note(l=>[...l.slice(-20),{key:'c'+cast.n,color,ids:id<0?[]:[id],spell:id===-1&&cast.slot!=null?'Traded a card':cast.fizz?'Fake':cast.coin?(cast.coin==='heads'?'Two moves':'Turn skipped'):cast.foe?names[cast.foe]:cast.square||(id<0?'Hidden card':'')}])
   }
-  if(v.out.length>was.out)v.out.slice(was.out).forEach(o=>{const wait=(o.why==='king'?lead+560:0);setTimeout(()=>{sfx('blast');yell({key:++counter.current,text:names[o.side].toUpperCase()+' IS OUT!',at:middle(),tone:'small cash'});ring(innerWidth/2,innerHeight*.44,TINT[o.side],innerWidth*.4)},wait);note(l=>[...l.slice(-20),{key:'o'+o.n,color:o.side,ids:[],spell:o.why==='time'?'Out of time':o.why==='resign'?'Resigned':'King eaten'}])})
-  if(v.end&&!was.end)sfx('end',lead+1300)
+  if(v.out.length>was.out)v.out.slice(was.out).forEach(o=>{const style=finale(o.side),when=o.why==='king'?lead+560:0,wait=when+showFor(style);if(style)crown(style,o.side,when);setTimeout(()=>{sfx('blast');yell({key:++counter.current,text:names[o.side].toUpperCase()+' IS OUT!',at:middle(),tone:'small cash'});ring(innerWidth/2,innerHeight*.44,TINT[o.side],innerWidth*.4)},wait);note(l=>[...l.slice(-20),{key:'o'+o.n,color:o.side,ids:[],spell:o.why==='time'?'Out of time':o.why==='resign'?'Resigned':'King eaten'}])})
+  if(v.end&&!was.end)sfx('end',lead+1300+endWait)
   if(v.turn===side&&was.turn!==side&&!v.end)sfx('tick',lead+600,1.3)
   if(v.stir&&v.stir.n>(was.stir||0)&&v.stir.side!==side){const c=v.stir.side,from=document.querySelector(`[data-foe="${c}"] .foeDeck`),el=document.querySelector(`[data-foe="${c}"] .tBacks`);sfx(v.stir.slot==null?'coins':v.stir.slot===-1?'burn':'draw');if(from&&el&&!calm()&&v.stir.slot==null){const a=centre(from);reach(c,[{t:0,at:()=>a,pose:'pinch',prop:'card'},{t:460,at:()=>centre(el),pose:'pinch',prop:'card'},{t:600,at:()=>centre(el),pose:'open'}])}}
   if(v.last?.decoy&&v.last.n!==was.last)setTimeout(()=>{const p=spot(v.last.victim||v.last.to,.6);voice(10);yell({key:++counter.current,text:'FAKE!',at:p,tone:'fake'});burst(p.x,p.y,'#ffcf5a',50,320)},lead+(v.last.snipe?1150:560))
@@ -255,7 +259,7 @@ export default function Trio({code,start,send,profile,audio,toggleAudio,leave,ag
   <div className="tStage" ref={stage}>{ready&&<Zoom key={flat?'flat':'deep'} apply={(p,el)=>{if(flat)el.firstElementChild.style.transform=`translate(${p.x}px,${p.y}px) scale(${p.z})`;else{lens.current=p;table.current?.lens(p)}}}>{flat?<div className="tFlat"><Flat {...{v:shown,flip:flipped,picks,side,from:shownFrom,moves:shownMoves,ready:spots,tap}}/></div>:<TrioTable {...{v:shown,flip:flipped,picks,side,from:shownFrom,moves:shownMoves,ready:spots,lead,tap,hue,landed}} api={table} lens={lens} fallback={()=>view(true)}/>}</Zoom>}{ready&&<Arrows stage={stage} at={squareAt} spot={spot} wipe={v.ply+(v.end?1:0)} cancel={()=>{if(!plan)return false;think(null);return true}}/>}
    {!ready&&<div className="tWait">{SIDES.map(c=>{const p=room?.players?.[c];return <div key={c} style={{'--team':TINT[c]}} className={p?'in':''}><span>{p?<Portrait pic={p.pic}/>:<Man p={c+'k'}/>}</span><strong translate={p?'no':undefined}>{p?p.name:'Waiting…'}</strong>{p?.bot?<button disabled={busy} onClick={()=>ask('bot',{on:false})}><X/>Remove</button>:!p&&room&&!SIDES.some(k=>room.players[k]?.bot)&&<button disabled={busy} onClick={()=>ask('bot',{on:true})}><Bot/>Add bot</button>}</div>})}</div>}
    {promote&&<div className="aPromote" onClick={()=>ask2(null)}>{promote.map(m=><button key={m.promotion} onClick={()=>{ask2(null);commit(m)}} aria-label={m.promotion}><Man p={side+m.promotion}/></button>)}</div>}
-   {v.end&&<div className="aEnd" role="status"><strong style={v.end.winner?{color:TINT[v.end.winner]}:undefined}>{title}</strong>{room.paid>0&&<em className="earned">+<Brook n={room.paid}/></em>}<Rematch mine={!!room.again?.includes(side)} theirs={room.again?.filter(c=>c!==side).length||0} busy={busy} ask={()=>ask('rematch')}/><button className="primary" onClick={leave}>Leave</button></div>}</div>
+   {v.end&&<div className="aEnd" role="status" style={endWait?{animationDelay:lead+1100+endWait+'ms'}:null}><strong style={v.end.winner?{color:TINT[v.end.winner]}:undefined}>{title}</strong>{room.paid>0&&<em className="earned">+<Brook n={room.paid}/></em>}<Rematch mine={!!room.again?.includes(side)} theirs={room.again?.filter(c=>c!==side).length||0} busy={busy} ask={()=>ask('rematch')}/><button className="primary" onClick={leave}>Leave</button></div>}</div>
   <div className="tTale"><h2 aria-live="polite" style={{color:v.end||!ready?undefined:TINT[v.turn]}}>{title}</h2>{msg&&<p role="status">{msg}</p>}
    {!ready&&room&&<button className="primary" onClick={link}><Link2/>Copy invite link</button>}
    <ol>{log.slice(-5).reverse().map(m=><li key={m.key}><i className="tPip" style={{background:TINT[m.color]}}/><div>{m.ids.length>0&&<b>{m.ids.map((id,i)=><i key={i} style={{color:hues[id]}}>{i>0&&' + '}{deck[id][0]}</i>)}</b>}<span>{m.from?m.from+' → '+(m.exit||m.to):m.spell}</span></div></li>)}</ol></div>
@@ -278,5 +282,5 @@ export default function Trio({code,start,send,profile,audio,toggleAudio,leave,ag
   {v.peek?.card!=null&&v.peek.n===v.cast?.n&&<div className="tPeek" key={v.peek.n} aria-label={deck[v.peek.card][0]}><Face id={v.peek.card} color="w"/></div>}
   {shout&&<div className={'shout '+shout.tone} key={shout.key} style={{left:shout.at.x,top:shout.at.y}} aria-hidden="true">{shout.text}</div>}
   {reads&&<Book close={()=>read(false)}/>}
-  <Stunts api={stunts}/><Flyers api={flyers}/><Hands api={hands} skins={{near:room?.players?.[side]?.wear?.glove,far:room?.players?.[v.last?.color]?.wear?.glove}}/><canvas className="spells" ref={layer} aria-hidden="true"/></div>
+  <Stunts api={stunts}/><Mates api={mater}/><Flyers api={flyers}/><Hands api={hands} skins={{near:room?.players?.[side]?.wear?.glove,far:room?.players?.[v.last?.color]?.wear?.glove}}/><canvas className="spells" ref={layer} aria-hidden="true"/></div>
 }

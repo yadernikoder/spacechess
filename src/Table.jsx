@@ -84,7 +84,7 @@ export const extra=(last,style)=>last?.defender&&!last.back?style==='sword'?SLAS
 export const GATES={w:['#5cc8ff','#ffa03c'],b:['#7dff9b','#ff6fd8']}
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
-export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,plank,lens,fakes,picks,armor2}){
+export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,gone,plank,lens,fakes,picks,armor2}){
  const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true),iced=useRef(null)
  handler.current=s=>{if(!disabled)tap(s)}
  useEffect(()=>{
@@ -638,7 +638,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
  },[board,ghost,flipped])
  useEffect(()=>{
   const state=sceneRef.current
-  if(!state||!loser)return
+  if(!state||!loser||gone!=null)return
   const king=state.figures.children.find(f=>f.name===board.board().flat().find(p=>p?.type==='k'&&p.color===loser)?.square)
   if(!king)return
   const start=performance.now()+(calm()?0:lead+TRAVEL+250)
@@ -650,5 +650,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   })
   state.kick()
  },[loser])
+ // The king is taken over by a scene of its own.
+ useEffect(()=>{const state=sceneRef.current;if(!state||!gone)return;const king=state.figures.children.find(f=>f.name===gone);if(king){king.visible=false;state.kick()}},[gone,board])
  return <canvas className="arcCanvas" aria-label="3D chessboard" ref={ref}/>
 }

@@ -51,6 +51,30 @@ export function beam(len){
  }catch{}
 }
 let ac
+const noise=(len,shape)=>{const b=ac.createBuffer(1,Math.ceil(ac.sampleRate*len),ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=shape(i/ac.sampleRate,i);const s=ac.createBufferSource();s.buffer=b;return s}
+// Thunder: a dry crack, then a long roll that comes and goes.
+export function thunder(){
+ const v=loudness('cards');if(!on||!v)return
+ try{
+  ac??=new AudioContext();ac.resume()
+  const t=ac.currentTime,out=ac.createGain();out.gain.value=v;out.connect(ac.destination)
+  const crack=noise(.35,x=>(Math.random()*2-1)*Math.exp(-x*16)*(Math.random()<.35?1:.35)),high=ac.createBiquadFilter(),a=ac.createGain();high.type='highpass';high.frequency.value=900;a.gain.value=.7;crack.connect(high);high.connect(a);a.connect(out);crack.start(t)
+  let low=0;const roll=noise(3.2,x=>{low+=((Math.random()*2-1)-low)*.045;const swell=Math.exp(-x*1.15)*(.55+.45*Math.sin(x*9+Math.sin(x*23)*1.4));return low*swell*Math.min(1,x*30)}),deep=ac.createBiquadFilter(),b=ac.createGain();deep.type='lowpass';deep.frequency.setValueAtTime(900,t);deep.frequency.exponentialRampToValueAtTime(140,t+2.6);b.gain.value=5;roll.connect(deep);deep.connect(b);b.connect(out);roll.start(t+.03)
+  const boom=ac.createOscillator(),g=ac.createGain();boom.frequency.setValueAtTime(95,t);boom.frequency.exponentialRampToValueAtTime(34,t+.7);g.gain.setValueAtTime(.7,t);g.gain.exponentialRampToValueAtTime(.0001,t+.9);boom.connect(g);g.connect(out);boom.start(t);boom.stop(t+1)
+ }catch{}
+}
+// A bite: many tiny snaps close together, each one duller than the last. The fourth is a gulp.
+export function crunch(n=0){
+ const v=loudness('cards');if(!on||!v)return
+ try{
+  ac??=new AudioContext();ac.resume()
+  const t=ac.currentTime,out=ac.createGain();out.gain.value=v;out.connect(ac.destination)
+  if(n===3){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(320,t);o.frequency.exponentialRampToValueAtTime(90,t+.16);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.03);g.gain.exponentialRampToValueAtTime(.0001,t+.2);o.connect(g);g.connect(out);o.start(t);o.stop(t+.22);return}
+  const snaps=Array.from({length:17},(_,i)=>[Math.random()**1.4*.27,.4+Math.random()*.6]);snaps.push([0,1.2],[.012,1])
+  const s=noise(.36,x=>{let e=0;for(const [a,p] of snaps)if(x>=a)e+=p*Math.exp(-(x-a)*230);return (Math.random()*2-1)*e*.62}),f=ac.createBiquadFilter(),lift=ac.createBiquadFilter()
+  f.type='bandpass';f.frequency.setValueAtTime(3100-n*380,t);f.frequency.exponentialRampToValueAtTime(1300,t+.3);f.Q.value=.7;lift.type='peaking';lift.frequency.value=1700;lift.gain.value=9;s.connect(f);f.connect(lift);lift.connect(out);s.start(t)
+ }catch{}
+}
 // Short made-up noises for the emotes, so no extra files are needed.
 // These have a real recording by now.
 const real={3:'slam',4:'rewind',7:'ice',9:'poof',11:'blink',12:'hole',13:'clang',15:'tick',19:'bell',24:'slash',25:'slide'}
