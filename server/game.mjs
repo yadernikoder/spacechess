@@ -14,6 +14,13 @@ export async function handleGame(db,id,body){
  const wear=parse(await db.prepare('select data from lockers where player=?').bind(id).first('data')).wear
  return {name:name||'Knight',elo,wear,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
  }
+ // The same two again, on the same terms, with the colors changed round.
+ async function again(s){
+  const ms=s.ms||0,next=crypto.randomUUID().slice(0,8).toUpperCase(),begin=Date.now()+(s.arc?0:7000),clock=ms?{w:ms,b:ms,start:begin}:null,ids={w:s.ids.b,b:s.ids.w},players={w:s.players.b,b:s.players.w}
+  for(const c of ['w','b'])players[c]={...players[c],elo:await db.prepare('select elo from ratings where id=?').bind(ids[c]).first('elo')??1200}
+  await db.prepare('insert into games values(?,?,0)').bind(next,JSON.stringify({evaluation:s.evaluation,ratings:s.ratings,cheats:s.cheats,casual:s.casual,signed:true,ms,arc:s.arc?initial(!!ms,s.arc.open===true,s.arc.preget===true):null,w:ids.w,b:ids.b,ids,players,clock,begin,moves:[]})).run()
+  return next
+ }
  if(action==='create'){
  const ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
  const clock=ms?{w:ms,b:ms,start:0}:null
@@ -21,7 +28,7 @@ export async function handleGame(db,id,body){
  const flags={evaluation:body.evaluation===true||cheats===true,ratings:body.ratings===true||(body.ratings==null&&(cheats===true||casual===true))}
  const arc=body.arcana===true?initial(!!clock,body.open===true,body.preget===true):null
  const code=crypto.randomUUID().slice(0,8).toUpperCase()
- await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({...flags,arc,signed:true,w:key,clock,players,ids:{w:id},moves:[],cheats:cheats===true,casual:casual===true&&cheats!==true})).run()
+ await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({...flags,arc,ms,signed:true,w:key,clock,players,ids:{w:id},moves:[],cheats:cheats===true,casual:casual===true&&cheats!==true})).run()
  return Response.json({...flags,arc:arc?publicArc({arc,moves:[]},'w'):null,code,clock,players,side:'w',moves:[],ready:false,cheats:cheats===true,casual:casual===true&&cheats!==true})
  }
  if(!/^[A-F0-9]{8}$/.test(code))return error('Check your lobby code')
@@ -51,6 +58,10 @@ export async function handleGame(db,id,body){
  await put('emote:',Math.floor(at/1000)%20000*1e5+kind*1000+arg,7000)
  return Response.json({ok:true})
  }
+ if(action==='rematch'){
+ if(!s.end&&!s.over||!s.b||s.w===s.b)return error('Not now')
+ if(!s.next){s.again={...s.again,[side]:true};if(s.again.w&&s.again.b)s.next=await again(s);changed=true}
+ }
  const now=Date.now(),t=s.clock
  const waited=()=>s.arc?actor(s.arc):s.moves.length%2?'b':'w'
  let turn=waited(),elapsed=t?.start?Math.max(0,now-t.start):0
@@ -62,15 +73,25 @@ export async function handleGame(db,id,body){
  // The dealer is first come, first served, whoever's turn it is.
  const loose=!!s.arc&&action==='move'&&(body.buy!=null||body.burn!=null||body.out!=null||body.bid!=null||body.place!=null||body.reroll!=null),count=s.moves.length
  const timeout=t?.start&&elapsed>=t[turn]&&!s.end
- if(timeout||action==='move'||action==='resign'){
- if(!s.b||s.end||(!timeout&&!loose&&s.moves.length!==ply))return error('Game changed. Try again.')
+ // A draw needs both. Each may ask once a move, and an offer nobody answers is gone with the next move.
+ const agreed=action==='draw'&&body.yes===true&&!!s.draw&&s.draw!==side&&!s.end
+ if(action==='draw'&&!agreed&&!timeout){
+ if(!s.b||s.end||s.over)return error('Not now')
+ if(body.yes!==true)delete s.draw
+ else if(!s.draw){if(s.asked?.[side]===s.moves.length)return error('Not now');s.draw=side;s.asked={...s.asked,[side]:s.moves.length}}
+ changed=true
+ }
+ if(timeout||action==='move'||action==='resign'||agreed){
+ if(!s.b||s.end||(!timeout&&!loose&&!agreed&&s.moves.length!==ply))return error('Game changed. Try again.')
  const c=new Chess(),same=()=>s.moves.length===count&&(!s.arc||waited()===turn)
  if(!s.arc)for(const m of s.moves)c.move(m)
  if(c.isGameOver())return error('Game finished')
  if(t){t[turn]=Math.max(0,t[turn]-elapsed);if(!timeout&&!loose&&action==='move'&&now<t.start)return error('Wait for the countdown')}
  if(timeout)s.end=(turn==='w'?'Black':'White')+' wins on time'
  else if(action==='resign')s.end=(side==='w'?'Black':'White')+' wins by resignation'
+ else if(agreed)s.end='Draw by agreement'
  else{
+ if(s.draw&&s.draw!==side&&!loose)delete s.draw
  if(s.arc){
  const problem=playArc(s,side,body)
  if(problem)return error(problem)
@@ -83,7 +104,8 @@ export async function handleGame(db,id,body){
  if(t&&(s.end||!s.arc||!same()))t.start=s.end||c.isGameOver()?0:now
  if(t?.start&&s.arc&&action==='move'&&body.use!=null&&s.arc.cast?.id===COIN)t.start+=TOSS
  if(!s.arc&&(s.end||c.isGameOver())&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b){
- actual=s.end?(s.end.startsWith('White')?1:0):c.isCheckmate()?(c.turn()==='w'?0:1):0.5
+ actual=s.end?(s.end.startsWith('Draw')?.5:s.end.startsWith('White')?1:0):c.isCheckmate()?(c.turn()==='w'?0:1):0.5
+ s.over=true
  delta=Math.round(24*(actual-1/(1+10**((s.players.b.elo-s.players.w.elo)/400))))
  s.players.w.elo+=delta
  s.players.b.elo-=delta
@@ -108,5 +130,5 @@ export async function handleGame(db,id,body){
  const emote=s.arc?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('emote:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??0:undefined
  const aim=emote&&Math.floor(emote%1e5/1000)===5?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('aim:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??undefined:undefined
  const hidden=s.arc?.veil?.side===side&&!s.end
- return Response.json({gaze,emote,aim,code,side,clock:hidden?null:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid&&(s.paid.side?s.paid:{side,n:s.paid[side]})})
+ return Response.json({gaze,emote,aim,code,side,clock:hidden?null:t,now:Date.now(),begin:s.begin,players:s.players,cheats:s.cheats===true,casual:s.casual===true,evaluation:s.evaluation,ratings:s.ratings,arc:s.arc?publicArc(s,side):null,ready:!!s.b,draw:s.end?undefined:s.draw,again:s.again&&Object.keys(s.again).join(''),next:s.next,moves:s.arc?[]:s.moves,end:s.end,paid:s.paid&&(s.paid.side?s.paid:{side,n:s.paid[side]})})
 }

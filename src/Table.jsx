@@ -1,3 +1,4 @@
+import {onPace} from './pace'
 import {BOARDS} from './looks'
 import {useEffect,useRef} from 'react'
 import * as T from 'three'
@@ -75,14 +76,15 @@ export function sculpt(type,white,body,gold){
  return fuse(group)
 }
 const coords=s=>[s.charCodeAt(0)-100.5,4.5-Number(s[1])]
-export const TRAVEL=520,SLASH=620,ZAP=520,FIRE=140
+export let TRAVEL,SLASH,ZAP,FIRE
+onPace(k=>{TRAVEL=520*k;SLASH=620*k;ZAP=520*k;FIRE=140*k})
 // How long a capture takes beyond the slide itself.
 export const extra=(last,style)=>last?.defender&&!last.back?style==='sword'?SLASH:style==='laser'?ZAP:0:0
 // Each player's portals have colours of their own.
 export const GATES={w:['#5cc8ff','#ffa03c'],b:['#7dff9b','#ff6fd8']}
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
-export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,plank}){
+export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,plank,lens}){
  const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true),iced=useRef(null)
  handler.current=s=>{if(!disabled)tap(s)}
  useEffect(()=>{
@@ -165,11 +167,13 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   }
   state.kick=()=>{if(!state.frame)state.frame=requestAnimationFrame(tick)}
   live.current.color=new T.Color(0xd9a764)
+  // Looking closer is cutting a smaller window out of the same picture, so it stays sharp.
+  const focus=p=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;if(!p||p.z===1)camera.clearViewOffset();else{const x=p.x+(p.z-1)*canvas.offsetLeft,y=p.y+(p.z-1)*canvas.offsetTop;camera.setViewOffset(w,h,-x/p.z,-y/p.z,w/p.z,h/p.z)}state.kick()}
   const resize=new ResizeObserver(()=>{
    const w=canvas.clientWidth,h=canvas.clientHeight
    if(!w||!h)return
-   camera.aspect=w/h;camera.updateProjectionMatrix()
-   renderer.setSize(w,h,false);tick(performance.now())
+   camera.clearViewOffset();camera.aspect=w/h;camera.updateProjectionMatrix()
+   renderer.setSize(w,h,false);focus(lens?.current);tick(performance.now())
   })
   resize.observe(canvas)
   function at(x,y){
@@ -219,7 +223,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    const r=canvas.getBoundingClientRect(),v=new T.Vector3(m.position.x,m.position.y+.75,m.position.z).project(camera)
    return {x:r.left+(v.x+1)*r.width/2,y:r.top+(1-v.y)*r.height/2}
   }
-  api.current={quake,wave:punch,at,grip,locate:(s,h)=>{const p=locate(s,h);p.size=Math.abs(p.size);return p}}
+  api.current={lens:focus,quake,wave:punch,at,grip,locate:(s,h)=>{const p=locate(s,h);p.size=Math.abs(p.size);return p}}
   const click=e=>{const s=at(e.clientX,e.clientY);if(s)handler.current(s)}
   const hover=e=>{
    const s=e.type==='pointermove'?at(e.clientX,e.clientY):null

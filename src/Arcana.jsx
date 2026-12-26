@@ -1,3 +1,4 @@
+import {onPace} from './pace'
 import {initial,playArc,publicArc,expire,actor,mayRoll} from '../server/arcana.mjs'
 import {format,Face as Portrait} from './round'
 import {memo,useState,useMemo,useEffect,useLayoutEffect,useRef} from 'react'
@@ -17,6 +18,8 @@ import Cast,{FLY,GLIDE} from './Cast'
 import Drawn,{pullFrom} from './Drawn'
 import Book from './Book'
 import Guard from './Guard'
+import {Arrows,DrawButton,DrawOffer,Lost,Rematch,Speed,useCall,useKeys} from './comfort'
+import {useZoom} from './Zoom'
 import Stats from './Stats'
 import Decree from './Decree'
 import {Money,RuleTag,Bomb,Coin as Bishoop} from './Rules'
@@ -36,7 +39,9 @@ import {FLIP,REBORN,under,payOf,partners,TWINS,loaded,deck,options,extensions,ca
 const Sky=memo(Scenery)
 const names={w:'White',b:'Black',r:'rook',n:'knight',p:'pawn',q:'queen',k:'king'}
 const pieces={...names,b:'bishop'}
-const STAGGER=170,REACH=210,still=()=>{}
+let STAGGER,REACH
+onPace(k=>{STAGGER=170*k;REACH=210*k})
+const still=()=>{}
 const centre=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
 
 export function Held({mate,card,index,count,color,order,disabled,discard,marked,alert,trade,wait,fresh,origin,carry,spied,choose,drag,read,turn,look}){
@@ -106,12 +111,12 @@ function Rival({glove,reading,count,gaze,pic,color,thinking,mood,hand,grab,tint,
    onContextMenu={e=>{e.preventDefault();sfx('flip',0,.85);approach(slot);flip(v=>v===slot?null:slot)}}><div className="cFlip"><Face id={id} color={color}/><Reverse id={id} color={color}/></div></button>
  }):Array.from({length:count||0},(_,i)=>{const slot=count-1-i,known=shown?.slot===slot,bare=known&&shown.stay;return <div key={slot} data-slot={slot} onClick={()=>grab?.(slot)} className={(i===at?'up':'')+(bare?' bare':known?' known':'')} style={{'--t':(middle-i)*4+'deg','--d':-((i-middle)**2)*2+'px'}}>{known?<div className="cFlip"><Face id={shown.id} color={color}/><Reverse id={shown.id} color={color}/></div>:<Back/>}</div>})}</div><div className={'foeDeck'+(digs?' up':'')} onPointerEnter={e=>{if(e.pointerType==='mouse')flick(2)}}><Back/><Back/><Back/></div></div>
 }
-function Player({visit,name,color,ms,active,pic,mood,feel,emotes,cool,blind,hush,twice,coins,rule,children}){
+function Player({visit,name,color,ms,active,pic,mood,feel,emotes,cool,blind,hush,twice,coins,rule,lost,children}){
  const [open,toggle]=useState(false),face=pic!=null?<Portrait pic={pic}/>:<Piece p={{type:'k',color}}/>
  const look='aSeal'+(mood?' feel'+mood.kind:'')
  return <div className={'aPlayer'+(active?' on':'')}>{feel?<button key={mood?.n} className={look} aria-label="Emotes" aria-expanded={open} onClick={()=>toggle(!open)}>{face}{cool>0&&<svg className="cooling" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" pathLength="1" style={{animationDuration:REST+'ms',animationDelay:cool-REST+'ms'}} key={mood?.n}/></svg>}</button>:<div className={look}>{face}</div>}
  {open&&<div className="aMoods">{(emotes||['point']).map(id=><button key={id} aria-label={emoteName[id]} disabled={cool>0} onClick={()=>{toggle(false);feel(EMOTES.indexOf(id))}}><EmoteArt id={id}/></button>)}</div>}
- <div className="aName">{visit?<button className="aWho" translate="no" onClick={visit}>{name}</button>:<strong>{name}</strong>}{coins!=null&&<Money n={coins}/>}{rule&&<RuleTag rule={rule}/>}{twice>0&&<span className="aTwice" aria-label={twice+' moves left'}>{Array.from({length:twice},(_,i)=><i key={i}/>)}</span>}{hush>0&&<span className="aHush" aria-label={'Clock hidden for '+hush+' moves'}>⏳ {hush}</span>}</div>
+ <div className="aName">{visit?<button className="aWho" translate="no" onClick={visit}>{name}</button>:<strong>{name}</strong>}{coins!=null&&<Money n={coins}/>}{rule&&<RuleTag rule={rule}/>}{twice>0&&<span className="aTwice" aria-label={twice+' moves left'}>{Array.from({length:twice},(_,i)=><i key={i}/>)}</span>}{hush>0&&<span className="aHush" aria-label={'Clock hidden for '+hush+' moves'}>⏳ {hush}</span>}<Lost men={lost} color={color}/></div>
  {blind?<span className="veil" aria-label="Clock hidden">?:??</span>:<span className={ms!=null&&ms<=10000?'low':''}>{format(ms)}</span>}{children}</div>
 }
 export default function Arcana({profileOf,room,busy,message,send,invite,clocks,audio,toggleAudio,peek,emote}){
@@ -217,7 +222,7 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
  const spot=(s,h=0)=>{
   const el=document.querySelector(`.flatBoard [data-sq=${s}]`)
   if(!el)return table.current?.locate(s,h)||{x:innerWidth/2,y:innerHeight/2,size:60}
-  return {...centre(el),size:el.offsetWidth}
+  return {...centre(el),size:el.getBoundingClientRect().width}
  }
  const theirs=i=>{
   const c=document.querySelectorAll('.aBacks>*'),el=c[Math.min(c.length-1,i+(c.length>>1))]
@@ -504,7 +509,7 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
   if(arc){bump('games');if(end.startsWith(names[room.side]+' wins'))bump('wins')}
  },[end])
  useEffect(()=>{
-  const key=e=>{if(e.key==='Escape'){arm([]);pick('');ask(null);mark(null)}}
+  const key=e=>{if(e.key==='Escape'){latest.current.think?.(null);arm([]);pick('');ask(null);mark(null)}}
   addEventListener('keydown',key)
   return ()=>removeEventListener('keydown',key)
  },[])
@@ -560,6 +565,7 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
   ring(p.x,p.y,hue,p.size*1.2,0,.6);burst(p.x,p.y,hue,14,170)
  }
  function tap(s){
+  if(dreaming&&!pointing)return dream(s)
   if(pointing){const c=pointing;aimAt(null);perform(c,POINT,SQUARES.indexOf(s));return}
   if(linking)return from?s===from?pick(''):moves.some(m=>m.to===s)&&release([from,s]):moves.some(m=>m.from===s)&&select(s)
   if(aiming)return moves.some(m=>m.from===s)&&release(s)
@@ -572,6 +578,22 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
  const deal=position.offer&&!end&&!tossing&&!risen&&phase!=='wait'?position.offer:null
  // On one shared device the seats have already turned, so the player who just moved rerolls from the far side.
  const rival=owner==='w'?'b':'w',across=!arc&&!!raw.preget&&!raw.burner
+ // A move thought of while the enemy is still thinking. It is played the moment his turn is over, if it still can be.
+ const [plan,think]=useState(null),dreaming=!!arc&&room.ready&&!end&&!tossing&&!raw.market&&!risen&&mover!==room.side&&!busy
+ useEffect(()=>{
+  if(!plan||dreaming||busy)return
+  if(end||deal||risen||raw.market||phase!=='play'){if(!tossing)think(null);return}
+  const m=plan.to&&options(board,null,ctx).filter(m=>m.from===plan.from&&m.to===plan.to),go=m&&(m.find(m=>m.promotion==='q')||m[0])
+  if(!go){think(null);return}
+  const t=setTimeout(()=>{think(null);commit(go)},calm()?0:260);return ()=>clearTimeout(t)
+ },[plan,dreaming,phase,ply,castN,!!deal])
+ function dream(s){
+  const p=board.get(s)
+  if(p?.color===room.side&&plan?.from!==s){sfx('flip',0,1.2);think({from:s});return}
+  if(plan&&!plan.to&&s!==plan.from){sfx('tick',0,1.3);think({...plan,to:s})}else think(null)
+ }
+ const shownFrom=plan?plan.from:from,shownMoves=plan?plan.to?[plan]:[]:moves
+ useCall(!!arc&&room.ready&&!end&&!busy&&(mover===room.side||!!raw.market)&&!room.solo)
  const canTrade=!deal&&!risen&&!raw.market&&!end&&!tossing&&!busy&&(across?mayRoll(raw,rival)&&enemyHand?.length>0&&position.foeCoins>=position.price:(!arc||room.ready)&&position.rolls&&hand.length>0&&position.coins>=position.price)
  function answer(yes){
   if(yes){
@@ -788,7 +810,12 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
   if(order<0){const p=held(i);burst(p.x,p.y-30,hues[hand[i]],18,230)}
   arm(order>=0?slots.slice(0,order):[...slots,i])
  }
- Object.assign(latest.current,{moves,choose,select,tap,slots,release,spell,reach,aiming})
+ const usable=i=>i<hand.length&&!end&&!reads&&!stats&&!mixer&&!decree&&!risen&&(hand[i]===NOPE&&nopeReady||!(busy||deal||phase==='wait'||phase==='play'&&slots.indexOf(i)<0&&!available.includes(i)))
+ useKeys({card:i=>{if(usable(i))choose(i)},roll:()=>{if(canTrade&&!reads&&!stats)payRoll()}})
+ const lens=useRef()
+ useZoom(stage,(p,el)=>{lens.current=p;const b=el.querySelector('.flatBoard');if(b){b.style.transformOrigin='0 0';b.style.transform=p.z===1?'':`translate(${p.x+(p.z-1)*b.offsetLeft}px,${p.y+(p.z-1)*b.offsetTop}px) scale(${p.z})`}else table.current?.lens(p)},flat)
+ const squareAt=(x,y)=>flat?document.elementFromPoint(x,y)?.closest('[data-sq]')?.dataset.sq:table.current?.at(x,y)
+ Object.assign(latest.current,{think,moves,choose,select,tap,slots,release,spell,reach,aiming})
  // A card can also be dragged straight onto a piece.
  function turn(uid){
   const stamp=performance.now()
@@ -867,7 +894,7 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
   return ()=>clearInterval(t)
  },[game])
  const veneer=played.length?last?.mask||deck[played.at(-1)][2]:null,mark2=last&&[last.from,last.to,last.exit]
- const locked=busy||!!deal||phase!=='play'||!!end||!!promote||!!risen||unveiling
+ const locked=!dreaming&&(busy||!!deal||phase!=='play'||!!end||!!promote||!!risen||unveiling)
  const flipped=arc?room.side==='b':false,turned=flipped!==(!end&&!!under(position.rule,FLIP))
  const title=end||(raw.market?raw.market.lot!=null?'Auction':'Black market':null)||(arc&&!room.ready?'Lobby '+room.code:names[acting]+(tossing?' flips a coin':raw.burner?' has a full hand':mine&&ctx.trapped?' is trapped':board.inCheck()?' in check':' to move'))
  const loser=end&&/^(White|Black) wins/.test(end)?end.startsWith('White')?'b':'w':null
@@ -890,28 +917,29 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
  <button aria-label={flat?'3D view':'2D view'} onClick={()=>{localStorage.arcView=flat?'3d':'flat';view(!flat)}}>{flat?<Box/>:<Grid3x3/>}{flat?'3D':'2D'}</button>
  <button aria-label="Books" onClick={()=>read(true)}><BookOpen/></button>
  <button aria-label="Card stats" onClick={()=>openStats(true)}><ChartColumn/></button>
- {arc?room.ready&&!end&&<button disabled={busy} onClick={()=>confirm('Resign this game?')&&send('resign')}>Resign</button>:<button onClick={()=>{if(confirm('Restart this match?'))location.reload()}}>Restart</button>}</span>{mixer&&<div className="mixer"><Volumes/></div>}</div>{guest&&<Visit load={()=>profileOf(guest)} close={()=>meet(null)}/>}
+ {arc?room.ready&&!end&&<>{!room.solo&&<DrawButton offered={room.draw===room.side} busy={busy} ask={()=>send('draw',{yes:true})}/>}<button disabled={busy} onClick={()=>confirm('Resign this game?')&&send('resign')}>Resign</button></>:<button onClick={()=>{if(confirm('Restart this match?'))location.reload()}}>Restart</button>}</span>{mixer&&<div className="mixer"><Volumes/><Speed/></div>}</div>{arc&&!end&&room.draw&&room.draw!==room.side&&<DrawOffer name={who(room.draw)} busy={busy} answer={yes=>send('draw',{yes})}/>}{guest&&<Visit load={()=>profileOf(guest)} close={()=>meet(null)}/>}
  {(!arc||room.ready)&&<Rival glove={skins[arc?top:owner==='w'?'b':'w'].glove} skin={backVars(skins[arc?top:owner==='w'?'b':'w'].back)} due={due&&!end&&mover!==owner?due:null} held={gaze>=10&&gaze<20} reading={gaze>=20&&gaze<DECK&&!end?gaze:0} shown={known||position.leak&&{...position.leak,stay:true}} grab={reach&&!locked?release:null} tint={hue} hand={enemyHand} count={rivalCount} gaze={gaze} pic={room?.players?.[top]?.pic} color={arc?top:owner==='w'?'b':'w'} thinking={arc&&!end&&acting===top} mood={feelings[arc?top:owner==='w'?'b':'w']}/>}
  <div className="arcLayout">
- <div className="aSide"><Player visit={visiting(top)} name={who(top)} color={top} ms={clocks?.[top]} active={!end&&acting===top} twice={pair(top)} pic={room?.players?.[top]?.pic} blind={hidden} hush={hush(top)} mood={feelings[top]} feel={canFeel(top)?express(top):null} emotes={emotesOwned()} cool={coolOf(top)} {...purse(top)}>{top===owner?<Bets bets={position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player>
+ <div className="aSide"><Player visit={visiting(top)} name={who(top)} color={top} ms={clocks?.[top]} active={!end&&acting===top} twice={pair(top)} pic={room?.players?.[top]?.pic} blind={hidden} hush={hush(top)} mood={feelings[top]} feel={canFeel(top)?express(top):null} emotes={emotesOwned()} cool={coolOf(top)} {...purse(top)} lost={position.lost?.[top]}>{top===owner?<Bets bets={position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player>
  {(room||game).evaluation&&<div className="arcMeter" aria-label={'Material '+material}><div style={{width:(50+45*Math.tanh(material/6))+'%'}}/>{material!==0&&<b>{material>0?'+':''}{material}</b>}</div>}
- <Player visit={visiting(low)} name={who(low)} color={low} ms={clocks?.[low]} active={!end&&acting===low} twice={pair(low)} pic={room?.players?.[low]?.pic} blind={hidden} hush={hush(low)} mood={feelings[low]} feel={canFeel(low)?express(low):null} emotes={emotesOwned()} cool={coolOf(low)} {...purse(low)}>{low===owner?<Bets bets={end?null:position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player></div>
+ <Player visit={visiting(low)} name={who(low)} color={low} ms={clocks?.[low]} active={!end&&acting===low} twice={pair(low)} pic={room?.players?.[low]?.pic} blind={hidden} hush={hush(low)} mood={feelings[low]} feel={canFeel(low)?express(low):null} emotes={emotesOwned()} cool={coolOf(low)} {...purse(low)} lost={position.lost?.[low]}>{low===owner?<Bets bets={end?null:position.bets} coins={position.coins} ready={canBet} place={wager}/>:position.foeBet&&!end?<Slip bet={position.foeBet}/>:null}</Player></div>
  <div className="aStage" ref={stage}>
- {!flat&&<Table pointing={!!pointing} plank={plank} {...{board:scene,check:board.inCheck(),pits,gates:shownGates||undefined,armor:state.shell,bombs:end?undefined:state.bombs,flipped:turned,from,moves,last,tap,hue,lead,loser,undone,fog,banned,owner,skins}} golden={state.shield} ice={state.frost} ghost={state.ghost?.square} api={table} glow={played.length?hues[played.at(-1)]:null} mask={veneer} active={!!slots.length||!!state.encore} disabled={locked&&!pointing} fallback={()=>view(true)}/>}
+ {!flat&&<Table pointing={!!pointing} plank={plank} {...{board:scene,check:board.inCheck(),pits,gates:shownGates||undefined,armor:state.shell,bombs:end?undefined:state.bombs,flipped:turned,from:shownFrom,moves:shownMoves,last,tap,hue,lead,loser,undone,fog,banned,owner,skins}} golden={state.shield} ice={state.frost} ghost={state.ghost?.square} api={table} lens={lens} glow={played.length?hues[played.at(-1)]:null} mask={veneer} active={!!slots.length||!!state.encore} disabled={locked&&!pointing} fallback={()=>view(true)}/>}
  <div className={'aBoard '+(flat?'flatBoard':'srBoard')+(spell!=null&&!aiming&&!reach?' spellBoard':'')}>
  {(turned?[...SQUARES].reverse():SQUARES).map((s,i)=>{
  const swapped=last?.swap&&last.from===s,flung=last?.back&&last.from===s,warped=last?.exit===s&&log.length>0,landing=(last?.to===s&&!last.back&&!last.exit||swapped||flung)&&log.length>0,direction=turned?-100:100,start=landing?s===last.from?last.to:last.from:''
  const travel=landing?{'--dx':direction*(start.charCodeAt(0)-s.charCodeAt(0))+'%','--dy':direction*(s[1]-start[1])+'%','--sx':Math.sign(direction*(start.charCodeAt(0)-s.charCodeAt(0))),'--sy':Math.sign(direction*(s[1]-start[1]))}:{}
- const real=scene.get(s),bomb=!end&&state.bombs?.find(b=>b.square===s),p=real&&{...real,type:figure(s,real.type)},target=moves.some(m=>m.from===from&&m.to===s)
- const ready=!locked&&(slots.length>0||state.encore)&&!from&&moves.some(m=>m.from===s)
+ const real=scene.get(s),bomb=!end&&state.bombs?.find(b=>b.square===s),p=real&&{...real,type:figure(s,real.type)},target=shownMoves.some(m=>m.from===shownFrom&&m.to===s)
+ const ready=!locked&&!dreaming&&(slots.length>0||state.encore)&&!from&&moves.some(m=>m.from===s)
  return <button key={s} data-sq={s} tabIndex={flat||!locked?0:-1} aria-label={s+(p?' '+names[p.color]+' '+pieces[p.type]:'')} disabled={locked&&!pointing} onClick={()=>tap(s)}
- className={[(i+(i>>3))%2?'aDark':'',mark2?.includes(s)?'aLast':'',position.pits?.includes(s)?'aHole':'',gateAt(s),s===state.shell?'aArmor':'',ready?'aReady':'',s===from?'aFrom':'',target?'aTarget':'',real?.type==='k'&&real.color===state.shield?'aGold':'',s===state.frost?'aIced':'',s===state.ghost?.square?'aGhost':'',banned&&real?.type===banned&&real.color===owner?'aBanned':'',real?.type==='k'&&real.color===side&&board.inCheck()?'aCheck':''].join(' ')}>
+ className={[(i+(i>>3))%2?'aDark':'',mark2?.includes(s)?'aLast':'',position.pits?.includes(s)?'aHole':'',gateAt(s),s===state.shell?'aArmor':'',ready?'aReady':'',s===shownFrom?'aFrom'+(plan?' aPlan':''):'',plan?.to===s?'aPlan':'',target?'aTarget':'',real?.type==='k'&&real.color===state.shield?'aGold':'',s===state.frost?'aIced':'',s===state.ghost?.square?'aGhost':'',banned&&real?.type===banned&&real.color===owner?'aBanned':'',real?.type==='k'&&real.color===side&&board.inCheck()?'aCheck':''].join(' ')}>
  {flat&&log.length>0&&last?.defender&&(last.victim||last.to)===s&&<span className={'aFallen'+(takeOf(last)?' f-'+takeOf(last):'')} style={flyBy(last,turned)} key={'x'+ply}><Piece p={last.defender}/>{takeOf(last)==='sword'&&<><Piece p={last.defender}/><Sword/></>}</span>}{flat&&log.length>0&&last?.second&&last.exit===s&&<span className="aFallen" key={'z'+ply}><Piece p={last.second}/></span>}
  {flat&&p&&<span className={warped?'aWarp':landing?flung?'aFling':'aLand'+(takeOf(last)&&s===last.to?' t-'+takeOf(last):''):''} style={travel} key={s+(landing||warped?ply:'')}><Piece p={p}/>{landing&&veneer&&<i style={{color:hues[played.at(-1)]}}><Ghost type={veneer}/></i>}</span>}{flat&&p&&bomb&&<span className={'aBomb'+(bomb.fuse<2?' hot':'')} key={'b'+bomb.fuse}><Bomb/><b>{bomb.fuse}</b></span>}
  <small>{i%8===0?s[1]:''}{i>=56?s[0]:''}</small></button>
  })}</div>
+ <Arrows stage={stage} at={squareAt} spot={spot} wipe={ply+!!end} cancel={()=>{if(!plan)return false;think(null);return true}}/>
  {promote&&<div className="aPromote" onClick={()=>ask(null)}>{promote.map(m=><button key={m.promotion} aria-label={pieces[m.promotion]} onClick={()=>{ask(null);commit(m)}}><Piece p={{type:m.promotion,color:side}}/></button>)}</div>}
- {end&&<div className="aEnd" role="status"><strong>{end.split(' by ')[0]}</strong>{room?.paid?.side===room?.side&&room?.paid?.n>0&&<em className="earned">+<Brook n={room.paid.n}/></em>}{end.includes(' by ')&&<span>{end.split(' by ')[1]}</span>}{arc?<>{room.solo&&<button className="primary" onClick={()=>location.reload()}>Play again</button>}<a className="primary" href={location.pathname}>Leave</a></>:<button className="primary" onClick={()=>location.reload()}>Play again</button>}</div>}
+ {end&&<div className="aEnd" role="status"><strong>{end.split(' by ')[0]}</strong>{room?.paid?.side===room?.side&&room?.paid?.n>0&&<em className="earned">+<Brook n={room.paid.n}/></em>}{end.includes(' by ')&&<span>{end.split(' by ')[1]}</span>}{arc?<>{!room.solo&&<Rematch mine={!!room.again?.includes(room.side)} theirs={room.again?.replace(room.side,'').length||0} busy={busy} ask={()=>send('rematch')}/>}{room.solo&&<button className="primary" onClick={()=>location.reload()}>Play again</button>}<a className="primary" href={location.pathname}>Leave</a></>:<button className="primary" onClick={()=>location.reload()}>Play again</button>}</div>}
  </div>
  <div className="aSide aTale"><h2 aria-live="polite">{title}</h2>
  {message&&<p role="status">{message}</p>}

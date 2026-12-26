@@ -324,10 +324,12 @@ function cast(a,side,body,held,hand,acted){
   if(a.cast.coin==='heads')a.extra=true;else{a.last=null;pass(a,side)}
  }
 }
+// What each side is short of. A hidden piece is not a lost one.
+const lost=a=>Object.fromEntries(SIDES.map(c=>[c,[['q',1],['r',2],['b',2],['n',2],['p',8]].map(([t,n])=>t.repeat(Math.max(0,n-Object.values(a.board).filter(p=>p===c+t).length))).join('')]))
 export function view(a,side){
  const {hands,undo,past,ghosts,peek,cast,coins,rule,offer,bets,drawn,news,skips,spins,market,due,...rest}=a,seen=glimpse(a,side),mine=a.last?.veiled&&a.last.color!==side
  const hush=cast&&cast.color!==side&&secret(cast.id)&&!cast.fizz&&!cast.bump
- return {...rest,board:seen.board,you:side,hand:hands[side].map(look),hands:Object.fromEntries(SIDES.map(c=>[c,hands[c].length])),last:mine?null:a.last,unseen:!!mine,
+ return {...rest,board:seen.board,lost:lost(a),you:side,hand:hands[side].map(look),hands:Object.fromEntries(SIDES.map(c=>[c,hands[c].length])),last:mine?null:a.last,unseen:!!mine,
   cast:cast&&(hush?{n:cast.n,color:cast.color,id:-1}:{...cast,card:cast.id!==YOINK||[cast.color,cast.foe].includes(side)?cast.card:undefined}),
   coins:coins?.[side]||0,rule:{[side]:rule?.[side]},offer:a.turn===side?offer?.[side]:undefined,bets:bets?.[side],drawn:drawn?.[side],news:news?.[side],price:rollPrice(spins?.[side]),dueIn:due?Math.max(0,due-Date.now()):undefined,
   market:market&&{...market,...(market.lot!=null?{bids:{r:0,b:0,g:0,...market.bids},times:{r:0,b:0,g:0,...market.times}}:{}),ends:undefined,endsIn:Math.max(0,market.ends-Date.now())},

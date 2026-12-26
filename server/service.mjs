@@ -2,6 +2,8 @@ import {handleGame} from './game.mjs'
 import {handleLocker} from './locker.mjs'
 import {handleHistory} from './history.mjs'
 const enc=new TextEncoder()
+// Whoever keeps coming back stays logged in.
+const STAY=90*86400000
 const hex=a=>Array.from(new Uint8Array(a),n=>n.toString(16).padStart(2,'0')).join('')
 const random=()=>hex(crypto.getRandomValues(new Uint8Array(32)))
 const hash=async text=>hex(await crypto.subtle.digest('SHA-256',enc.encode(text)))
@@ -48,7 +50,7 @@ export async function serve(db,req,ip){
  }else if(!person||!matches(verifier,person.verifier))return fail('Incorrect username or password.',401)
  const token=random()
  await sql('delete from sessions where expires<=?',now).run()
- await sql('insert into sessions values(?,?,?)',await hash(token),person.id,now+7*86400000).run()
+ await sql('insert into sessions values(?,?,?)',await hash(token),person.id,now+STAY).run()
  return Response.json({...await info(person.id,person.display_name),token})
  }
  const digest=await hash(req.headers.get('x-game-session')||'')
@@ -58,9 +60,9 @@ export async function serve(db,req,ip){
  await sql('delete from sessions where digest=?',digest).run()
  return Response.json({ok:true})
  }
- if(action==='me')return Response.json(await info(person.id,person.display_name))
+ if(action==='me'){await sql('update sessions set expires=? where digest=?',now+STAY,digest).run();return Response.json(await info(person.id,person.display_name))}
  if(['locker','open','wear'].includes(action))return handleLocker(db,person.id,body)
  if(['history','replay','card','edit'].includes(action))return handleHistory(db,person.id,body)
- if(!['move','poll','join','resign','create','peek','emote'].includes(action))return fail('Invalid action')
+ if(!['move','poll','join','resign','create','peek','emote','draw','rematch'].includes(action))return fail('Invalid action')
  return handleGame(db,person.id,body)
 }

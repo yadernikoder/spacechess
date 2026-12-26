@@ -7,7 +7,7 @@ const of=c=>({White:'белых',Black:'чёрных',Red:'красных',Blue:
 const who=c=>({White:'Белые',Black:'Чёрные',Red:'Красные',Blue:'Синие',Green:'Зелёные',RED:'КРАСНЫЕ',BLUE:'СИНИЕ',GREEN:'ЗЕЛЁНЫЕ'}[c]||c)
 const why={checkmate:'матом',resignation:'сдача соперника','on time':'по времени','eating the king':'король съеден'}
 export const words={
-Red:'Красные',Blue:'Синие',Green:'Зелёные','Arcana · 3 players':'Аркана · 3 игрока','Create 1v1v1 lobby':'Создать лобби 1v1v1','Waiting…':'Ждём…','Eat a king':'Съешь короля','Add bot':'Добавить бота',Remove:'Убрать','Out of time':'Время вышло',Resigned:'Сдался','King eaten':'Король съеден','Traded a card':'Обменял карту',Trade:'Обмен',
+Red:'Красные',Blue:'Синие',Green:'Зелёные','Arcana · 3 players':'Аркана · 3 игрока','Create 1v1v1 lobby':'Создать лобби 1v1v1','Waiting…':'Ждём…','Eat a king':'Съешь короля','Rematch':'Реванш','Animations':'Анимации','Fast':'Быстрые','offers a draw':'предлагает ничью','Offer a draw':'Предложить ничью','Back to your game':'Вернуться в игру','Your turn!':'Твой ход!','Add bot':'Добавить бота',Remove:'Убрать','Out of time':'Время вышло',Resigned:'Сдался','King eaten':'Король съеден','Traded a card':'Обменял карту',Trade:'Обмен',
 White:'Белые',Black:'Чёрные',WHITE:'БЕЛЫЕ',BLACK:'ЧЁРНЫЕ',VS:'ПРОТИВ',vs:'против',
 // Table
 Laugh:'Смех',Sweat:'Пот','Slam the table':'Удар по столу',Wave:'Помахать',Point:'Указать пальцем','Thumbs down':'Палец вниз','Drum fingers':'Барабанить пальцами',HA:'ХА',

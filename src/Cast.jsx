@@ -1,3 +1,4 @@
+import {onPace} from './pace'
 import {useLayoutEffect,useRef} from 'react'
 import {Face,Back,hues} from './Card'
 import {flame,ring,burst,stream} from './spells'
@@ -24,7 +25,8 @@ function noise(){
  return field
 }
 // A card glides in, the fingers snap, and three tenths of a second later it goes up in flames.
-export const GLIDE=380,SNAP=300,FLY=GLIDE+45+SNAP,BURN=760
+export let GLIDE,SNAP,FLY,BURN
+onPace(k=>{GLIDE=380*k;SNAP=300*k;FLY=GLIDE+45*k+SNAP;BURN=760*k})
 export default function Cast({skin,id,color,from,to,down,done,delay=0,shift=0,small}){
  const box=useRef(),flip=useRef(),face=useRef(),edge=useRef()
  useLayoutEffect(()=>{

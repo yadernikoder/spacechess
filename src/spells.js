@@ -1,8 +1,9 @@
+import {pace} from './pace'
 // One full-screen particle layer for every card effect. It sleeps when nothing is alive.
 let canvas,ctx,frame=0,tether=null,past=0,width=0,height=0
 let bits=[]
 const sprites=new Map(),rand=(a,b)=>a+Math.random()*(b-a)
-export const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
+export const calm=()=>pace()==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches
 function sprite(color){
  let s=sprites.get(color)
  if(s)return s

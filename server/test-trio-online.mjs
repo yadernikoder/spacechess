@@ -32,3 +32,9 @@ const state=()=>JSON.parse(lite.prepare('select state from games where code=?').
  change(s=>{s.a.coins={r:77,b:66,g:55};s.a.offer={b:{id:1}}});const r=await call('g','poll'),t=JSON.stringify(r.v);assert.equal(r.v.coins,55);assert(!t.includes('77')&&!t.includes('66'));assert(!r.v.offer);assert(Object.values(r.v.hands).every(Number.isInteger))
 }
 console.log('Three player server passed')
+{// Draws and rematches for three
+ code=(await call('r','create',{seconds:300})).code;await call('b','join');await call('r','bot',{on:true});assert((await call('r','rematch')).error)
+ assert.deepEqual((await call('r','draw',{yes:true})).draw,['r']);assert((await call('b','draw',{yes:true})).v.end.draw);assert.deepEqual((await call('r','rematch')).again,['r']);const n=(await call('b','rematch')).next;assert(n)
+ const old=code;code=n;const r=await call('r','poll'),b=await call('b','poll');assert.equal(r.side,'b');assert.equal(b.side,'g');assert(r.ready&&r.players.r.bot);assert.deepEqual(r.v.lost,{r:'',b:'',g:''});assert.notEqual(old,n)
+ console.log('Three player draws and rematches passed')
+}

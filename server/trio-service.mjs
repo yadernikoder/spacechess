@@ -11,7 +11,7 @@ export async function serve(db,req){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return fail('JSON POST required')
  if(Number(req.headers.get('content-length'))>36000)return fail('Request too large',413)
  const body=await req.json().catch(()=>null)
- if(!body||!['create','join','poll','move','resign','peek','emote','bot'].includes(body.action))return fail('Invalid request')
+ if(!body||!['create','join','poll','move','resign','peek','emote','bot','draw','rematch'].includes(body.action))return fail('Invalid request')
  const now=Date.now(),sql=(q,...args)=>db.prepare(q).bind(...args)
  const person=await sql('select id from sessions join accounts on player=id where digest=? and expires>?',await hash(req.headers.get('x-game-session')||''),now).first()
  if(!person)return fail('Please log in again.',401)
@@ -21,10 +21,10 @@ export async function serve(db,req){
   const wear=parse(await sql('select data from lockers where player=?',id).first('data')).wear
   return {name:name||'Knight',wear,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
  }
- const answer=(s,side,key,others)=>Response.json({code:key,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,paid:s.paid?.[side],...others})
+ const answer=(s,side,key,others)=>Response.json({code:key,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,paid:s.paid?.[side],draw:s.a?.end?undefined:s.draw,again:s.again,next:s.next,...others})
  if(action==='create'){
   const ms=[10,30,60,180,300,600].includes(body.seconds)?body.seconds*1000:0,key='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase()
-  const s={trio:true,ids:{r:id},players:{r:await player()},clock:ms?{r:ms,b:ms,g:ms,start:0}:null,a:null}
+  const s={trio:true,ids:{r:id},players:{r:await player()},clock:ms?{r:ms,b:ms,g:ms,start:0}:null,ms,a:null}
   await sql('insert into games values(?,?,0)',key,JSON.stringify(s)).run()
   return answer(s,'r',key)
  }
@@ -64,6 +64,27 @@ export async function serve(db,req){
   if(now<Number(await sql('select expires from limits where bucket=?','emote:'+code+':'+side).first('expires')||0)+22500)return error('Not now')
   await put('emote:',Math.floor(now/1000)%20000*1e5+kind*1000+arg,7000);return Response.json({ok:true})
  }
+ // The same three again. Everybody moves one chair along.
+ if(action==='rematch'){
+  if(!a?.end)return error('Not now')
+  if(!s.next){
+   s.again=[...new Set([...(s.again||[]),side])];changed=true
+   if(SIDES.every(c=>s.ids[c]==='bot'||s.again.includes(c))){
+    const from={r:'g',b:'r',g:'b'},ms=s.ms||0,next='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase(),turn=o=>Object.fromEntries(SIDES.map(c=>[c,o[from[c]]]))
+    await sql('insert into games values(?,?,0)',next,JSON.stringify({trio:true,ids:turn(s.ids),players:turn(s.players),ms,clock:ms?{r:ms,b:ms,g:ms,start:now+3000}:null,a:initial(!!ms)})).run();s.next=next
+   }
+  }
+ }
+ // A draw needs everybody who is still in. The computer never minds.
+ if(action==='draw'){
+  if(!a||a.end||!a.alive.includes(side))return error('Not now')
+  if(body.yes!==true)delete s.draw
+  else if(!s.draw?.includes(side)){
+   if(!s.draw){if(a.ply<(s.asked?.[side]??-9)+3)return error('Not now');s.asked={...s.asked,[side]:a.ply};s.drawn=a.ply}
+   s.draw=[...(s.draw||[]),side];if(a.alive.every(c=>s.ids[c]==='bot'||s.draw.includes(c))){a.end={draw:true};delete a.market;delete a.due}
+  }
+  changed=true
+ }else if(s.draw&&a&&a.ply>s.drawn+3){delete s.draw;changed=true}
  const over=!!a?.end,spend=(c,ply)=>{if(t?.start&&(a.turn!==c||a.ply!==ply)){t[c]=Math.max(1,t[c]-Math.max(0,now-t.start));t.start=now}}
  if(a&&!a.end&&!changed){
   // The dealer's patience and a Bullet turn both run out on their own.

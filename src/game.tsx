@@ -9,6 +9,7 @@ import {lang,setLang} from './lang'
 import {keepOwn,keepWear} from './looks'
 import {Package} from 'lucide-react'
 import Guard from './Guard'
+import {DrawButton,DrawOffer,Rematch,Speed,lastSeat,leaveSeat,useCall,useSeat} from './comfort'
 import Arcana from './Arcana'
 import Stats from './Stats'
 import {Aurora} from './particles'
@@ -194,8 +195,8 @@ export default function Game({account,elo,username,signOut,send,trio}){
  if(r.now&&(!snapshot.ready||snapshot.code!==r.code||r.arc?.ply!==snapshot.arc?.ply||r.moves.length!==snapshot.moves.length))offset.current=r.now-(Date.now()+sent)/2
  tick(Date.now())
  disconnect(false);localStorage[account+':seat:'+r.code]='yes'
- if(action==='create'||action==='join'||!snapshot.code)replace(r)
- else if(r.arc?.ply!==snapshot.arc?.ply||r.arc?.discard!==snapshot.arc?.discard||r.arc?.cast?.n!==snapshot.arc?.cast?.n||r.arc?.rev!==snapshot.arc?.rev||r.moves.length>snapshot.moves.length||r.ready!==snapshot.ready||r.end!==snapshot.end){set(r);pick('');seek(null)}
+ if(action==='create'||action==='join'||snapshot.code!==r.code)replace(r)
+ else if(r.arc?.ply!==snapshot.arc?.ply||r.arc?.discard!==snapshot.arc?.discard||r.arc?.cast?.n!==snapshot.arc?.cast?.n||r.arc?.rev!==snapshot.arc?.rev||r.moves.length>snapshot.moves.length||r.ready!==snapshot.ready||r.end!==snapshot.end||r.draw!==snapshot.draw||r.again!==snapshot.again||r.next!==snapshot.next){set(r);pick('');seek(null)}
  else if(r.arc&&(r.gaze!==snapshot.gaze||r.emote!==snapshot.emote||r.aim!==snapshot.aim||r.arc.rival!==snapshot.arc?.rival))set({...snapshot,gaze:r.gaze,emote:r.emote,aim:r.aim,arc:snapshot.arc.rival===r.arc.rival?snapshot.arc:r.arc})
  }catch{if(polling&&snapshot.code)disconnect(true);else toastMsg('Connection failed. Try again.')}
  finally{if(!polling){pending.current=false;block(false)}}
@@ -203,6 +204,13 @@ export default function Game({account,elo,username,signOut,send,trio}){
  // While the other side's lasers burn, look more often.
  const [hot,heat]=state(false)
  effect(()=>{if(Math.floor((room.emote||0)%1e5/1000)!==5)return;heat(true);const t=setTimeout(()=>heat(false),6000);return()=>clearTimeout(t)},[room.emote])
+ const over=!!room.end||gameOver
+ effect(()=>{if(online&&over){let t=setInterval(()=>{if(!document.hidden&&!pending.current)request('poll',{},current.current.next||undefined)},1800);return()=>clearInterval(t)}},[room,cursor,over])
+ effect(()=>{if(room.next)request('poll',{},room.next)},[room.next])
+ useCall(online&&ready&&!over&&!room.arc&&live.turn()===side);useSeat(account,room.code,online&&ready&&!over)
+ // The game he left behind, if it is still going on.
+ const [lastGame,recall]=state(null)
+ effect(()=>{const id=lastSeat(account);if(!id||online||three||location.hash)return;(id[0]==='T'&&id.length===8&&!/^[A-F0-9]{8}$/.test(id)?trio:send)({action:'poll',code:id}).then(r=>{if(r.error||r.end||r.v?.end||!r.ready||r.v&&!r.v.alive.includes(r.side))leaveSeat();else recall(id)}).catch(()=>{})},[])
  effect(()=>{if(online&&!room.end&&!gameOver){let t=setInterval(async()=>{if(waiting.current||pending.current)return;waiting.current=true;try{await request('poll')}finally{waiting.current=false}},room.arc?(hot?300:600):time?650:1000);return()=>clearInterval(t)}},[room,cursor])
  effect(()=>{
  rate([]);last.current=0;worker.current=null
@@ -292,7 +300,16 @@ export default function Game({account,elo,username,signOut,send,trio}){
  }
  set(next)}
  }
+ // A move thought of while the friend is still thinking.
+ const [plan,think]=state(null),dreaming=online&&ready&&!result&&!expired&&!startIn&&cursor===null&&turn!==side
+ effect(()=>{
+ if(!plan||dreaming||busy)return
+ think(null)
+ if(plan.to&&allowed){const m=chess.moves({square:plan.from,verbose:true}).find(m=>m.to===plan.to);if(m)move(plan.from,plan.to,m.promotion?'q':undefined)}
+ },[plan,dreaming,busy])
+ effect(()=>{const k=e=>{if(e.key==='Escape')think(null)};addEventListener('keydown',k);return()=>removeEventListener('keydown',k)},[])
  function tap(sq){
+ if(dreaming){if(chess.get(sq)?.color===side&&plan?.from!==sq)think({from:sq});else if(plan&&!plan.to&&sq!==plan.from)think({...plan,to:sq});else think(null);return}
  if(!allowed){toastMsg(startIn?'Wait for the countdown':cursor!==null?'Return to live play':result||(!ready?'Share your lobby code first':'Waiting for your friend'));return}
  if(scene?.grade)play(null)
  if(legal.some(m=>m.to===sq))move(select,sq)
@@ -309,21 +326,23 @@ export default function Game({account,elo,username,signOut,send,trio}){
  const boardTiles=useMemo(()=>(
  <div className={'board'+(burst?' rumble':'')+(analyze?' lively':'')}>{Array.from({length:64},(_,i)=>{
  let x=i%8,y=i>>3,sq='abcdefgh'[black?7-x:x]+(black?y+1:8-y),p=chess.get(sq),dest=previous?.to===sq,valid=legal.some(m=>m.to===sq)
- return <button key={sq} aria-label={sq+(p?' '+names[p.type]:'')} className={'tile '+((x+y)%2?'shade ':'')+(select===sq?'selected ':dest||sq===previous?.from?'last ':'')+(valid?(p?'target':'dot'):'')+(p?.type==='k'&&p.color===turn&&chess.inCheck()?' check':'')} onClick={()=>tap(sq)}
+ return <button key={sq} aria-label={sq+(p?' '+names[p.type]:'')} className={'tile '+((x+y)%2?'shade ':'')+(plan&&(plan.from===sq||plan.to===sq)?'planned ':select===sq?'selected ':dest||sq===previous?.from?'last ':'')+(valid?(p?'target':'dot'):'')+(p?.type==='k'&&p.color===turn&&chess.inCheck()?' check':'')} onClick={()=>tap(sq)}
  onDragStart={e=>{if(!allowed||p?.color!==turn){e.preventDefault();return}pick(sq);start.current=sq;e.dataTransfer.setData('text/plain',sq)}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(valid&&start.current===select)move(select,sq)}}>
  {!x&&<small>{sq[1]}</small>}{y===7&&<em>{sq[0]}</em>}
  {p&&<div draggable={true} key={dest?pos:'p'} className={burst?.square===sq?'doomed':dest?'land'+(previous.piece==='n'?' leap':''):''} style={dest?{'--x':(previous.from.charCodeAt(0)-sq.charCodeAt(0))*(black?-100:100)+'%','--y':(sq[1]-previous.from[1])*(black?-100:100)+'%'}:{}}><Piece p={p}/></div>}
  {withRatings&&dest&&rating&&<b className={quiet.has(rating.grade)?"quietGrade":scene?.grade&&analyze?"badgeDelay":""} title={rating.missed?'Missed Chance • '+rating.missed:rating.detail||rating.grade} style={{background:rating.grade==='Best'?'#318453':colors[rating.grade]}}><Mark grade={rating.grade} marks={marks}/></b>}</button>})}</div>
- ),[room,chess,black,select,allowed,busy,burst,withRatings,rating,scene,analyze,cursor,!!startIn])
+ ),[room,chess,black,select,allowed,busy,burst,withRatings,rating,scene,analyze,cursor,!!startIn,plan,dreaming])
  const bank={load:()=>send({action:'locker'}),open:kind=>send({action:'open',kind}),wear:(kind,id)=>send({action:'wear',kind,id})}
  const flipSound=()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}
  // Three players have a table and a server of their own.
  function open3(t){show('');history.replaceState(null,'',location.pathname+'#'+t.code);enter(t)}
  async function host3(settings){block(true);try{const start=await trio({action:'create',seconds:settings.seconds,profile});if(start.error)toastMsg(start.error);else open3({code:start.code,start})}catch{toastMsg('Connection failed. Try again.')}finally{block(false)}}
- if(three)return <Guard key={three.code}><Trio {...three} send={trio} profile={profile} audio={audio} toggleAudio={flipSound} leave={()=>{history.replaceState(null,'',location.pathname);location.reload()}}/></Guard>
+ if(three)return <Guard key={three.code}><Trio {...three} who={account} again={code=>open3({code})} send={trio} profile={profile} audio={audio} toggleAudio={flipSound} leave={()=>{history.replaceState(null,'',location.pathname);location.reload()}}/></Guard>
  if(room.arc)return <Guard key={room.code}><Arcana room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={what=>{send({action:'emote',code:room.code,...what}).catch(()=>{})}} invite={()=>copy(true)} profileOf={side=>send({action:'card',code:room.code,side})} clocks={time?{w:left('w'),b:left('b')}:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/></Guard>
  return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>
  <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button title="Sound" aria-pressed={audio} onClick={flipSound}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Card stats" onClick={()=>show('stats')}><ChartColumn/></button><button title="Settings" onClick={()=>openHub('style')}><Settings/></button></header>
+ {lastGame&&!online&&<button className="primary comeBack" onClick={()=>/^[A-F0-9]{8}$/.test(lastGame)?request('poll',{},lastGame):open3({code:lastGame})}><Swords/>Back to your game</button>}
+ {online&&!over&&room.draw&&room.draw!==side&&<DrawOffer name={pair[room.draw]?.name} busy={busy} answer={yes=>request('draw',{yes})}/>}
  {!online&&<div className="setup"><button onClick={()=>openHub('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>{setShelf('board');show('locker')}}><Package/>Locker</button><button onClick={()=>show('time')}><Clock3/>{seconds?format(seconds*1000):'Untimed'}</button></div>}
  <main className={withBar?'':'plain'}><section>{player(!black)}
  <div className="wrap">{withBar&&<Evaluation chess={chess} black={black}/>}
@@ -336,11 +355,12 @@ export default function Game({account,elo,username,signOut,send,trio}){
  <article className="history"><h2><History/>Move history<button title="Move ratings" onClick={()=>show('ratings')}><Info/></button></h2>
  <div ref={log} className="log">{!n?<div className="blank"><Swords size={37}/><b>{online&&!ready?'Waiting for a friend':'No moves yet'}</b><span>{online&&!ready?'Share your invite link to start.':'White makes the first move.'}</span></div>:Array.from({length:Math.ceil(n/2)},(_,i)=><div className="row" key={i}>{i+1}.{[2*i,2*i+1].map(j=>{let g=grades[j]?.grade;return moves[j]&&<button key={j} title={grades[j]?.detail} className={j===pos-1?'current':''} onClick={()=>visit(j+1)}>{moves[j]} {withRatings&&<small className="rated" style={{color:colors[g]}}>{g&&<Mark grade={g} marks={marks}/> } {grades[j]?.missed?'Missed Chance · '+grades[j].missed:g||'…'}</small>}{withRatings&&grades[j]?.extra?.filter(v=>v!=='Best'||['Bad','Terrible','Slight Inaccuracy','Blunder','Worst'].includes(g)).map(v=><small key={v} style={{color:colors[v]}}>{v==='Best'&&<Mark grade={v} marks={marks}/>}{v}</small>)}</button>})}</div>)}</div>
  <nav>{[ChevronsLeft,ChevronLeft,ChevronRight,ChevronsRight].map((I,i)=><button key={i} title={['Start','Previous','Next','Latest'][i]} disabled={i<2?!pos:pos===n} onClick={()=>visit([0,pos-1,pos+1,n][i])}><I/></button>)}</nav></article>
- <footer>{!online&&!result&&cursor===null&&<button className="resign" onClick={()=>show('resign')}><Flag/>Resign</button>}<button title="Flip board" onClick={()=>flip(!rev)}><RotateCw/>Flip</button><button className={online&&ready&&!result&&cursor===null?'resign':''} onClick={()=>cursor!==null?visit(n):show(online?(ready&&!result?'resign':'leave'):'reset')}>{online?<Flag/>:<RefreshCw/>}{cursor!==null?'Live':online?(ready&&!result?'Resign':'Leave'):'New game'}</button></footer>
+ <footer>{online&&over&&<Rematch mine={!!room.again?.includes(side)} theirs={room.again?.replace(side,'').length||0} busy={busy} ask={()=>request('rematch')}/>}{online&&ready&&!result&&cursor===null&&<DrawButton offered={room.draw===side} busy={busy} ask={()=>request('draw',{yes:true})}/>}{!online&&!result&&cursor===null&&<button className="resign" onClick={()=>show('resign')}><Flag/>Resign</button>}<button title="Flip board" onClick={()=>flip(!rev)}><RotateCw/>Flip</button><button className={online&&ready&&!result&&cursor===null?'resign':''} onClick={()=>cursor!==null?visit(n):show(online?(ready&&!result?'resign':'leave'):'reset')}>{online?<Flag/>:<RefreshCw/>}{cursor!==null?'Live':online?(ready&&!result?'Resign':'Leave'):'New game'}</button></footer>
  </aside></main>
  {!burst&&!ending&&(msg||offline||result||cursor!==null)&&<button className="toast" onClick={()=>cursor!==null?visit(n):result?show(online?'leave':'reset'):say('')}>{msg||(offline?'Reconnecting…':result||'Reviewing • Return to game')}</button>}
  {hub&&<Hub key={hub} tab={hub} send={send} bank={bank} self={{name:profile.name,pic:profile.pic}} save={keepProfile} locker={kind=>{openHub('');setShelf(kind);show('locker')}} sound={<button className="pref" aria-pressed={audio} onClick={flipSound}>Sound<span>{audio?'On':'Off'}</span></button>} game={<> {(analyze||cheats)&&<>{[['Stockfish 19 eval bar',bar,showBar],['Move ratings',labels,showLabels],['Meme cutscenes',movies,toggle]].filter(([label])=>label==='Stockfish 19 eval bar'?cheats:analyze).map(([label,value,change])=><button className="pref" key={label} aria-pressed={value} onClick={()=>{if(label==='Meme cutscenes')localStorage.movies=value?'off':'on';change(!value)}}>{label}<span>{value?'On':'Off'}</span></button>)}<p className="hint">These switches only affect your screen.</p></>}
  <div className="pref langRow"><b>Language</b><span translate="no">{[['en','English'],['ru','Русский']].map(([k,n])=><button key={k} aria-pressed={lang()===k} onClick={()=>lang()!==k&&setLang(k)}>{n}</button>)}</span></div>
+ <Speed/>
  <button className="pref" aria-pressed={introOn} onClick={()=>{localStorage.duel=introOn?'off':'on';introSet(!introOn)}}>Opening standoff<span>{introOn?'On':'Off'}</span></button>
  <button className="pref" onClick={()=>{localStorage.arcView=localStorage.arcView==='flat'?'3d':'flat';refresh(n=>n+1)}}>Arcana board<span>{localStorage.arcView==='flat'?'2D':'3D'}</span></button>
  <button onClick={()=>{openHub('');beginDuel(pair)}}>Preview standoff</button>
