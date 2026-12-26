@@ -78,9 +78,15 @@ export function sculpt(type,white,body,gold){
  return fuse(group)
 }
 const coords=s=>[s.charCodeAt(0)-100.5,4.5-Number(s[1])]
+// Bricks in rows, every second row half a brick further.
+export function masonry(spots){
+ const g=new T.Group(),geo=new T.BoxGeometry(.31,.2,.62),tones=[0xc96a45,0xb4583a,0xd97c52].map(color=>new T.MeshStandardMaterial({color,roughness:.85}))
+ for(const [x,z] of spots)for(let r=0;r<4;r++)for(let c=0;c<3;c++){const m=new T.Mesh(geo,tones[(r*2+c)%3]);m.position.set(x+(c-1)*.33+(r%2?.03:-.03),.11+r*.215,z+(r%2?.04:-.04));g.add(m)}
+ return g
+}
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
-export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,gone,edge,crack,plank,lens,fakes,picks,armor2}){
+export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,gone,edge,crack,plank,lens,fakes,picks,armor2,bricks,rot}){
  const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true),iced=useRef(null)
  handler.current=s=>{if(!disabled)tap(s)}
  useEffect(()=>{
@@ -219,7 +225,15 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    return {x:r.left+(v.x+1)*r.width/2,y:r.top+(1-v.y)*r.height/2}
   }
   const shrink=s=>{const f=figures.children.find(v=>v.name===s);if(!f||calm())return;const base=f.scale.clone(),t0=performance.now();state.anims.push(now=>{const t=Math.min(1,(now-t0)/900),k=t<.74?1.25-t/.74*1.1+Math.sin(t*34)*.09*(1-t):t<.9?.15+(t-.74)/.16*1.1:1.25-(t-.9)/.1*.25;f.scale.copy(base).multiplyScalar(Math.max(.08,t===1?1:k));f.rotation.z=t<.74?Math.sin(t*40)*.22*(1-t):0;return t<1});state.kick()}
-  api.current={shrink,lens:focus,quake,wave:punch,at,grip,locate:(s,h)=>{const p=locate(s,h);p.size=Math.abs(p.size);return p}}
+  // A zombie staggers over, a tilt with every step.
+  const lurch=(l,wait)=>{
+   const f=figures.children.find(v=>v.name===l.to),up=l.rise&&figures.children.find(v=>v.name===l.rise.square);if(!f)return
+   const [ax,az]=coords(l.from),[bx,bz]=coords(l.to),t0=performance.now()+wait,big=up?.scale.clone();f.userData.busy=true;f.position.x=ax;f.position.z=az;if(up)up.visible=false
+   state.anims.push(now=>{const t=clamp((now-t0)/720),k=smooth(t),r=clamp((now-t0-820)/520);f.position.x=ax+(bx-ax)*k;f.position.z=az+(bz-az)*k;f.rotation.z=Math.sin(t*Math.PI*4)*.24*(1-t*.3);f.position.y=Math.abs(Math.sin(t*Math.PI*4))*.09
+    if(up&&r>0){up.visible=true;up.scale.copy(big).multiplyScalar(Math.max(.02,r));up.rotation.z=(1-r)*1.2}
+    if(t<1||up&&r<1)return true;f.rotation.z=0;f.position.y=0;f.userData.busy=false;if(up){up.rotation.z=0;up.scale.copy(big)}return false});state.kick()
+  }
+  api.current={lurch,shrink,lens:focus,quake,wave:punch,at,grip,locate:(s,h)=>{const p=locate(s,h);p.size=Math.abs(p.size);return p}}
   const click=e=>{const s=at(e.clientX,e.clientY);if(s)handler.current(s)}
   const hover=e=>{
    const s=e.type==='pointermove'?at(e.clientX,e.clientY):null
@@ -641,6 +655,18 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   for(const s of picks?picks.split(','):[]){const [x,z]=coords(s),geo=new T.TorusGeometry(.42,.035,10,44),mat=new T.MeshBasicMaterial({color:0xffd23f}),m=new T.Mesh(geo,mat);m.rotation.x=-Math.PI/2;m.position.set(x,.03,z);trash.push(geo,mat);group.add(m)}
   state.scene.add(group);state.kick();return ()=>{state.scene.remove(group);trash.forEach(t=>t.dispose());state.kick()}
  },[board,fakes,picks,flipped])
+ // Rotten green, and a wall of real bricks.
+ useEffect(()=>{
+  const state=sceneRef.current;if(!state||!rot)return
+  const trash=[];for(const s of rot.split(',')){const f=state.figures.children.find(v=>v.name===s);f?.traverse(m=>{if(m.isMesh){m.material=m.material.clone();m.material.color.lerp(new T.Color(0x4f9a2c),.78);m.material.emissive.set(0x2c6a12);m.material.emissiveIntensity=.55;m.material.roughness=.8;trash.push(m.material)}})}
+  state.kick();return ()=>trash.forEach(t=>t.dispose())
+ },[board,rot,flipped])
+ useEffect(()=>{
+  const state=sceneRef.current;if(!state||!bricks)return
+  const group=masonry(bricks.split(',').map(s=>coords(s))),born=performance.now();group.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true})
+  const rise=now=>{const t=calm()?1:clamp((now-born)/380);group.scale.y=Math.max(.02,smooth(t));return t<1};rise(born);state.anims.push(rise);state.scene.add(group);state.kick()
+  return ()=>{state.scene.remove(group);group.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});state.kick()}
+ },[bricks])
  useEffect(()=>{
   const state=sceneRef.current,pawn=state?.figures.children.find(f=>f.name===ghost)
   if(!pawn)return

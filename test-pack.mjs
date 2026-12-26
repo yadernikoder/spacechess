@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import {initial,playArc,publicArc,context,actor,expire} from './server/arcana.mjs'
+import {initial,playArc,publicArc,context,actor,expire,house} from './server/arcana.mjs'
 import * as C from './src/cards.mjs'
 import {Chess} from './chess.js'
+house.shop=false
 const {SNIPER,SHRINK,DECOY,YEET,BOMB,GHOST,FAKE,YOINK,COIN,DOUBLE,REBORN,PORTAL,HOLE,SWAP,FRIENDLY,PRESIDENT,TIMER,ARMOR,BOOMERANG,COPY,WHEEL,POTATO,NOPE,REDO,options,situation,load,look,deck}=C
 const ok=(e,w)=>assert.equal(e,undefined,w)
 const T=(fen,w=[],b=[],more={})=>({arc:{...initial(true),fen:fen||new Chess().fen(),hands:{w,b},discard:false,...more},moves:(fen||' w ').includes(' b ')?['--']:[]})
@@ -90,7 +91,7 @@ let s
     if(cast){
      if(!C.castable(b,ids,now))continue
      const id=v.hand[main],rest=pick.filter(i=>i!==main),order=[id,...rest.map(i=>v.hand[i])],body={use:main,...(rest.length?{boost:rest}:{})};if(id===NOPE)continue;label=order.map(i=>deck[i][0]).join('+')
-     if(id===PORTAL){const x=any(C.aims(b,PORTAL,now));if(!x)continue;body.squares=[x,any(C.aims(b,PORTAL,now,x))]}else if(C.aimed(id)){const l=C.targets(b,order,now);if(!l.length)continue;body.square=any(l)}
+     if(C.spans(id)){const x=any(C.aims(b,id,now));if(!x)continue;body.squares=[x,any(C.aims(b,id,now,x))]}else if(C.aimed(id)){const l=C.targets(b,order,now);if(!l.length)continue;body.square=any(l)}
      if(C.reaches(id))body.pick=Math.floor(Math.random()*v.rival)
      e=playArc(s,c,body)
     }else{const l=options(b,ids,now);if(!l.length)continue;const m=any(l);label=ids.map(i=>deck[i][0]).join('+');e=playArc(s,c,{slots:pick,move:{from:m.from,to:m.to,promotion:m.promotion}})}

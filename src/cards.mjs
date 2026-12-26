@@ -28,7 +28,7 @@ export const deck=[
  ['Ghost Piece','*',null,'Your enemy can’t see one of your pieces for 3 of his turns.'],
  ['Nope!','*',null,'Cancels the last card your enemy played. Works on his turn too.'],
  ['Get Down, Mr. President!','&',null,'When checked, your king swaps with a piece right next to him.'],
- ['Portal','*',null,'Connect two empty squares in a straight line, with no piece between them, for 3 turns. Anyone who lands on one comes out of the other.'],
+ ['Portal','*',null,'Connect two empty squares in a straight line, with no piece between them, for 3 turns. Whoever lands on one comes out of the other and goes on the same way.'],
  ['Friendly Fire','&',null,'Capture your own piece and draw 2 cards.'],
  ['Copycat','&',null,'A piece moves like the last piece your enemy moved.'],
  ['Black Hole','*',null,'Nothing can enter or slide past an empty square for 3 turns.'],
@@ -40,17 +40,22 @@ export const deck=[
  ['Decoy','*',null,'Put a fake queen on your half. It moves, but can’t capture or give check.'],
  ['Yeet','&',null,'Throw one of your pieces 2 or 3 squares, over anything.'],
  ['Time Bomb','*',null,'Stick a bomb on an enemy piece. After 3 of his moves it blows up everything around it.'],
+ ['Lightning','*',null,'Strikes one enemy piece dead. Not a king, not a queen.'],
+ ['Wall','*',null,'Two empty squares side by side are walled up for 3 turns. Only knights jump over.'],
+ ['Zombie','*',null,'One of your pieces rots. It walks on its own after your moves, and every enemy it eats rises as yours. It eats your men too.'],
 ]
 export const REDO=7,PASS=8,TIMER=9,FISH=10,CASTLE=11,GOLDEN=12,COIN=13,EQUALS=14,YOINK=15,SABOTAGE=16,DOUBLE=17
 export const MIRROR=18,FROZEN=19,BOOMERANG=20,SWAP=21,FAKE=22,GHOST=23,NOPE=24
 export const PRESIDENT=25,PORTAL=26,FRIENDLY=27,COPYCAT=28,HOLE=29,ARMOR=30,PEEK=31,REBORN=32
-export const SNIPER=33,SHRINK=34,DECOY=35,YEET=36,BOMB=37
+export const SNIPER=33,SHRINK=34,DECOY=35,YEET=36,BOMB=37,LIGHTNING=38,WALL=39,ZOMBIE=40
 // A fake is stored as 100 plus the card it pretends to be. Players are only ever told the pretence.
 export const look=v=>v%100,isFake=v=>v>=100
 export const disguise=()=>{const l=[0,2,3,4,5,6,14,15,16];return 100+l[Math.floor(Math.random()*l.length)]}
 // Played face down: the enemy sees that something happened, not what.
 export const secret=id=>id===FAKE||id===GHOST||id===DECOY
-export const aimed=id=>[FROZEN,GHOST,PORTAL,HOLE,ARMOR,REBORN,SHRINK,DECOY,BOMB].includes(id)
+export const aimed=id=>[FROZEN,GHOST,PORTAL,HOLE,ARMOR,REBORN,SHRINK,DECOY,BOMB,LIGHTNING,WALL,ZOMBIE].includes(id)
+// Cards that want two squares.
+export const spans=id=>id===PORTAL||id===WALL
 // These two reach into the enemy's hand.
 export const grabs=id=>id===YOINK||id===SABOTAGE
 // Cards played on one of the enemy's cards.
@@ -140,6 +145,9 @@ export function rebirth(board,s){
 export function aims(board,id,ctx={},from){
  const color=board.turn()
  if(id===PORTAL){const free=aims(board,HOLE,ctx);return free.filter(s=>from?joins(board,from,s):free.some(o=>joins(board,s,o)))}
+ if(id===WALL){const free=aims(board,HOLE,ctx),next=s=>[step(s,1,0),step(s,-1,0),step(s,0,1),step(s,0,-1)].filter(q=>free.includes(q));return from?next(from):free.filter(s=>next(s).length)}
+ if(id===LIGHTNING)return board.board().flat().filter(p=>p&&p.color!==color&&!(p.type==='k'||p.type==='q')&&!clad(ctx,p.square)&&!exposed(edit(board,b=>b.remove(p.square)))).map(p=>p.square)
+ if(id===ZOMBIE)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k'&&!board.walls?.duds?.includes(p.square)&&!ctx.zombies?.includes(p.square)&&ctx.ghost?.square!==p.square).map(p=>p.square)
  if(id===HOLE)return SQUARES.filter(s=>!solid(board,s)&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
  if(id===REBORN){
   const s=ctx.grave,p=s&&board.get(s)
@@ -149,7 +157,7 @@ export function aims(board,id,ctx={},from){
  }
  if(id===ARMOR)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k').map(p=>p.square)
  const duds=board.walls?.duds||[],foe=color==='w'?'b':'w'
- if(id===GHOST)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k'&&!duds.includes(p.square)).map(p=>p.square)
+ if(id===GHOST)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k'&&!duds.includes(p.square)&&!ctx.zombies?.includes(p.square)).map(p=>p.square)
  // A knight on the first or the last row cannot become a pawn there.
  if(id===SHRINK)return board.board().flat().filter(p=>p?.color===foe&&!'kp'.includes(p.type)&&!(p.type==='n'&&edge(p.square)&&!duds.includes(p.square))).map(p=>p.square)
  if(id===BOMB)return board.board().flat().filter(p=>p?.color===foe&&p.type!=='k'&&!ctx.lit?.includes(p.square)).map(p=>p.square)
@@ -216,8 +224,11 @@ function usable(board,id,ctx){
  if(id===NOPE)return !!ctx.nope
  if(id===MIRROR)return ctx.copy!=null
  if(id===FAKE)return ctx.rival>0
+ if(id===LIGHTNING)return aims(board,id,ctx).length>0
+ if(id===WALL)return !ctx.walled&&aims(board,id,ctx).length>0
+ if(id===ZOMBIE)return !ctx.undead&&aims(board,id,ctx).length>0
  if(id===FROZEN)return !ctx.chilled&&aims(board,id).length>0
- if(id===GHOST)return !ctx.haunts&&aims(board,id).length>0
+ if(id===GHOST)return !ctx.haunts&&aims(board,id,ctx).length>0
  if([SHRINK,DECOY,BOMB].includes(id))return aims(board,id,ctx).length>0
  if(id===REBORN)return aims(board,id,ctx).length>0
  if(id===HOLE)return !ctx.dug
@@ -376,6 +387,22 @@ function warp(board,list,id,ctx){
   if(!out||out===m.from||m.swap||m.bounce||m.crown||board.walls?.includes(out))return [m]
   const there=board.get(out),trip={...m,exit:out}
   if(there&&(there.color===color||there.type==='k'||clad(ctx,out)))trip.push=true
+  return there?finish(trip):beyond(m,out).flatMap(exit=>finish({...trip,exit,...(exit!==out?{gate:out}:{})}))
+ }
+ // The way goes on behind the portal in the same direction. Whoever slides picks how far, everybody else takes one more step.
+ const beyond=(m,out)=>{
+  const dx=m.to.charCodeAt(0)-m.from.charCodeAt(0),dy=m.to[1]-m.from[1],w=Math.abs(dx),h=Math.abs(dy),line=!w||!h||w===h,x=line||w>h?Math.sign(dx):0,y=line||h>w?Math.sign(dy):0
+  const slides=line&&!m.yeet&&!m.friendly&&'brq'.includes(m.mask||board.get(m.from).type),far=[];let s=out
+  while(s=step(s,x,y)){
+   if(board.walls?.includes(s)||twin.has(s))break
+   if(s===m.from){if(slides)continue;break}
+   const p=board.get(s)
+   if(p){if(p.color!==color&&p.type!=='k'&&!clad(ctx,s)&&!(board.get(m.from).type==='p'&&!m.mask&&!x))far.push(s);break}
+   far.push(s);if(!slides)break
+  }
+  return slides||!far.length?[out,...far]:far
+ }
+ const finish=trip=>{const out=trip.exit,m=trip
   // A pawn that comes out on the last row has made it.
   if(board.get(m.from).type==='p'&&!m.promotion&&out[1]===(color==='w'?'8':'1'))return ['q','r','b','n'].map(promotion=>({...trip,promotion}))
   return [trip]
@@ -383,7 +410,7 @@ function warp(board,list,id,ctx){
  const next=list.flatMap(through)
  // Coming out elsewhere can save a king that the plain move would have left in danger.
  if(id==null&&!ctx.free&&!ctx.encore)for(const m of reckless(board)){
-  if(board.get(m.to)?.type!=='k'&&!next.some(l=>l.from===m.from&&l.to===m.to&&l.promotion===m.promotion))next.push(...through(m).filter(w=>w.exit&&!next.some(l=>l.from===w.from&&l.to===w.to&&l.promotion===w.promotion)))
+  if(board.get(m.to)?.type!=='k'&&!next.some(l=>l.from===m.from&&l.to===m.to&&l.promotion===m.promotion))next.push(...through(m).filter(w=>w.exit&&!next.some(l=>l.from===w.from&&l.to===w.to&&l.exit===w.exit&&l.promotion===w.promotion)))
  }
  return ctx.free?next:next.filter(m=>{
   if(!m.exit)return true
@@ -446,7 +473,7 @@ export function stumble(board,m,ctx={}){
 }
 export const rollPrice=rolls=>20*((rolls||0)+1)
 // How good each card is, by its number. The computer plans with it and the dealer prices with it.
-export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66,46,74,82,84,52,54,80]
+export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66,46,74,82,84,52,54,80,86,56,72]
 // After so many moves the edge of the board falls away, and ten moves later the next row does.
 export const SUDDEN=40
 export const sinks=n=>n>=SUDDEN+10?2:n>=SUDDEN?1:0
@@ -454,7 +481,36 @@ export const cracks=n=>n>=SUDDEN+7&&n<SUDDEN+10?2:n>=SUDDEN-3&&n<SUDDEN?1:0
 export const rim=(s,k)=>{const x=s.charCodeAt(0)-97,y=s[1]-1;return Math.min(x,y,7-x,7-y)<k}
 export const askPrice=id=>Math.round((WORTH[id]*.95-22)/5)*5
 // The dealer calls every ten moves. Everything stops for half a minute while both players shop. Bets run for two of one's own moves.
-export const LOTS=1/3,GAVEL=3800,RAISE=2000,VISIT=10,HAGGLE=30000,ARRIVE=1800,RUN=2,STAKES=[5,10,25,50,75,100]
+// Who comes to the table after how many moves. When two fall on the same move, the second one comes a move later.
+export const EVERY=[['mod',10],['rule',7],['bid',5],['shop',3]]
+const agendas={}
+export function agenda(n,mods=true){
+ const list=agendas[mods]??=[null],line=list.line??=[]
+ for(let i=list.length;i<=n;i++){
+  // Whoever would be back on the very next move anyway does not come twice.
+  for(let k=line.length-1;k>=0;k--){const every=EVERY.find(e=>e[0]===line[k])[1];if(i%every===0||(i+1)%every===0)line.splice(k,1)}
+  for(const [kind,every] of EVERY)if(i%every===0&&(mods||kind!=='mod'))line.push(kind)
+  list.push(line.shift()||null)
+ }
+ return list[n]||null
+}
+// Modificators: one is on the whole table until the wheel is turned again.
+export const MODS=[['Check Cards','Every check: 2 cards.'],['Time = Money','Every capture pays.'],['Infinite','Two portals join the sides of the board.']]
+export const CHECKS=0,MONEY=1,INFINITE=2,SPINNING=5200,BOUNTY={p:10,n:25,b:25,r:50,q:100}
+export const allowed=list=>Array.isArray(list)?MODS.map((_,i)=>i).filter(i=>list.includes(i)):MODS.map((_,i)=>i)
+// Where a zombie could go next. It eats whatever stands in its way, but never a king.
+export function prowl(board,from,shut=[]){
+ const p=board.get(from),up=p.color==='w'?1:-1,list=[],open=s=>s&&!board.walls?.includes(s)&&!shut.includes(s),put=s=>{const q=board.get(s);if(q?.type!=='k')list.push({to:s,prey:q||undefined});return !q}
+ if(p.type==='p'){
+  const one=step(from,0,up);if(open(one)&&!board.get(one)){put(one);const two=step(one,0,up);if(from[1]===(up>0?'2':'7')&&open(two)&&!board.get(two))put(two)}
+  for(const x of [-1,1]){const s=step(from,x,up);if(open(s)&&board.get(s))put(s)}
+  return list
+ }
+ if(p.type==='n'){for(const x of [-2,-1,1,2])for(const y of [-2,-1,1,2])if(Math.abs(x)!==Math.abs(y)){const s=step(from,x,y);if(open(s))put(s)}return list}
+ for(const [x,y] of around)if(p.type==='q'||p.type===(x&&y?'b':'r')){let s=from;while((s=step(s,x,y))&&open(s)&&put(s));}
+ return list
+}
+export const LOTS=1/3,GAVEL=3800,RAISE=2000,VISIT=3,HAGGLE=30000,ARRIVE=1800,RUN=2,STAKES=[5,10,25,50,75,100]
 const things={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen'}
 export const betText=b=>({twice:'Check him twice',snap:'Capture with check',clean:'Capture without losing a piece',three:'Capture 3 pieces',mate:'Checkmate him',promo:'Promote a pawn',check:'Check him',take:'Capture a '+things[b.arg],two:'Capture 2 pieces',cards:'Play 3 cards',safe:'Don’t lose a piece',king:'Move your king twice',march:'Get a pawn to row '+b.arg,castle:'Castle',eat:'Eat a king'})[b.kind]
 export const betGoal=b=>['two','king','twice'].includes(b.kind)?2:['cards','three'].includes(b.kind)?3:1
@@ -473,6 +529,7 @@ export function options(board,id,ctx={}){
  if(ctx.armor)list=list.filter(m=>!clad({armor:ctx.armor,armor2:ctx.armor2},m.to)&&!clad({armor:ctx.armor,armor2:ctx.armor2},m.victim)&&!(m.captured&&!board.get(m.to)&&clad({armor:ctx.armor,armor2:ctx.armor2},m.to[0]+m.from[1])))
  const ice=ctx.ice,ban=ctx.ban
  if(ban)list=list.filter(m=>board.get(m.from).type!==ban&&!(m.swap&&board.get(m.to).type===ban)&&!(ban==='r'&&(m.rook||castles(m))))
+ if(ctx.zombies?.length){const dead=s=>ctx.zombies.includes(s);list=list.filter(m=>!dead(m.from)&&!dead(m.rook?.from)&&!(m.swap&&dead(m.to))&&!(castles(m)&&dead((m.to[0]==='g'?'h':'a')+m.from[1])))}
  if(ice)list=list.filter(m=>m.from!==ice&&m.rook?.from!==ice&&!(m.swap&&m.to===ice)&&!(castles(m)&&ice===(m.to[0]==='g'?'h':'a')+m.from[1]))
  return ctx.law?obey(board,id,list,ctx):list
 }

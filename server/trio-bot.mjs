@@ -1,7 +1,7 @@
 // The computer at a table of three. It is shown only what a player in its chair would see.
 import {view,play,wrath,WRATH} from './trio.mjs'
 import {kin,plain,moves,resolve,eaten,attacked,table,castable,usable,aims,trapped,kingOf,depth} from '../src/trio.mjs'
-import {askPrice,deck,extensions,isSpell,GOLDEN,COIN,YOINK,SABOTAGE,PEEK,FAKE,MIRROR,FROZEN,GHOST,ARMOR,REBORN,HOLE,PORTAL,TIMER,NOPE,SHRINK,DECOY,BOMB} from '../src/cards.mjs'
+import {askPrice,deck,extensions,isSpell,GOLDEN,COIN,YOINK,SABOTAGE,PEEK,FAKE,MIRROR,FROZEN,GHOST,ARMOR,REBORN,HOLE,PORTAL,TIMER,NOPE,SHRINK,DECOY,BOMB,LIGHTNING,WALL,ZOMBIE} from '../src/cards.mjs'
 const worth={p:1,n:3,b:3.2,r:5,q:9,k:40},any=l=>l[Math.floor(Math.random()*l.length)]
 // What he stands to win with a move, and what he leaves hanging.
 function judge(v,side,m,c){
@@ -25,12 +25,14 @@ function spell(v,side,hand){
  if(has(ARMOR)>=0){const s=aims(v,side,ARMOR).filter(s=>price(s)>=3&&attacked(v.board,c.walls,s,c.foes)).sort((x,y)=>price(y)-price(x))[0];if(s)return {use:has(ARMOR),square:s}}
  if(Math.random()>.4)return null
  for(const id of [MIRROR,TIMER])if(has(id)>=0)return {use:has(id)}
- for(const id of [SHRINK,BOMB])if(has(id)>=0)return {use:has(id),square:aims(v,side,id).sort((x,y)=>price(y)-price(x))[0]}
+ for(const id of [LIGHTNING,SHRINK,BOMB])if(has(id)>=0)return {use:has(id),square:aims(v,side,id).sort((x,y)=>price(y)-price(x))[0]}
  if(has(DECOY)>=0)return {use:has(DECOY),square:any(aims(v,side,DECOY))}
  for(const id of [YOINK,SABOTAGE,PEEK,FAKE])if(has(id)>=0)return {use:has(id),pick:mark()}
  if(has(FROZEN)>=0)return {use:has(FROZEN),square:aims(v,side,FROZEN).sort((x,y)=>price(y)-price(x))[0]}
  if(has(GHOST)>=0)return {use:has(GHOST),square:aims(v,side,GHOST).sort((x,y)=>depth(side,y)-depth(side,x))[0]}
  if(has(REBORN)>=0)return {use:has(REBORN),square:aims(v,side,REBORN)[0]}
+ if(has(ZOMBIE)>=0&&Math.random()<.6)return {use:has(ZOMBIE),square:aims(v,side,ZOMBIE).sort((x,y)=>Math.abs(price(x)-3)-Math.abs(price(y)-3)||Math.random()-.5)[0]}
+ if(has(WALL)>=0&&Math.random()<.5){const x=any(aims(v,side,WALL)),y=any(aims(v,side,WALL,x));if(y)return {use:has(WALL),squares:[x,y]}}
  if(has(HOLE)>=0&&Math.random()<.5)return {use:has(HOLE),square:any(aims(v,side,HOLE))}
  if(has(PORTAL)>=0&&Math.random()<.5){const x=any(aims(v,side,PORTAL)),y=any(aims(v,side,PORTAL,x));if(y)return {use:has(PORTAL),squares:[x,y]}}
  if(has(COIN)>=0&&!v.check.includes(side)&&Math.random()<.4)return {use:has(COIN)}
@@ -74,6 +76,6 @@ export function act(a,side){
  }
  list.sort((x,y)=>y.score-x.score)
  if(v.mode==='boss'&&side==='r'){for(const o of list.slice(0,14))o.score=ponder(v,side,o,c);const top=list.slice(0,14).sort((x,y)=>y.score-x.score);list.splice(0,14,...top)}
- for(const o of list.slice(0,6))if(!play(a,side,{slots:o.slots,move:{from:o.m.from,to:o.m.to,promotion:o.m.promotion}}))return
- for(const m of plain(a,side))if(!play(a,side,{slots:[],move:{from:m.from,to:m.to,promotion:m.promotion}}))return
+ for(const o of list.slice(0,6))if(!play(a,side,{slots:o.slots,move:{from:o.m.from,to:o.m.to,exit:o.m.exit,promotion:o.m.promotion}}))return
+ for(const m of plain(a,side))if(!play(a,side,{slots:[],move:{from:m.from,to:m.to,exit:m.exit,promotion:m.promotion}}))return
 }

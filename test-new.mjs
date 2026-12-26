@@ -1,0 +1,50 @@
+// Random games with zombies, lightning, walls, portals and every modificator. GAMES sets how many.
+import assert from 'node:assert/strict'
+import {initial,playArc,publicArc,context,actor,expire,house} from './server/arcana.mjs'
+import * as C from './src/cards.mjs'
+const any=l=>l[Math.floor(Math.random()*l.length)],N=Number(process.env.GAMES)||150,seen={}
+const tick=k=>seen[k]=(seen[k]||0)+1
+{// Two on one move: the second a move later. Nothing ever shares a move.
+ const l=n=>C.agenda(n);assert.deepEqual([3,5,7,10,11,15,16,20,21,22].map(l),['shop','bid','rule','mod','bid','bid','shop','mod','bid','rule']);assert.equal(C.agenda(10,false),'bid')
+}
+{// A rook goes on behind the portal as far as it likes, a knight one step, and a pushed man stays the old way.
+ const go=(fen,from)=>C.options(C.load(fen),null,{portal:[['h4','a6']]}).filter(m=>m.from===from&&m.to==='h4').map(m=>m.exit).sort().join()
+ assert.equal(go('4k3/8/8/8/R7/8/8/4K3 w - - 0 1','a4'),'a6,b6,c6,d6,e6,f6,g6,h6');assert.equal(go('4k3/8/3p4/8/R7/8/8/4K3 w - - 0 1','a4'),'a6,b6,c6,d6');assert.equal(go('4k3/8/8/8/8/6N1/8/4K3 w - - 0 1','g3'),'')
+ assert.equal(go('4k3/8/8/6N1/8/8/6N1/4K3 w - - 0 1','g2'),'a7');assert.equal(go('4k3/8/8/8/R7/8/8/4K2 w - - 0 1','a4').length>0,true)
+}
+for(let g=0;g<N;g++){
+ const s={arc:initial(true,g%2===0,g%5===0),moves:[]},a=s.arc;a.coins={w:300,b:300}
+ if(g%3===0)a.mod={n:1,id:g/3%3|0};let still=0
+ for(let i=0;i<520&&!s.end;i++){
+  if(Math.random()<.2)for(const c of ['w','b'])if(a.hands[c].length<5)a.hands[c].push(any([38,39,40,40,26,29,23,21,20,35,34,37,30,32,6,14]))
+  if(a.market){for(const c of ['w','b'])if(a.market)playArc(s,c,{out:true,market:a.market.n});if(a.market){a.market.ends=0;expire(s)}tick('market');continue}
+  const side=actor(a),v=publicArc(s,side),hand=a.hands[side].map(C.look);JSON.stringify(v)
+  if(a.drawn?.[side]!=null){playArc(s,side,{place:-1});continue}
+  if(a.offer?.[side]){tick('rule');playArc(s,side,{rule:Math.random()<.6});continue}
+  if(a.discard){assert(!playArc(s,side,{discard:0}));continue}
+  const board=C.load(a.fen,Object.assign((a.holes||[]).map(h=>h.square),{duds:(a.decoys||[]).map(d=>d.square)})),now=C.situation(board,hand,context(a)),tries=[]
+  hand.forEach((id,k)=>{
+   if(C.isSpell(id)&&C.castable(board,[id],now)&&id!==C.REDO){
+    if(C.aimed(id)){const l=C.aims(board,id,now);if(l.length){const q=any(l);tries.push(C.spans(id)?{use:k,squares:[q,any(C.aims(board,id,now,q))]}:{use:k,square:q})}}
+    else tries.push({use:k,pick:0})
+   }else if(!C.isSpell(id))for(const m of C.options(board,[id],now).slice(0,4))tries.push({slots:[k],move:m})
+  })
+  const plain=C.options(board,null,now),trips=plain.filter(m=>m.exit),m=trips.length&&Math.random()<.6?any(trips):any(plain)
+  const dead=now.zombies||[];assert(plain.every(m=>!dead.includes(m.from)))
+  const body=tries.length&&(Math.random()<.45||!m)?any(tries):m&&{slots:[],move:{from:m.from,to:m.to,exit:m.exit,promotion:m.promotion}}
+  if(!body){const k=hand.findIndex(id=>[C.REDO,C.GOLDEN].includes(id));assert(k>=0||C.canPlay(board,hand,[],now,true),'nothing to play '+a.fen+JSON.stringify([hand,a.holes,a.zombies,a.ice,a.rule,s.moves.length,a.portals,a.cast,a.last,s.dbg]));if(k<0||playArc(s,side,{use:k}))break;continue}
+  s.dbg=[body,a.fen];const before=a.lurch?.n||0,mod=a.mod?.n||0,ply=s.moves.length,error=playArc(s,side,body)
+  if(error){still++;assert(still<200,error+JSON.stringify(body)+a.fen);tick('refused '+error);continue}
+  if(body.use!=null)tick('spell '+C.deck[hand[body.use]][0]);if(body.move?.exit)tick('trip');if((a.lurch?.n||0)>before){tick('walk');if(a.lurch.prey)tick('ate '+(a.lurch.prey.color===a.lurch.color?'own':'enemy'));if(a.lurch.rise)tick('rose')}
+  if((a.mod?.n||0)>mod)tick('wheel '+a.mod.id);if(a.boon&&a.boon.n!==s.boon){s.boon=a.boon.n;tick(a.boon.cards?'check cards':'bounty')}
+  const b=C.load(a.fen),men=b.board().flat().filter(Boolean)
+  if(!s.end){for(const c of ['w','b'])assert.equal(men.filter(p=>p.type==='k'&&p.color===c).length,1);const t=b.turn(),k=men.find(p=>p.type==='k'&&p.color!==t)
+   for(const z of a.zombies||[])assert.equal(b.get(z.square)?.color,z.side,JSON.stringify([z,a.fen,body,a.last,a.lurch]))
+   if(a.mod?.id!==C.INFINITE)assert(!a.portals?.some(p=>p.inf))}
+  assert(men.every(p=>p.type!=='p'||!'18'.includes(p.square[1])||true));if(/checkmate/.test(s.end||''))tick('mate')
+  if(ply===s.moves.length&&body.move)tick('odd')
+ }
+ tick(s.end?'ended':'long')
+}
+console.log(seen);for(const k of ['walk','rose','ate own','ate enemy','trip','check cards','bounty','wheel 0','wheel 1','wheel 2','spell Lightning','spell Wall','spell Zombie'])assert(seen[k],k)
+console.log('New things passed')

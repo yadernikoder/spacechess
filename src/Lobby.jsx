@@ -1,10 +1,12 @@
 import {useState} from 'react'
 import Book from './Book'
+import {ModArt} from './Wheel'
+import {MODS} from './cards.mjs'
 import {BookOpen, Castle, Layers, Clock3, SlidersHorizontal} from 'lucide-react'
 export default function Lobby({seconds,busy,create,error}){
  const [reads,read]=useState(false),[cards,mode]=useState(false),[three,seat]=useState(''),trio=cards&&!!three,arcana=cards&&!three,[time,limit]=useState(seconds)
- const [evaluation,bar]=useState(false),[ratings,grades]=useState(false),[open,reveal]=useState(false),[preget,early]=useState(false)
- const settings={trio,mode:trio?three:undefined,arcana,open:arcana&&open,preget:arcana&&preget,seconds:time,evaluation,ratings,cheats:!arcana&&evaluation,casual:!arcana&&!evaluation&&ratings}
+ const [evaluation,bar]=useState(false),[ratings,grades]=useState(false),[open,reveal]=useState(false),[preget,early]=useState(false),[mods,choose]=useState(()=>MODS.map((_,i)=>i))
+ const settings={trio,mode:trio?three:undefined,mods:cards?mods:undefined,arcana,open:arcana&&open,preget:arcana&&preget,seconds:time,evaluation,ratings,cheats:!arcana&&evaluation,casual:!arcana&&!evaluation&&ratings}
  return <div className="hostSetup">
  <h3>01 · Game mode</h3>
  <div className="hostModes">{[false,true].map(a=><button key={String(a)} aria-pressed={cards===a} onClick={()=>mode(a)}>
@@ -17,6 +19,7 @@ export default function Lobby({seconds,busy,create,error}){
  {arcana&&<><h3><Layers/>04 · Hands</h3>
  <button className="hostToggle" role="switch" aria-checked={open} onClick={()=>{if(open)early(false);reveal(!open)}}>See each other’s cards<span/></button>
  <button className="hostToggle" role="switch" aria-checked={preget} onClick={()=>{if(!preget)reveal(true);early(!preget)}}>Preget<span/></button></>}
+ {cards&&<><h3><Layers/>{arcana?'05':'03'} · Modificators</h3>{MODS.map(([name],i)=><button key={name} className="hostToggle modToggle" role="switch" aria-checked={mods.includes(i)} onClick={()=>choose(l=>l.includes(i)?l.filter(v=>v!==i):[...l,i])}><i><ModArt id={i}/></i>{name}<span/></button>)}</>}
  {(arcana||trio)&&<button className="hostLocal bookOpen" type="button" onClick={()=>read(true)}><BookOpen/>Books</button>}
  {reads&&<Book close={()=>read(false)}/>}
  {arcana&&(evaluation||ratings)&&<p>Arcana compares material after standard replies. Hidden cards are excluded.</p>}

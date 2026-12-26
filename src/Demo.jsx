@@ -16,8 +16,8 @@ export const useFilm=(frames,live)=>{
 const has=(list,x,y)=>list?.some(([a,b])=>a===x&&b===y)
 export function Board({men,f}){
  return <span className="demo" aria-hidden="true">
-  {Array.from({length:25},(_,i)=>{const x=i%5,y=i/5|0;return <i key={i} className={((x+y)%2?'dim':'')+(has(f.marks,x,y)?' hit':'')+(has(f.gates,x,y)?' gate'+(f.gates[1][0]===x&&f.gates[1][1]===y?' far':'')+(f.own?' own':''):'')+(has(f.hole,x,y)?' pit':'')+(has(f.boom,x,y)?' boom':'')}>{has(f.bomb,x,y)&&<Bomb/>}</i>})}
-  {Object.entries(men).map(([id,[type,color]])=>{const p=f.at[id];return <b key={id} className={(p?'':'gone')+(f.warp===id?' warp':'')+(f.shake===id?' shake':'')+(f.ice===id?' iced':'')+(f.armor===id?' armed':'')+(f.gold===id?' gold':'')+(f.ghost===id||f.fake?.includes(id)?' faded':'')+(f.tiny===id?' tiny':'')} style={p&&{transform:`translate(${p[0]*100}%,${p[1]*100}%)`}}><Piece p={{type,color}}/></b>})}
+  {Array.from({length:25},(_,i)=>{const x=i%5,y=i/5|0;return <i key={i} className={((x+y)%2?'dim':'')+(has(f.marks,x,y)?' hit':'')+(has(f.gates,x,y)?' gate'+(f.gates[1][0]===x&&f.gates[1][1]===y?' far':'')+(f.own?' own':''):'')+(has(f.hole,x,y)?' pit':'')+(has(f.wall,x,y)?' brick':'')+(has(f.boom,x,y)?' boom':'')}>{has(f.bomb,x,y)&&<Bomb/>}</i>})}
+  {Object.entries(men).map(([id,[type,color]])=>{const p=f.at[id];return <b key={id} className={(p?'':'gone')+(f.warp===id?' warp':'')+(f.shake===id?' shake':'')+(f.ice===id?' iced':'')+(f.armor===id?' armed':'')+(f.gold===id?' gold':'')+(f.ghost===id||f.fake?.includes(id)?' faded':'')+(f.tiny===id?' tiny':'')+(f.rot?.includes(id)?' rot':'')} style={p&&{transform:`translate(${p[0]*100}%,${p[1]*100}%)`}}><Piece p={{type,color}}/></b>})}
   {f.tag&&<strong>{f.tag}</strong>}
   {f.no&&<em style={{left:f.no[0]*20+'%',top:f.no[1]*20+'%'}}>✕</em>}
  </span>
@@ -74,6 +74,9 @@ export const films={
  35:(()=>{const s={q:[2,3],r:[2,0]};return solo({q:['q','w'],r:['r','b']},{r:[2,0]},{at:s,fake:['q']},{at:{r:[2,3]},tag:'?!',ms:1600})})(),
  36:(()=>{const s={r:[1,4],p:[1,3],n:[1,2]};return solo({r:['r','w'],p:['p','w'],n:['n','b']},s,{at:s,marks:[[1,1]]},{at:{...s,r:[1,1]},ms:1600})})(),
  37:(()=>{const s={n:[2,2],p:[1,1],r:[3,2]},b={bomb:[[2,2]]};return solo({n:['n','b'],p:['p','b'],r:['r','b']},s,{at:s,...b,tag:'3'},{at:s,...b,tag:'2',ms:700},{at:s,...b,tag:'1',ms:700},{at:{},boom:[[1,1],[2,1],[3,1],[1,2],[2,2],[3,2],[1,3],[2,3],[3,3]],ms:800},{at:{},ms:900})})(),
+ 38:(()=>{const s={r:[2,1],p:[1,3]};return solo({r:['r','b'],p:['p','w']},s,{at:s,marks:[[2,1]],ms:700},{at:{p:[1,3]},boom:[[2,1]],ms:700},{at:{p:[1,3]},ms:1300})})(),
+ 39:(()=>{const s={r:[0,2],n:[3,3]},x={wall:[[2,1],[2,2]]};return solo({r:['r','b'],n:['n','b']},s,{at:s,...x},{at:{...s,r:[1,2]},...x,shake:'r',no:[2,2],ms:1100},{at:{r:[1,2],n:[1,4]},...x,ms:1500})})(),
+ 40:(()=>{const s={z:[1,3],n:[3,2],k:[0,4]},x={rot:['z','v']};return {men:{z:['b','w'],n:['n','b'],k:['k','w'],v:['n','w']},frames:[...pick(s,1),{at:s,used:true,rot:['z'],ms:900},{at:{z:[2,2],n:[3,2],k:[0,4]},used:true,rot:['z'],ms:900},{at:{z:[3,1],n:[3,2],k:[0,4]},used:true,rot:['z'],ms:800},{at:{z:[3,2],k:[0,4]},used:true,rot:['z'],ms:600},{at:{z:[3,2],k:[0,4],v:[3,1]},used:true,rot:['z'],ms:1600}]}})(),
  14:show(1,'k',[2,2],[...lines,...slants],[4,0]),
  1:solo({a:['p','w'],b:['p','b']},{a:[2,2],b:[3,2]},{at:{a:[2,2],b:[3,2]},marks:[[3,1]]},{at:{a:[3,1]},ms:1500}),
  7:(()=>{const s={a:[1,3],b:[3,1]},m={a:[1,1],b:[3,3]};return {men:{a:['r','w'],b:['q','b']},frames:[{at:s,lift:0},{at:{...s,a:m.a},lift:0},{at:m,lift:0},{at:m,lift:1},{at:s,used:true,tag:'↺',ms:1700}]}})(),

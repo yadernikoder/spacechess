@@ -19,6 +19,7 @@ import Stats from './Stats'
 import {Aurora} from './particles'
 import {memo,useState as state,useEffect as effect,useMemo,useRef} from 'react'
 import {MoonStar,Settings,Volume2,VolumeX,History,RotateCw,Copy,Flag,ChevronLeft,ChevronRight,ChevronsLeft,ChevronsRight,Info,Clock3,X,Swords,Crown,RefreshCw,DoorOpen,Link2,ChartColumn} from 'lucide-react'
+import {tock} from './sfx'
 import {Evaluation as Meter} from './stockfish'
 import {Mark,Trail,Reaction} from './motion'
 import {Fire} from './fire'
@@ -130,6 +131,8 @@ export default function Game({account,elo,username,signOut,send,trio}){
  update()
  return()=>clearTimeout(t)
  },[time,room.end,liveTurn,gameOver])
+ const secs=time?.start&&!startIn&&!room.end&&!gameOver&&!room.arc?Math.ceil(remaining/1000):null,pastSecs=useRef(null)
+ effect(()=>{if(secs!=null&&pastSecs.current!=null&&secs===pastSecs.current-1&&secs>9)tock();pastSecs.current=secs},[secs])
  useCountdown(liveTurn,remaining,!!(audio&&time?.start&&!startIn&&!room.end&&!busy&&!gameOver),room.code||room.epoch)
  effect(()=>{if(expired&&!gameOver&&!online&&!room.end)set({...room,clock:{...time,[liveTurn]:0,start:0},end:(liveTurn==='w'?'Black':'White')+' wins on time'})},[expired])
  effect(()=>{if(online&&room.players?.[side]){
@@ -335,7 +338,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  const flipSound=()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}
  // Three players have a table and a server of their own.
  function open3(t){show('');history.replaceState(null,'',location.pathname+'#'+t.code);enter(t)}
- async function host3(settings,guest){block(true);try{const start=await trio({action:'create',seconds:settings.seconds,mode:settings.mode,profile});if(start.error)toastMsg(start.error);else{if(guest)ring(guest,start.code);open3({code:start.code,start})}}catch{toastMsg('Connection failed. Try again.')}finally{block(false)}}
+ async function host3(settings,guest){block(true);try{const start=await trio({action:'create',seconds:settings.seconds,mode:settings.mode,mods:settings.mods,profile});if(start.error)toastMsg(start.error);else{if(guest)ring(guest,start.code);open3({code:start.code,start})}}catch{toastMsg('Connection failed. Try again.')}finally{block(false)}}
  if(three)return <Guard key={three.code}><Trio {...three} party={party(three.code)} who={account} again={code=>open3({code})} send={trio} profile={profile} audio={audio} toggleAudio={flipSound} leave={()=>{history.replaceState(null,'',location.pathname);location.reload()}}/></Guard>
  if(room.arc)return <Guard key={room.code}><Arcana room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={what=>{send({action:'emote',code:room.code,...what}).catch(()=>{})}} invite={()=>copy(true)} party={!ready&&party(room.code)} profileOf={side=>send({action:'card',code:room.code,side})} clocks={time?left:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/></Guard>
  return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>

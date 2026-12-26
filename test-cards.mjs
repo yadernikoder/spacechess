@@ -34,9 +34,9 @@ console.log('Card rules passed')
 // Special cards and eating the king.
 import {castable,load,situation,canPlay,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN} from './src/cards.mjs'
 import {initial,playArc,publicArc,context} from './server/arcana.mjs'
-const pairUp=(C,board,id,ctx,a=C.aims(board,id,ctx)[0])=>{return a?[a,C.aims(board,id,ctx,a)[id===C.PORTAL?0:1]]:[]}
+const pairUp=(C,board,id,ctx,a=C.aims(board,id,ctx)[0])=>{return a?[a,C.aims(board,id,ctx,a)[C.spans(id)?0:1]]:[]}
 const table=(fen,w=[],b=[],timed)=>{const s={arc:{...initial(timed),hands:{w,b}},moves:[]};if(fen)s.arc.fen=fen;return s}
-(await import('./server/arcana.mjs')).house.lots=0
+const {house:HOUSE}=await import('./server/arcana.mjs');HOUSE.lots=0;HOUSE.shop=false
 ;(await import('./server/arcana.mjs')).house.dark=false
 const shoo=s=>{const m=s.arc.market;if(m)for(const c of ['w','b'])if(s.arc.market)playArc(s,c,{out:true,market:m.n})}
 const go=(s,side,from,to,slots=[])=>playArc(s,side,{slots,move:{from,to}})
@@ -233,8 +233,8 @@ console.log('Random starts passed')
  const {BAN,MUDDLE,CHESS,guise,rollPrice}=await import('./src/cards.mjs'),ok=r=>assert.equal(r,undefined)
  const shuffle=[['g1','f3','g8','f6'],['f3','g1','f6','g8']]
  const play=(s,n)=>{for(let i=0;i<n;i++){const [a,b,c,d]=shuffle[load(s.arc.fen).get('g1')?0:1];for(const [side,f,t] of [['w',a,b],['b',c,d]]){s.arc.hands={w:[],b:[]};s.arc.discard=false;ok(go(s,side,f,t))}}}
- let s=table(null,[],[]);play(s,4);assert(!s.arc.offer?.w);play(s,1)
- assert(s.arc.offer.w,'white is offered a rule after five turns');assert(!s.arc.offer.b);s.arc.discard=false
+ let s=table(null,[],[]);play(s,6);assert(!s.arc.offer?.w);play(s,1)
+ assert(s.arc.offer.w,'white is offered a rule after seven turns');assert(!s.arc.offer.b);s.arc.discard=false
  assert.equal(publicArc(s,'b').offer,undefined);assert(publicArc(s,'w').offer)
  const at=(deal,hand=[])=>{const t=structuredClone(s);t.arc.offer={w:deal};t.arc.hands.w=hand;return t}
  // Banned piece
@@ -242,7 +242,7 @@ console.log('Random starts passed')
  t.arc.hands.w=[2];assert(go(t,'w','a1','b3',[0]),'banned even with a card');assert(playArc(t,'w',{rule:true}),'only once');assert.equal(publicArc(t,'w').ban,'r')
  assert.equal(publicArc(t,'b').ban,undefined);assert.equal(publicArc(t,'b').foeRule,undefined);assert.equal(publicArc(t,'b').foeCoins,undefined);assert(!JSON.stringify(publicArc(t,'b')).includes('200'))
  t.arc.open=true;assert.equal(publicArc(t,'b').foeRule.piece,'r');assert.equal(publicArc(t,'b').foeCoins,200)
- play(t,5);assert(!t.arc.rule.w,'runs out after five turns');assert(t.arc.offer.w,'and the next offer arrives')
+ play(t,5);assert(!t.arc.rule.w,'runs out after five turns');play(t,2);assert(t.arc.offer.w,'and the next offer arrives')
  t=at({id:BAN,piece:'q'},[1,2,3,4]);ok(playArc(t,'w',{rule:true}));assert.equal(t.arc.hands.w.length,5);assert.equal(t.arc.coins.w,210)
  const castle=load('4k3/8/8/8/8/8/8/4K2R w K - 0 1');assert(options(castle,null,{}).some(m=>m.to==='g1'));assert(!options(castle,null,{ban:'r'}).some(m=>m.from==='e1'&&m.to==='g1'))
  // Muddle
@@ -293,10 +293,10 @@ console.log('Random starts passed')
  assert(!s.arc.holes.length);clear(s);ok(go(s,'w','h2','h3'));clear(s);ok(go(s,'b','e7','e5'))
  // Portal: both players, safe exits only, blocked when the far end is taken
  s=table(null,[PORTAL],[]);assert(use(s,'w',PORTAL,{squares:['e4','e4']}));assert(use(s,'w',PORTAL,{squares:['e4','e2']}));assert(use(s,'w',PORTAL,{square:'e4'}));assert(use(s,'w',PORTAL,{squares:['e4','c5']}),'not in line');assert(use(s,'w',PORTAL,{squares:['e4','e8']}));assert(!C.aims(load(s.arc.fen),PORTAL,{},'a3').includes('a7'));ok(use(s,'w',PORTAL,{squares:['e4','c6']}));s.arc.portals[0].squares=['e4','c5']
- ok(go(s,'w','e2','e4'));assert(!at(s).get('e4'));assert.equal(at(s).get('c5').type,'p');assert.equal(s.arc.last.exit,'c5');clear(s)
- ok(go(s,'b','b7','b6'));clear(s);ok(go(s,'w','d2','d3'));clear(s);ok(go(s,'b','b6','c5'));assert.equal(at(s).get('e4').type,'p');assert.equal(at(s).get('e4').color,'b');assert(!at(s).get('c5'))
+ ok(go(s,'w','e2','e4'));assert(!at(s).get('e4'));assert.equal(at(s).get('c6').type,'p');assert.equal(s.arc.last.exit,'c6');clear(s)
+ ok(go(s,'b','d7','c6'));clear(s);ok(go(s,'w','d2','d3'));clear(s);ok(go(s,'b','c6','c5'));assert.equal(at(s).get('e3').type,'p');assert.equal(at(s).get('e3').color,'b');assert(!at(s).get('c5'))
  assert(!lst('3r2k1/8/8/8/8/8/8/4K3 w - - 0 1',null,{portal:[['e2','d5']]}).some(m=>m.startsWith('e1e2')),'never out into check')
- assert(lst('4r1k1/8/8/8/8/8/8/4K3 w - - 0 1',null,{portal:[['e2','a5']]}).includes('e1e2>a5'),'but out of check is fine')
+ assert(lst('4r1k1/8/8/8/8/8/8/4K3 w - - 0 1',null,{portal:[['e2','a5']]}).includes('e1e2>a6'),'but out of check is fine')
  assert(lst('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1',null,{portal:[['e3','a8']]}).filter(m=>m.startsWith('e2e3')).length===4,'a pawn out on the last row promotes')
  // Friendly Fire
  assert(lst(new Chess().fen(),FRIENDLY).includes('a1a2'));assert(!lst(new Chess().fen(),FRIENDLY).some(m=>m.endsWith('e1')))
@@ -388,8 +388,8 @@ console.log('Random starts passed')
  const step=(side,a,b,hand=[])=>{ok(go(s,side,a,b));s.arc.hands={w:[],b:[]};s.arc.hands[side==='w'?'b':'w']=hand;s.arc.discard=false}
  const exits=side=>{const v=publicArc(s,side),b=load(v.fen,Object.assign([...(v.pits||[])],{duds:v.duds}));return options(b,null,situation(b,v.hand,v)).filter(m=>m.exit).map(m=>m.to+'>'+m.exit).sort()}
  ok(playArc(s,'w',{use:0,squares:['d4','d5']}));assert(playArc(s,'w',{use:0,squares:['a4','a5']}),'only one of your own');step('w','h2','h3',[PORTAL])
- assert(playArc(s,'b',{use:0,squares:['d4','e5']}),'not on top of another');ok(playArc(s,'b',{use:0,squares:['e4','e5']}));assert.deepEqual(exits('b'),['d5>d4','e5>e4']);assert.equal(publicArc(s,'w').gates.length,2)
- step('b','h7','h6');assert.deepEqual(exits('w'),['d4>d5','e4>e5']);step('w','e2','e4');assert.equal(load(s.arc.fen).get('e5').color,'w')
+ assert(playArc(s,'b',{use:0,squares:['d4','e5']}),'not on top of another');ok(playArc(s,'b',{use:0,squares:['e4','e5']}));assert.deepEqual(exits('b'),['d5>d3','e5>e3']);assert.equal(publicArc(s,'w').gates.length,2)
+ step('b','h7','h6');assert.deepEqual(exits('w'),['d4>d6','e4>e6']);step('w','e2','e4');assert.equal(load(s.arc.fen).get('e6').color,'w')
  step('b','g7','g6');step('w','h3','h4');step('b','f7','f6');assert.equal(s.arc.portals.length,1,'his closes on its own time');assert.equal(s.arc.portals[0].side,'b');step('w','h4','h5');assert(!s.arc.portals.length)
  // A game saved before the change
  s.arc.portal={squares:['a4','a5'],side:'w',left:2};assert.deepEqual(publicArc(s,'b').portal,[['a4','a5']]);assert(!s.arc.portal)
@@ -400,7 +400,7 @@ console.log('Random starts passed')
  const {BULLET,CHESS,askPrice,VISIT,STAKES,deck:D,look:face}=await import('./src/cards.mjs'),ok=r=>assert.equal(r,undefined),V=publicArc
  const shuffle=(s,n)=>{for(let i=0;i<n;i++){const side=load(s.arc.fen).turn(),r=side==='w'?'g':'g',home=side==='w'?'1':'8';s.arc.hands={w:[],b:[]};s.arc.discard=false;s.arc.offer={};const at=load(s.arc.fen).get('g'+home)?.type==='n';ok(go(s,side,at?'g'+home:'f'+(side==='w'?'3':'6'),at?'f'+(side==='w'?'3':'6'):'g'+home))}}
  for(let id=0;id<D.length;id++)assert(askPrice(id)>=10&&askPrice(id)<=75,D[id][0])
- let s=table(null,[],[]);shuffle(s,VISIT*2-1);assert(!s.arc.market);s.arc.rule={w:{id:BULLET,left:9}};shuffle(s,1);const m=V(s,'w').market;assert.equal(m.cards.length,3);assert.equal(new Set(m.cards.map(c=>c.id)).size,3);assert(m.endsIn>30000&&m.ends===undefined);assert(!s.arc.due,'the fuse waits too')
+ HOUSE.shop=true;let s=table(null,[],[]);shuffle(s,VISIT*2-1);assert(!s.arc.market);s.arc.rule={w:{id:BULLET,left:9}};shuffle(s,1);const m=V(s,'w').market;assert.equal(m.cards.length,3);assert.equal(new Set(m.cards.map(c=>c.id)).size,3);assert(m.endsIn>30000&&m.ends===undefined);assert(!s.arc.due,'the fuse waits too')
  s.arc.hands={w:[],b:[]};s.arc.coins={w:200,b:200};const n=m.n,rich=()=>{s.arc.coins={w:200,b:200}}
  // Everything else waits
  assert.equal(go(s,'w','e2','e4'),'The dealer is here');assert(playArc(s,'w',{reroll:0}));assert(playArc(s,'w',{bet:0,stake:5}))
@@ -416,6 +416,7 @@ console.log('Random starts passed')
  s=visitNow();const m2=V(s,'w').market;assert(playArc(s,'w',{burn:0,market:n}));ok(playArc(s,'w',{buy:0,market:n}));assert(playArc(s,'b',{burn:0,market:n}),'not his to burn');ok(playArc(s,'w',{burn:0,market:n}));assert.deepEqual(s.arc.hands.w,[]);assert.equal(s.arc.coins.w,310-m2.cards[0].price);assert(playArc(s,'w',{burn:0,market:n}),'only once');assert(V(s,'b').market.cards[0].burned)
  s.arc.hands.w=[1,2,3,4,5];const had=s.arc.coins.w;ok(playArc(s,'w',{buy:1,market:n,swap:5}));assert.deepEqual(s.arc.hands.w,[1,2,3,4,5]);assert.equal(s.arc.coins.w,had+10-m2.cards[1].price);assert(playArc(s,'w',{buy:2,market:n,swap:6}));ok(playArc(s,'w',{buy:2,market:n,swap:5}));assert(!s.arc.market,'nothing left at all')
  s=visitNow();assert(!expire(s));assert(!expire(s,s.arc.market.ends+500));assert(expire(s,s.arc.market.ends+900));assert(!s.arc.market);assert.equal(s.moves.length%2,0,'nobody loses a turn');assert(!expire(s,Date.now()+1e6))
+ HOUSE.shop=false
  // Bribe
  s=table(null,[31,15,16],[2,122,4,5]);assert(playArc(s,'w',{use:0,pick:9}));ok(playArc(s,'w',{use:0,pick:1}));assert.equal(V(s,'w').peek.card,22);assert.equal(V(s,'b').peek.card,undefined);assert.equal(V(s,'b').peek.slot,1);assert.equal(s.arc.hands.b.length,4);assert(!JSON.stringify(V(s,'b')).includes('122'))
  ok(playArc(s,'w',{use:0,pick:2}));assert.deepEqual(s.arc.hands.w,[16,4]);ok(playArc(s,'w',{use:0,pick:0}));assert.deepEqual(s.arc.hands.b,[122,5]);s=table(null,[31],[2]);s.arc.open=true;assert(playArc(s,'w',{use:0,pick:0}),'nothing is hidden')
@@ -439,11 +440,11 @@ console.log('Random starts passed')
  // One of each kind, and never something within reach already
  for(let i=0;i<300;i++){s=table('rnb1kbnr/pppp1ppp/8/4p1q1/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 3',[],[1,2]);ok(go(s,'b','a7','a6'));const c=V(s,'w').bets.choices;assert.deepEqual(c.map(b=>b.pays),[2,3,5]);assert(!c.some(b=>b.arg==='q'),'the queen is already hanging')}
  // Storm: nobody goes into debt, hands stay legal, both sides grab at any time
- let bought=0,won=0,lost=0
+ HOUSE.shop=true;let bought=0,won=0,lost=0
  for(let g=0;g<14;g++){const {actor}=await import('./server/arcana.mjs'),t={arc:initial(true,false,g%3===0),moves:[]};if(g%2)t.arc.open=false;let n=0
   while(!t.end&&n++<260){const a=t.arc;a.coins??={w:60,b:60};const side=actor(a),me=V(t,side),any=l=>l[Math.random()*l.length|0]
    assert(a.coins.w>=0&&a.coins.b>=0,'debt');assert(a.hands.w.length<6&&a.hands.b.length<6)
-   if(a.market){const c=any(['w','b']),v=V(t,c),i=v.market.cards.findIndex(k=>!k.sold&&k.price<=v.coins);if(v.market.out[c])continue;if(i>=0&&v.rule?.id!==CHESS&&Math.random()<.7){ok(playArc(t,c,{buy:i,market:v.market.n,swap:0}));bought++}else if(v.market.cards.some(k=>k.sold===c&&!k.burned)&&Math.random()<.5){const b=v.market.cards.findIndex(k=>k.sold===c&&!k.burned),r=playArc(t,c,{burn:b,market:v.market.n});assert(!r||!a.hands[c].includes(v.market.cards[b].id),r)}else ok(playArc(t,c,{out:true,market:v.market.n}));continue}
+   if(a.market){const c=any(['w','b']),v=V(t,c),i=v.market.cards.findIndex(k=>!k.sold&&k.price<=v.coins);if(v.market.out[c])continue;if(i>=0&&v.rule?.id!==CHESS&&v.rule?.also?.id!==CHESS&&Math.random()<.7){ok(playArc(t,c,{buy:i,market:v.market.n,swap:0}));bought++}else if(v.market.cards.some(k=>k.sold===c&&!k.burned)&&Math.random()<.5){const b=v.market.cards.findIndex(k=>k.sold===c&&!k.burned),r=playArc(t,c,{burn:b,market:v.market.n});assert(!r||!a.hands[c].includes(v.market.cards[b].id),r)}else ok(playArc(t,c,{out:true,market:v.market.n}));continue}
    for(const c of ['w','b']){const v=V(t,c)}
    if(a.due&&Math.random()<.2){const {expire}=await import('./server/arcana.mjs');expire(t,a.due+1000);continue}
    if(me.offer&&!a.burner){ok(playArc(t,side,{rule:Math.random()<.8}));continue}
@@ -456,7 +457,7 @@ console.log('Random starts passed')
    if(!plays.length)break
    const slots=any(plays),m=any(options(board,slots.length?slots.map(i=>now.hand[i]):null,ctx));ok(playArc(t,side,{slots,move:m}))
    for(const c of ['w','b'])if(a.news?.[c]&&!a.news[c].seen){a.news[c].seen=1;a.news[c].won?won++:lost++}}}
- assert(bought&&won&&lost);console.log('Market, bets and bribes passed',{bought,won,lost})
+ HOUSE.shop=false;assert(bought&&won&&lost);console.log('Market, bets and bribes passed',{bought,won,lost})
 }
 
 {// A bought card is shown first, then replaces one or burns
@@ -481,10 +482,10 @@ console.log('Random starts passed')
  x=trip('8/8/8/2k5/8/8/8/R5K1 w - - 0 1','a1','a4',['a4','c5']);assert.equal(on(x,'c5'),'wr');assert.equal(on(x,'a4'),'bk','a king is pushed, never eaten');assert(!x.end)
  x=trip('6k1/8/8/2n5/b7/8/8/R5K1 w - - 0 1','a1','a4',['a4','c5']);assert.equal(on(x,'c5'),'wr');assert.equal(on(x,'a4'),'');assert.equal(x.arc.last.defender.type,'b');assert.equal(x.arc.last.second.type,'n')
  x=trip('6k1/8/8/2n5/8/8/8/R5K1 w - - 0 1','a1','a4',['a4','c5'],{armor:{square:'c5',side:'b'}});assert.equal(on(x,'c5'),'wr');assert.equal(on(x,'a4'),'bn','armor is pushed')
- x=trip('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1','e2','e4',['e4','b1']);assert.equal(on(x,'b1'),'wp');assert.equal(x.arc.fen.split(' ')[3],'-')
+ x=trip('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1','e2','e4',['e4','b1']);assert.equal(on(x,'b2'),'wp');assert.equal(x.arc.fen.split(' ')[3],'-')
  const up=options(load('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1'),null,{portal:[['e3','a8']]}).filter(m=>m.to==='e3');assert.deepEqual(up.map(m=>m.promotion).sort(),['b','n','q','r'])
  x=table('6k1/8/8/8/8/8/4P3/4K3 w - - 0 1');x.arc.portals=[{squares:['e3','a7'],side:'w',left:3}];x.arc.portals[0].squares=['e3','b8'];ok(playArc(x,'w',{slots:[],move:{from:'e2',to:'e3',promotion:'n'}}));assert.equal(load(x.arc.fen).get('b8').type,'n')
- x=table('6k1/P7/8/8/8/8/8/4K3 w - - 0 1');x.arc.portals=[{squares:['a8','d4'],side:'w',left:3}];ok(playArc(x,'w',{slots:[],move:{from:'a7',to:'a8',promotion:'q'}}));assert.equal(load(x.arc.fen).get('d4').type,'q')
+ x=table('6k1/P7/8/8/8/8/8/4K3 w - - 0 1');x.arc.portals=[{squares:['a8','d4'],side:'w',left:3}];ok(playArc(x,'w',{slots:[],move:{from:'a7',to:'a8',promotion:'q'}}));assert.equal(load(x.arc.fen).get('d5').type,'q')
  assert(!exits('2r3k1/8/8/2K5/8/8/8/R7 w - - 0 1',['a4','c3']).some(m=>m.startsWith('a1')),'still never into check')
  const s=table('6k1/8/8/2n5/8/8/8/R5K1 w - - 0 1');s.arc.portals=[{squares:['a4','c5'],side:'b',left:3}];ok(go(s,'w','a1','a4'))
  const p=load(s.arc.fen);assert.equal(p.get('c5').type,'r');assert(!p.get('a4'));assert.equal(s.arc.last.defender.type,'n');assert.equal(s.arc.last.victim,'c5');assert.equal(s.arc.last.exit,'c5')

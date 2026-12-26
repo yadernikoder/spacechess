@@ -92,7 +92,7 @@ function Style({bank,locker}){
    return <section key={kind}><h3>{name}<small>{own.length} / {Object.keys(SKINS[kind]).length}</small></h3><div className="styleRow">{[null,...own].map(id=>{const [tier,label]=id?SKINS[kind][id]:[0,'Default'],on=(wear[kind]??null)===id;return <button key={id||'none'} className={'chipCard'+(on?' on':'')} style={{'--tint':id?TINTS[tier]:'#8a80a8'}} disabled={!box||busy} aria-pressed={on} onClick={()=>put(kind,id)}><Look kind={kind} id={id||''}/><small>{label}</small></button>})}
     <button className="chipCard getMore" style={{'--tint':'#6a5a9a'}} onClick={()=>locker(kind)}><Package/><small>Cases</small></button></div></section>})}</div>
 }
-const tests={all:()=>sfx('coins'),pieces:()=>sfx('move'),cards:()=>sfx('burn'),buttons:()=>sfx('press'),voices:()=>shoutOut('great')}
+const tests={all:()=>sfx('coins'),pieces:()=>sfx('move'),cards:()=>sfx('burn'),buttons:()=>sfx('press'),clock:()=>sfx('toll'),voices:()=>shoutOut('great')}
 export function Volumes(){
  const [v,set]=useState(volumes)
  return <div className="volumes">{GROUPS.map(([k,name])=><label key={k}><span>{name}</span><input type="range" min={0} max={100} value={Math.round(v[k]*100)} style={{'--v':v[k]*100+'%'}} onChange={e=>{const n=Number(e.target.value)/100;setVolume(k,n);set(volumes())}} onPointerUp={tests[k]} onKeyUp={tests[k]}/><b>{Math.round(v[k]*100)}</b></label>)}</div>

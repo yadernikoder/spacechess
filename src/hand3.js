@@ -1,6 +1,6 @@
 // A real hand in three dimensions, bent at its joints. Model: "Hand" by dagtholander on Sketchfab, CC BY 4.0. Bones and weights were added here.
 import {GLOVES} from './looks'
-import {sharp} from './lite'
+import {lite,sharp} from './lite'
 const UNIT=45,MID=[-.05,1.25,.3],DEEP=Math.PI/180
 const add=(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)},lerp=(a,b,k)=>Array.isArray(a)?a.map((v,i)=>lerp(v,b[i],k)):a+(b-a)*k
 // Small matrices: nine numbers for the turn, three for the way.
@@ -69,7 +69,7 @@ async function load(){
 const color=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255)
 // Draws the hand onto a flat picture whose own middle is at ox, oy.
 export function draw3(g,p,skin,W,H,ox,oy,turned){
- const {where,canvas,t}=model,q=sharp(2);if(canvas.width!==Math.round(W*q)||canvas.height!==Math.round(H*q)){canvas.width=Math.round(W*q);canvas.height=Math.round(H*q)}
+ const {where,canvas,t}=model,q=lite()?.75:sharp(1.500);if(canvas.width!==Math.round(W*q)||canvas.height!==Math.round(H*q)){canvas.width=Math.round(W*q);canvas.height=Math.round(H*q)}
  gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
  const all=bones(p),flatten=new Float32Array(192);all.forEach((b,i)=>{for(let r=0;r<3;r++){flatten.set(b.m.slice(r*3,r*3+3),i*12+r*4);flatten[i*12+r*4+3]=b.t[r]}})
  gl.uniform4fv(where.b,flatten);const x=2*UNIT/W,y=2*UNIT/H;gl.uniform4f(where.fit,x,(ox-MID[0]*UNIT)*2/W-1,y,1-(oy-45+MID[1]*UNIT)*2/H)

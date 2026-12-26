@@ -1,6 +1,6 @@
 import {useEffect,useRef} from 'react'
 import * as T from 'three'
-import {sculpt} from './Table'
+import {masonry,sculpt} from './Table'
 import {shore,ALL,xy,depth,SIDES} from './trio.mjs'
 import {calm} from './spells'
 import {lite,sharp} from './lite'
@@ -61,7 +61,9 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
    state.anims.push(now=>{let more=false;for(const [m,d] of all){const k=(now-t0-d*70)/440;if(k<1)more=true;m.position.y=k>0&&k<1?Math.sin(k*Math.PI)*Math.max(.25,1.3-d*.07):0}if(!more)all.forEach(([m])=>m.userData.busy=false);return more});state.kick()
   }
   const shrink=s=>{const f=state.at.get(s);if(!f||calm())return;const t0=performance.now();state.anims.push(now=>{const t=Math.min(1,(now-t0)/900),k=t<.74?1.25-t/.74*1.1+Math.sin(t*34)*.09*(1-t):t<.9?.15+(t-.74)/.16*1.1:1.25-(t-.9)/.1*.25;f.scale.setScalar(Math.max(.08,t===1?1:k));return t<1});state.kick()}
-  api.current={shrink,at,wave,lens:focus,locate:(s,h=.2)=>{const r=canvas.getBoundingClientRect(),[x,z]=place(s),p=d=>new T.Vector3(x+Math.cos(angle)*d,h,z-Math.sin(angle)*d).project(camera),c=p(0);return {x:r.left+(c.x+1)*r.width/2,y:r.top+(1-c.y)*r.height/2,size:Math.abs(p(.5).x-p(-.5).x)*r.width/2}}}
+  const lurch=(l,wait)=>{const f=state.at.get(l.to),up=l.rise&&state.at.get(l.rise.square);if(!f)return;const [ax,az]=place(l.from),[bx,bz]=place(l.to),t0=performance.now()+wait;let go=false
+   const old=f.name;state.anims.push(now=>{const g=state.at.get(l.to),u=l.rise&&state.at.get(l.rise.square);if(!g)return false;const t=clamp((now-t0)/720),k=ease(t),r=clamp((now-t0-820)/520);g.userData.busy=true;g.position.set(ax+(bx-ax)*k,Math.abs(Math.sin(t*Math.PI*4))*.09,az+(bz-az)*k);g.rotation.z=Math.sin(t*Math.PI*4)*.24;if(u)u.scale.setScalar(Math.max(.02,r));if(t<1||u&&r<1)return true;g.userData.busy=false;g.rotation.z=0;return false});state.kick()}
+  api.current={lurch,shrink,at,wave,lens:focus,locate:(s,h=.2)=>{const r=canvas.getBoundingClientRect(),[x,z]=place(s),p=d=>new T.Vector3(x+Math.cos(angle)*d,h,z-Math.sin(angle)*d).project(camera),c=p(0);return {x:r.left+(c.x+1)*r.width/2,y:r.top+(1-c.y)*r.height/2,size:Math.abs(p(.5).x-p(-.5).x)*r.width/2}}}
   const click=e=>{const s=at(e.clientX,e.clientY);if(s)live.current.tap(s)}
   canvas.addEventListener('click',click)
   return ()=>{canvas.removeEventListener('webglcontextlost',fallback);canvas.removeEventListener('click',click);cancelAnimationFrame(state.frame);state.kick=()=>{};resize.disconnect();api.current=null;men.clear();for(const o of [scene,...Object.values(models)])o.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});renderer.dispose()}
@@ -109,13 +111,14 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
   }
   for(const q of goals)flat(q,p.v.board[q]?halo:dot,p.v.board[q]?0xff5470:p.hue,.95,.014,true)
   for(const t of s.tiles)t.visible=!(p.v.holes||[]).some(h=>h.edge&&h.square===t.name);if(p.v.crack)for(const t of s.tiles)if(t.visible&&shore(t.name)<=p.v.crack)t.material.color.lerp(new T.Color(0xff3a1c),.5)
-  for(const h of p.v.holes||[]){if(h.edge){flat(h.square,s.gap??=new T.PlaneGeometry(1.03,1.03),0x07040f,1,-.02);continue}flat(h.square,pit,0x050208,1);flat(h.square,ring,0x8d4bff,.9,.016)}
-  for(const g of p.v.portals||[])g.squares.forEach((q,i)=>flat(q,ring,[0x5cc8ff,0xffa03c][i],.95,.016))
+  for(const h of p.v.holes||[]){if(h.edge){flat(h.square,s.gap??=new T.PlaneGeometry(1.03,1.03),0x07040f,1,-.02);continue}if(h.wall){s.marks.add(masonry([place(h.square)]));continue}flat(h.square,pit,0x050208,1);flat(h.square,ring,0x8d4bff,.9,.016)}
+  for(const g of p.v.portals||[])g.squares.forEach((q,i)=>flat(q,ring,(g.inf?[0xffd45c,0xff8a3d]:[0x5cc8ff,0xffa03c])[i],.95,.016))
   for(const i of p.v.ice||[]){const [x,z]=place(i.square),m=new T.Mesh(new T.BoxGeometry(.86,1.25,.86),new T.MeshStandardMaterial({color:0x9fe6ff,transparent:true,opacity:.42,roughness:.1}));m.position.set(x,.62,z);s.marks.add(m)}
   for(const q of p.picks||[])flat(q,halo,0xffd23f,1,.018)
   // A bomb sits on the head of whoever carries it, or on the bare square.
   for(const b of p.v.bombs||[]){const [x,z]=place(b.square),g=new T.Group(),hot=b.fuse<2,ball=new T.Mesh(new T.SphereGeometry(.2,18,12),new T.MeshStandardMaterial({color:hot?0x8a1a1a:0x211c33,roughness:.3,emissive:hot?0xff2a12:0,emissiveIntensity:.4})),spark=new T.Mesh(new T.SphereGeometry(.06,8,6),new T.MeshBasicMaterial({color:0xffd23f}));spark.position.set(.1,.27,0);g.add(ball,spark);g.position.set(x,p.v.board[b.square]?1.5:.22,z);s.marks.add(g)}
   for(const i of p.v.armor||[])flat(i.square,ring,0xffd23f,1,.02,true)
+  for(const z of p.v.zombies||[])s.at.get(z.square)?.traverse(o=>{if(o.isMesh&&!o.userData.rot){o.userData.rot=true;o.material=o.material.clone();o.material.color.lerp(new T.Color(0x4f9a2c),.72);o.material.emissive.set(0x2c6a12);o.material.emissiveIntensity=.5}})
   for(const [q,m] of s.at){m.userData.up=q===p.from;const g=[...(p.v.ghosts||[]),...(p.v.decoys||[])].some(h=>h.square===q);if(g)m.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.4}})}
  }
  live.current.props={v,from,moves,ready,hue,picks}

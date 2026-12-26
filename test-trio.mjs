@@ -101,7 +101,7 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
    const spells=h.flatMap((id,i)=>isSpell(id)&&id!==NOPE&&canPlay(v,side,h,[i])?[i]:[])
    if(spells.length&&Math.random()<.35){
     const i=any(spells),id=h[i],b={use:i};seen[id]=(seen[id]||0)+1
-    if(id===PORTAL){const x=any(aims(v,side,id));b.squares=[x,any(aims(v,side,id,x))]}else if(aimed(id))b.square=any(aims(v,side,id))
+    if([PORTAL,39].includes(id)){const x=any(aims(v,side,id));b.squares=[x,any(aims(v,side,id,x))]}else if(aimed(id))b.square=any(aims(v,side,id))
     if(chooses(id)){const f=any(a.alive.filter(c=>c!==side&&a.hands[c].length));b.pick={side:f,slot:0}}
     // Some cards are only good as one half of a pair right now.
     if(!single(v,side,[id])||aimed(id)&&!b.square&&!b.squares?.[0])continue
@@ -157,7 +157,7 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
     if(d||ids.length===1&&isSpell(ids[0])){
      if(!TR.castable(v,c,ids))continue
      const id=v.hand[main],rest=pick.filter(i=>i!==main),order=[id,...rest.map(i=>v.hand[i])],b={use:main,...(rest.length?{boost:rest}:{})};if(id===NOPE)continue
-     if(id===PORTAL){const x=any(aims(v,c,id));if(!x)continue;b.squares=[x,any(aims(v,c,id,x))]}else if(aimed(id)){const l=TR.targets(v,c,order);if(!l.length)continue;b.square=any(l)}
+     if([PORTAL,39].includes(id)){const x=any(aims(v,c,id));if(!x)continue;b.squares=[x,any(aims(v,c,id,x))]}else if(aimed(id)){const l=TR.targets(v,c,order);if(!l.length)continue;b.square=any(l)}
      if(chooses(id)){const f=any(a.alive.filter(x=>!TR.kin(x,c)&&a.hands[x].length>(label==='Fake Card+Fake Card'?1:0)));if(!f)continue;b.pick={side:f,slot:0}}
      e=play(a,c,b)
     }else{const l=moves(v,c,ids);if(!l.length)continue;const m=any(l);e=play(a,c,{slots:pick,move:{from:m.from,to:m.to,promotion:m.promotion}})}

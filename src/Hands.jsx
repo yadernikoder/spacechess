@@ -167,7 +167,7 @@ export default function Hands({api,skins}){
  useLayoutEffect(()=>{
   let frame=0;whenReal(()=>{})
   const make=(el,turned)=>{
-   const g=el.getContext('2d'),dpr=sharp(2);el.width=W*dpr;el.height=H*dpr;g.scale(dpr,dpr)
+   const g=el.getContext('2d'),dpr=lite()?.75:sharp(1.500);el.width=W*dpr;el.height=H*dpr;g.scale(dpr,dpr)
    return {el,g,turned,acts:[],keys:[],spot:null}
   }
   const seats={near:make(near.current,false),far:make(far.current,true)}
@@ -205,7 +205,11 @@ export default function Hands({api,skins}){
    const size=Math.max(.42,Math.min(.78,innerHeight/1150,innerWidth/900))*(s.turned?.86:1),base=s.turned?Math.PI:0,face=q=>q.turn??base+(q.side==='left'?-Math.PI/2:q.side==='right'?Math.PI/2:0)+(q.rot??-.34),from=face(a),swing=Math.atan2(Math.sin(face(b)-from),Math.cos(face(b)-from)),turn=from+swing*k
    const three=real(),P=deep[a.pose],Q=deep[b.pose],solid=three&&blend3(P,Q,k),hold=q=>typeof q.grip==='string'?spot3(solid,q.grip):q.grip,u=three&&hold(P),v=three&&hold(Q)
    const [gx,gy]=three?[mix(u[0],v[0],k),mix(u[1],v[1],k)]:shape.grip,c=Math.cos(turn)*size,n=Math.sin(turn)*size
-   const skin=wear.current?.[s.turned?'far':'near'];if(three)paint3(s.g,solid,a.prop,skin,s.turned);else paint(s.g,shape,a.prop,skin)
+   const skin=wear.current?.[s.turned?'far':'near'];if(three){
+    // The picture is made again only when the fingers have moved. Carrying the hand around costs nothing.
+    const n=lite()?7:24,step=a.pose===b.pose?0:Math.round(k*n)/n,key=[a.pose,b.pose,step,a.prop,skin].join()
+    if(key!==s.drawn){s.drawn=key;paint3(s.g,blend3(P,Q,step),a.prop,skin,s.turned)}
+   }else paint(s.g,shape,a.prop,skin)
    s.el.style.visibility='visible'
    s.el.style.transform=`translate(${spot.x-(gx*c-gy*n)}px,${spot.y-(gx*n+gy*c)}px) rotate(${turn}rad) scale(${size*(turning&&!three?Math.max(.08,Math.abs(Math.cos(k*Math.PI))):1)},${size}) translate(${-OX}px,${-OY}px)`
    return true

@@ -1,4 +1,4 @@
-import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,PEEK,REBORN,SHRINK,DECOY,BOMB,castable,PEACE,passed,aims,parts,under,PACIFIST,HUNGRY,DRUNK,POTATO,BAN,CHESS,rollPrice,WORTH as keep,isFake,look} from './cards.mjs'
+import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,PEEK,REBORN,SHRINK,DECOY,BOMB,LIGHTNING,WALL,ZOMBIE,castable,PEACE,passed,aims,parts,under,PACIFIST,HUNGRY,DRUNK,POTATO,BAN,CHESS,rollPrice,WORTH as keep,isFake,look} from './cards.mjs'
 import {context,mayRoll} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
 const any=list=>list[Math.floor(Math.random()*list.length)]
@@ -66,7 +66,7 @@ export async function think(arc,side,level,fish,blind){
  const now=situation(board,hand,context(arc,side)),spell=id=>{const i=hand.indexOf(id);return i>=0&&castable(board,[id],now)?i:-1}
  const depth=Math.max(1,blind?Math.ceil(skill.depth/3):skill.depth),ms=blind?skill.ms/3:skill.ms
  const plain=options(board,null,now),crown=plain.find(m=>m.crown)
- const send=(slots,m)=>({slots,move:{from:m.from,to:m.to,promotion:m.promotion}})
+ const send=(slots,m)=>({slots,move:{from:m.from,to:m.to,exit:m.exit,promotion:m.promotion}})
  if(crown)return send([],crown)
  if(now.encore)return send([],plain.map(m=>({m,v:-rough(resolve(board,m))+Math.random()*20})).sort((x,y)=>y.v-x.v)[0].m)
  // The bomb is about to go off: walk it somewhere safe.
@@ -84,7 +84,7 @@ export async function think(arc,side,level,fish,blind){
   const score=s=>id===FROZEN?worth[board.get(s).type]+(board.attackers(s,side).length?250:0):(side==='w'?Number(s[1]):9-Number(s[1]))+Math.random()
   return {use:spell(id),square:list.sort((a,b)=>score(b)-score(a))[0]}
  }
- for(const id of [SHRINK,BOMB])if(spell(id)>=0){
+ for(const id of [LIGHTNING,SHRINK,BOMB])if(spell(id)>=0){
   const list=aims(board,id,now).filter(s=>!(arc.decoys||[]).some(d=>d.square===s)||Math.random()<.5).sort((a,b)=>worth[board.get(b).type]-worth[board.get(a).type]);if(list.length)return {use:spell(id),square:list[0]}
  }
  if(spell(DECOY)>=0&&Math.random()<.5){const list=aims(board,DECOY,now);if(list.length)return {use:spell(DECOY),square:any(list)}}
@@ -99,6 +99,12 @@ export async function think(arc,side,level,fish,blind){
   if(save)return {use:spell(HOLE),square:save}
   // Otherwise the square the enemy would miss the most.
   if(!board.inCheck()&&Math.random()<.35){const list=spots.map(s=>({s,n:passed(dig(s)).moves().length-dig(s).moves().length})).sort((a,b)=>a.n-b.n);return {use:spell(HOLE),square:list[Math.floor(Math.random()*3)]?.s||spots[0]}}
+ }
+ if(spell(ZOMBIE)>=0&&Math.random()<.5){const list=aims(board,ZOMBIE,now).sort((a,b)=>Math.abs(worth[board.get(a).type]-320)-Math.abs(worth[board.get(b).type]-320)||Math.random()-.5);if(list.length)return {use:spell(ZOMBIE),square:list[0]}}
+ if(spell(WALL)>=0){
+  const shut=(a,b)=>load(arc.fen,[...board.walls||[],a,b]),pairs=aims(board,WALL,now).flatMap(a=>aims(board,WALL,now,a).filter(b=>a<b).map(b=>[a,b])),save=board.inCheck()&&pairs.find(p=>!shut(...p).inCheck())
+  if(save)return {use:spell(WALL),squares:save}
+  if(!board.inCheck()&&pairs.length&&Math.random()<.3)return {use:spell(WALL),squares:any(pairs)}
  }
  if(spell(PORTAL)>=0&&Math.random()<.35){
   // One end within reach of his own pieces, the other deep in the enemy's half.

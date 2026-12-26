@@ -1,13 +1,27 @@
 import {loudness} from './volume'
 // Start offsets skip the silence at the front of the older clips.
-const clips={zap:[1,0],stamp:[1,0],tear:[.8,0],blast:[.8,0],press:[.5,0],gavel:[.9,0],slash:[.75,0],blink:[.75,0],hole:[.95,0],ice:[.85,0],clang:[.75,0],slam:[.95,0],yoink:[.8,0],poof:[.8,0],rewind:[.7,0],slide:[.65,0],bell:[.35,0],tick:[.55,0],snap:[.85,0],coins:[.95,0],page:[1,0],leaf:[.8,0],whoosh:[.7,0],open:[.9,0],shut:[1,0],coin:[.95,0],click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
-const GROUP={move:'pieces',capture:'pieces',check:'pieces',promotion:'pieces',end:'pieces',slash:'pieces',slide:'pieces',press:'buttons',click:'buttons'}
+const clips={zap:[1,0],stamp:[1,0],tear:[.8,0],blast:[.8,0],press:[.5,0],tock1:[.5,0],tock2:[.5,0],toll:[.75,0],gavel:[.9,0],slash:[.75,0],blink:[.75,0],hole:[.95,0],ice:[.85,0],clang:[.75,0],slam:[.95,0],yoink:[.8,0],poof:[.8,0],rewind:[.7,0],slide:[.65,0],bell:[.35,0],tick:[.55,0],snap:[.85,0],coins:[.95,0],page:[1,0],leaf:[.8,0],whoosh:[.7,0],open:[.9,0],shut:[1,0],coin:[.95,0],click:[.6,0],burn:[1,0],flip:[.65,0],draw:[.5,0],move:[.85,.18],capture:[.9,.26],check:[.85,.08],promotion:[.85,.14],end:[.85,.1]}
+const GROUP={move:'pieces',capture:'pieces',check:'pieces',promotion:'pieces',end:'pieces',slash:'pieces',slide:'pieces',press:'buttons',click:'buttons',tock1:'clock',tock2:'clock',toll:'clock'}
 const bank={},timers=new Set()
 let on=true
 export function setSound(value){on=value;if(!on){hush();hushVoice()}}
-export function preload(){
- for(const id in clips)if(!bank[id]){bank[id]=new Audio('./sounds/'+id+'.mp3');bank[id].preload='auto'}
+// Short sounds are unpacked in advance, without the silence at the front, so they start the moment they are asked for.
+let ac
+const buffers={}
+const unlock=()=>{try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume()}catch{}}
+async function unpack(id){
+ try{
+  ac??=new AudioContext();const b=await ac.decodeAudioData(await (await fetch('./sounds/'+id+'.mp3')).arrayBuffer()),d=b.getChannelData(0);let top=0,i=0
+  for(let k=0;k<d.length;k+=3){const v=Math.abs(d[k]);if(v>top)top=v}
+  while(i<d.length&&Math.abs(d[i])<top*.14)i++
+  buffers[id]={b,skip:Math.max(clips[id]?.[1]||0,i/b.sampleRate-.004,0)}
+ }catch{}
 }
+export function preload(){for(const id in clips)if(!bank[id]){bank[id]=true;unpack(id)}}
+if(typeof document!=='undefined'){preload();for(const e of ['pointerdown','keydown'])document.addEventListener(e,unlock,true)}
+let side=0
+// One second of a running clock.
+export const tock=()=>{side=1-side;sfx('tock'+(side+1))}
 // Every plain button answers with the same little beep. Cards, squares and dials have sounds of their own.
 if(typeof document!=='undefined')document.addEventListener('click',e=>{
  const b=e.target.closest?.('button,a.primary')
@@ -17,10 +31,11 @@ export function hush(){for(const t of timers)clearTimeout(t);timers.clear()}
 export function sfx(id,delay=0,rate=1){
  if(!on)return
  const start=()=>{
-  const a=bank[id]?bank[id].cloneNode():new Audio('./sounds/'+id+'.mp3')
-  const loud=loudness(GROUP[id]||(clips[id]?'cards':'voices'));if(!loud)return
-  a.volume=(clips[id]?.[0]??.84)*loud;a.playbackRate=rate
-  if(clips[id]?.[1])a.currentTime=clips[id][1]
+  const loud=loudness(GROUP[id]||(clips[id]?'cards':'voices')),volume=(clips[id]?.[0]??.84)*loud;if(!loud)return
+  const ready=buffers[id]
+  if(ready&&ac.state==='running'){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=ready.b;s.playbackRate.value=rate;g.gain.value=volume;s.connect(g);g.connect(ac.destination);s.start(0,ready.skip);return}
+  const a=new Audio('./sounds/'+id+'.mp3');a.volume=volume;a.playbackRate=rate
+  a.currentTime=ready?.skip||clips[id]?.[1]||(id==='press'?.345:0)
   a.play().catch(()=>{})
  }
  if(!delay)return start()
@@ -50,7 +65,6 @@ export function beam(len){
   return ()=>{try{out.gain.cancelScheduledValues(ac.currentTime);out.gain.setTargetAtTime(.0001,ac.currentTime,.03)}catch{}}
  }catch{}
 }
-let ac
 const noise=(len,shape)=>{const b=ac.createBuffer(1,Math.ceil(ac.sampleRate*len),ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=shape(i/ac.sampleRate,i);const s=ac.createBufferSource();s.buffer=b;return s}
 // Thunder: a dry crack, then a long roll that comes and goes.
 export function thunder(){

@@ -1,5 +1,5 @@
 // Arcana for three on a T: a bar of 14 by 8 with a stem of 8 by 3. Red sits at the foot, Blue on the left, Green on the right.
-import {under,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,PEACE,SOLO,GUARDS,RENT,FEE,RATE,deck,volley,loaded,extensions,isSpell,grabs,look,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,SNIPER,SHRINK,DECOY,YEET,BOMB,COPY,WHEEL,MOVES,duo,isDuo} from './cards.mjs'
+import {under,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,PEACE,SOLO,GUARDS,RENT,FEE,RATE,deck,volley,loaded,extensions,isSpell,grabs,look,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,SNIPER,SHRINK,DECOY,YEET,BOMB,COPY,WHEEL,MOVES,LIGHTNING,WALL,ZOMBIE,duo,isDuo} from './cards.mjs'
 // Four sit round a plus in two teams, Red with Gold and Blue with Green. The boss sits alone at the foot of the T.
 export const FULL=5,LAST=11
 export let SIDES=['r','b','g'],ALL=[],HOME=[]
@@ -103,7 +103,7 @@ export const hollow=a=>a.duds||(a.decoys||[]).map(d=>d.square)
 export function table(a,side){
  const walls=new Set((a.holes||[]).map(h=>h.square));walls.duds=new Set(hollow(a))
  return {walls,gates:(a.portals||[]).filter(p=>!p.own||p.side===side).map(p=>p.squares),armored:new Set((a.armor||[]).filter(v=>v.side!==side).map(v=>v.square)),
-  ice:new Set((a.ice||[]).filter(v=>v.side===side).map(v=>v.square)),foes:foesOf(a,side),free:(a.shield||[]).includes(side)}
+  dead:new Set((a.zombies||[]).filter(v=>v.side===side).map(v=>v.square)),ice:new Set((a.ice||[]).filter(v=>v.side===side).map(v=>v.square)),foes:foesOf(a,side),free:(a.shield||[]).includes(side)}
 }
 export const inCheck=(a,side)=>{const k=kingOf(a.board,side);return !!k&&attacked(a.board,table(a,side).walls,k,foesOf(a,side))}
 const latest=(map,side,alive)=>Object.entries(map||{}).filter(([c])=>!kin(c,side)&&alive.includes(c)).sort((x,y)=>y[1].n-x[1].n)[0]?.[1]
@@ -134,11 +134,24 @@ function finish(a,side,list,c){
  const through=m=>{
   const out=twin.get(m.to)
   if(!out||out===m.from||m.swap||m.bounce||kingly(a,m)||c.walls.has(out)||m.castle)return [m]
-  const there=bd[out],trip={...m,exit:out}
+  const there=bd[out],trip={...m,exit:out},made=t=>bd[m.from][1]==='p'&&!m.promotion&&depth(side,t.exit)>=LAST?crowned(t,side,t.exit):[t]
   if(there&&(kin(there[0],side)||there[1]==='k'||c.armored.has(out)))trip.push=true
-  return bd[m.from][1]==='p'&&!m.promotion&&depth(side,out)>=LAST?crowned(trip,side,out):[trip]
+  return there?made(trip):beyond(m,out).flatMap(exit=>made({...trip,exit,...(exit!==out?{gate:out}:{})}))
  }
- return list.flatMap(through).filter(m=>!eaten(bd,m).some(s=>c.armored.has(s))&&!c.ice.has(m.from)&&!c.ice.has(m.rook?.from)&&!(m.swap&&c.ice.has(m.to)))
+ // The way goes on behind the portal in the same direction. Whoever slides picks how far, everybody else takes one more step.
+ const beyond=(m,out)=>{
+  const [ax,ay]=xy(m.from),[bx,by]=xy(m.to),dx=bx-ax,dy=by-ay,w=Math.abs(dx),h=Math.abs(dy),line=!w||!h||w===h,x=line||w>h?Math.sign(dx):0,y=line||h>w?Math.sign(dy):0,type=bd[m.from][1]
+  const slides=line&&!m.yeet&&!m.friendly&&'brq'.includes(m.mask||type),far=[];let s=out
+  while(s=step(s,x,y)){
+   if(c.walls.has(s)||twin.has(s))break
+   if(s===m.from){if(slides)continue;break}
+   const p=bd[s]
+   if(p){if(!kin(p[0],side)&&p[1]!=='k'&&!c.armored.has(s)&&!(type==='p'&&!m.mask&&!(x&&y))&&!c.walls.duds.has(m.from))far.push(s);break}
+   far.push(s);if(!slides)break
+  }
+  return slides||!far.length?[out,...far]:far
+ }
+ return list.flatMap(through).filter(m=>!eaten(bd,m).some(s=>c.armored.has(s))&&![c.ice,c.dead].some(l=>l.has(m.from)||l.has(m.rook?.from)||m.swap&&l.has(m.to)))
 }
 // What a player promised. When his promises leave him nothing at all, they give way.
 function obey(a,side,list,cards,hungry=true){
@@ -277,6 +290,9 @@ export function rebirth(bd,s,side){return {...bd,[s]:side+'p'}}
 export function aims(a,side,id,from){
  const bd=a.board,c=table(a,side)
  if(id===HOLE)return ALL.filter(s=>!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s)))
+ if(id===WALL){const free=aims(a,side,HOLE),next=s=>straight.map(([x,y])=>step(s,x,y)).filter(q=>free.includes(q));return from?next(from):free.filter(s=>next(s).length)}
+ if(id===LIGHTNING)return Object.keys(bd).filter(s=>{if(kin(bd[s][0],side)||'kq'.includes(bd[s][1])||c.armored.has(s))return false;const next={...bd};delete next[s];return !c.foes.some(f=>{const k=kingOf(next,f);return k&&attacked(next,c.walls,k,[side])})})
+ if(id===ZOMBIE)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!c.walls.duds.has(s)&&!c.dead.has(s)&&!(a.ghosts||[]).some(g=>g.square===s))
  if(id===PORTAL){const open=aims(a,side,HOLE),joins=(x,y)=>between(x,y)?.every(s=>!bd[s]);return open.filter(s=>from?joins(from,s):open.some(o=>joins(s,o)))}
  if(id===REBORN){
   const s=a.fallen?.[side],p=s&&bd[s]
@@ -285,7 +301,7 @@ export function aims(a,side,id,from){
   return c.foes.some(f=>[1,-1].some(k=>after[beside(s,side,k)]===f+'k'))?[]:[s]
  }
  if(id===ARMOR)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!(a.armor||[]).some(v=>v.square===s))
- if(id===GHOST)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!c.walls.duds.has(s))
+ if(id===GHOST)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!c.walls.duds.has(s)&&!c.dead.has(s))
  if(id===SHRINK)return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&!'kp'.includes(bd[s][1])&&(bd[s][1]!=='n'||c.walls.duds.has(s)||depth(bd[s][0],s)>1&&depth(bd[s][0],s)<LAST))
  if(id===BOMB)return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&bd[s][1]!=='k'&&!(a.bombs||[]).some(b=>b.square===s&&!b.potato&&!b.hidden))
  if(id===DECOY)return mineFakes(a,side).length?[]:ALL.filter(s=>depth(side,s)<5&&!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s)))
@@ -334,7 +350,7 @@ function usablePair(a,side,ids){
  if(id===COIN)return !a.extra&&!a.bonus
  if(id===FAKE)return foes.some(f=>count(a,f)>1)
  if(id===YOINK)return foes.some(f=>count(a,f)>0)
- if(id===HOLE&&own(a.holes)||id===PORTAL&&own(a.portals)||id===GHOST&&own(a.ghosts))return false
+ if(id===HOLE&&own((a.holes||[]).filter(h=>!h.wall))||id===PORTAL&&own(a.portals)||id===GHOST&&own(a.ghosts))return false
  return targets(a,side,ids).length>0
 }
 export function usable(a,side,id){
@@ -346,7 +362,8 @@ export function usable(a,side,id){
  if(id===TIMER)return !!a.timed&&!a.veil
  if(id===COIN)return !a.extra&&!a.bonus
  if(id===GOLDEN)return inCheck(a,side)&&!(a.shield||[]).includes(side)
- if(id===HOLE&&mineIn(a.holes)||id===PORTAL&&mineIn(a.portals)||id===ARMOR&&mineIn(a.armor)||id===GHOST&&mineIn(a.ghosts))return false
+ if(id===WALL&&mineIn((a.holes||[]).filter(h=>h.wall))||id===ZOMBIE&&mineIn(a.zombies))return false
+ if(id===HOLE&&mineIn((a.holes||[]).filter(h=>!h.wall))||id===PORTAL&&mineIn(a.portals)||id===ARMOR&&mineIn(a.armor)||id===GHOST&&mineIn(a.ghosts))return false
  return aims(a,side,id).length>0
 }
 // Which enemies may be chosen, and whether a particular card of theirs must be.
@@ -359,5 +376,11 @@ export function canPlay(a,side,hand,slots){
  if(loaded(ids)&&usablePair(a,side,ids)||ids.length===1&&isSpell(ids[0])&&usable(a,side,ids[0]))return true
  if(ids.length&&!(ids.length===1&&isSpell(ids[0]))&&moves(a,side,ids).length)return true
  return extensions(hand,slots).some(i=>canPlay(a,side,hand,[...slots,i]))
+}
+// Where a zombie could go next. It eats whatever stands in its way, but never a king.
+export function prowl(a,from){
+ const bd=a.board,c=table(a,bd[from][0]),side=bd[from][0],type=bd[from][1],hard=new Set((a.armor||[]).map(v=>v.square)),shut=s=>c.walls.has(s)||hard.has(s)||(a.portals||[]).some(p=>p.squares.includes(s))||bd[s]?.[1]==='k'
+ const to=type==='p'?(()=>{const [fx,fy]=FWD[side],one=step(from,fx,fy),l=[1,-1].map(k=>beside(from,side,k)).filter(s=>s&&bd[s]);if(one&&!bd[one])l.push(one);return l})():reach(bd,c.walls,from,type)
+ return to.filter(s=>!shut(s))
 }
 export {look,FISH}

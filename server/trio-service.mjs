@@ -2,7 +2,7 @@
 import {initial,play,view,eliminate,expire} from './trio.mjs'
 import {act,boss,shop} from './trio-bot.mjs'
 import {seatsOf,plain} from '../src/trio.mjs'
-import {COIN,TOSS} from '../src/cards.mjs'
+import {COIN,TOSS,SPINNING} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
 import {reward} from './social.mjs'
 const enc=new TextEncoder()
@@ -33,7 +33,7 @@ export async function serve(db,req){
  if(action==='create'){
   const ms=[10,30,60,180,300,600].includes(body.seconds)?body.seconds*1000:0,key='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase()
   const mode=['duo','boss'].includes(body.mode)?body.mode:undefined,mine=mode==='boss'?'b':'r'
-  const s={trio:true,mode,ids:{[mine]:id},players:{[mine]:await player()},clock:ms?clockOf(mode,ms,0):null,ms,a:null};if(mode==='boss'){s.ids.r='bot';s.players.r={...BOSS}}
+  const s={trio:true,mode,ids:{[mine]:id},players:{[mine]:await player()},clock:ms?clockOf(mode,ms,0):null,ms,a:null,...(Array.isArray(body.mods)?{mods:body.mods.filter(n=>[0,1,2].includes(n))}:{})};if(mode==='boss'){s.ids.r='bot';s.players.r={...BOSS}}
   await sql('insert into games values(?,?,0)',key,JSON.stringify(s)).run()
   return answer(s,mine,key)
  }
@@ -44,7 +44,7 @@ export async function serve(db,req){
  const SIDES=seatsOf(s.mode)
  let side=SIDES.find(c=>s.ids[c]===id),changed=false
  // As soon as every chair is taken, the cards are dealt.
- function begin(){if(SIDES.every(c=>s.ids[c])){s.a=initial(!!s.clock,s.mode);if(s.clock)s.clock.start=now+3000}}
+ function begin(){if(SIDES.every(c=>s.ids[c])){s.a=initial(!!s.clock,s.mode,s.mods);if(s.clock)s.clock.start=now+3000}}
  if(action==='join'&&!side){
   // Whoever comes first sits down as the partner.
   side=(s.mode==='duo'?['y','b','g','r']:SIDES).find(c=>!s.ids[c]);if(!side)return error('Lobby full')
@@ -83,7 +83,7 @@ export async function serve(db,req){
    s.again=[...new Set([...(s.again||[]),side])];changed=true
    if(SIDES.every(c=>s.ids[c]==='bot'||s.again.includes(c))){
     const from=s.mode==='duo'?{r:'g',b:'r',y:'b',g:'y'}:s.mode==='boss'?{r:'r',b:'g',g:'b'}:{r:'g',b:'r',g:'b'},ms=s.ms||0,next='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase(),turn=o=>Object.fromEntries(SIDES.map(c=>[c,o[from[c]]]))
-    await sql('insert into games values(?,?,0)',next,JSON.stringify({trio:true,ids:turn(s.ids),players:turn(s.players),ms,mode:s.mode,clock:ms?clockOf(s.mode,ms,now+3000):null,a:initial(!!ms,s.mode)})).run();s.next=next
+    await sql('insert into games values(?,?,0)',next,JSON.stringify({trio:true,ids:turn(s.ids),players:turn(s.players),ms,mode:s.mode,clock:ms?clockOf(s.mode,ms,now+3000):null,mods:s.mods,a:initial(!!ms,s.mode,s.mods)})).run();s.next=next
    }
   }
  }
@@ -98,6 +98,7 @@ export async function serve(db,req){
   changed=true
  }else if(s.draw&&a&&a.ply>s.drawn+3){delete s.draw;changed=true}
  const over=!!a?.end,spend=(c,ply)=>{if(t?.start&&(a.turn!==c||a.ply!==ply)){t[c]=Math.max(1,t[c]-Math.max(0,now-t.start));t.start=now}}
+ const spun=a?.mod?.n||0
  if(a&&!a.end&&!changed){
   // The dealer's patience and a Bullet turn both run out on their own.
   {const c=a.turn,ply=a.ply;if(expire(a,now)){spend(c,ply);changed=true}}
@@ -121,7 +122,7 @@ export async function serve(db,req){
  const bots=a&&!a.end?SIDES.filter(c=>s.ids[c]==='bot'&&a.alive.includes(c)):[],bot=a?.market?bots.find(c=>!a.market.out[c]):bots.find(c=>c===a.turn)
  if(bot&&(a.market?!a.market.out[bot]:a.turn===bot)){
   const shopping=!!a.market,key=[bot,a.ply,a.wrath?.n||0,a.cast?.n||0,shopping?a.market.n:0].join(':'),hurry=t&&t[bot]<15000||a.due
-  const wait=()=>s.think={key,at:now+(shopping?2600+Math.random()*2500:hurry?600:1300+Math.random()*1500)+(!shopping&&a.last?.ids?.length?900:0)+(a.cast?.id===COIN&&!shopping?TOSS:0)}
+  const wait=()=>s.think={key,at:now+(shopping?2600+Math.random()*2500:hurry?600:1300+Math.random()*1500)+(!shopping&&a.last?.ids?.length?900:0)+(a.cast?.id===COIN&&!shopping?TOSS:0)+Math.max(0,(s.spin||0)-now)}
   if(s.think?.key!==key){wait();if(t?.start>now)s.think.at+=t.start-now;changed=true}
   else if(now>=s.think.at){
    const ply=a.ply;changed=true
@@ -132,6 +133,7 @@ export async function serve(db,req){
    }
   }
  }
+ if(a&&!a.end&&(a.mod?.n||0)>spun){s.spin=now+SPINNING;if(t?.start)t.start+=SPINNING;if(a.due)a.due+=SPINNING}
  // Nobody's clock runs while the dealer is at the table, or once it is over.
  if(changed&&a&&t){if(a.end||a.market)t.start=0;else if(!t.start)t.start=now}
  let prize

@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import Arcana from './Arcana'
 import Guard from './Guard'
 import {initial,publicArc,playArc,glimpse,expire,actor,context} from '../server/arcana.mjs'
-import {under,BLIND,askPrice,CHESS,GAVEL,load,options,situation,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
+import {under,BLIND,askPrice,CHESS,GAVEL,SPINNING,load,options,situation,look as real,COIN,TOSS,NOPE,YOINK,GOLDEN,REDO} from './cards.mjs'
 import {worn} from './looks'
 import {openFish} from './fish'
 import {levels,think,barter,shop} from './brain'
@@ -12,10 +12,10 @@ const rest=ms=>new Promise(r=>setTimeout(r,ms))
 const whole=a=>load(a.fen,Object.assign((a.holes||[]).map(h=>h.square),{duds:(a.decoys||[]).map(d=>d.square)}))
 export default function Bot({open,stage}){
  const params=new URLSearchParams(location.search),level=levels[params.get('bot')]?Number(params.get('bot')):2
- const limit=useRef({}),sales=useRef(0),watched=useRef(0),look0=useRef(worn()),tossed=useRef(0),brisk=useRef(false),table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
+ const limit=useRef({}),sales=useRef(0),wheels=useRef(0),turned=useRef(0),watched=useRef(0),look0=useRef(worn()),tossed=useRef(0),brisk=useRef(false),table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
  if(!table.current){
   const seconds=Number(params.get('seconds')),ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
-  table.current={arc:initial(ms>0,open||params.get('open')==='1',params.get('preget')==='1'),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',clock:ms?{w:ms,b:ms,start:Date.now()}:null}
+  table.current={arc:initial(ms>0,open||params.get('open')==='1',params.get('preget')==='1',params.has('mods')?params.get('mods').split('').map(Number):undefined),moves:[],ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',clock:ms?{w:ms,b:ms,start:Date.now()}:null}
   stage?.(table.current)
  }
  const me=useRef({name:'You',pic:'0'})
@@ -31,7 +31,7 @@ export default function Bot({open,stage}){
  const turn=()=>actor(table.current.arc)
  const left=c=>{const k=table.current.clock;return k?Math.max(0,k[c]-(k.start&&turn()===c&&!table.current.end?Math.max(0,Date.now()-k.start):0)):null}
  // No clock runs while the dealer is at the table.
- const freeze=()=>{const s=table.current;if(s.clock&&!s.end)s.clock.start=s.arc.market?0:s.clock.start||Date.now()+((s.arc.sold?.n||0)>sales.current?GAVEL:0);sales.current=s.arc.sold?.n||0}
+ const freeze=()=>{const s=table.current;if(s.clock&&!s.end)s.clock.start=s.arc.market?0:s.clock.start||Date.now()+((s.arc.sold?.n||0)>sales.current?GAVEL:0);sales.current=s.arc.sold?.n||0;if((s.arc.mod?.n||0)>wheels.current){wheels.current=s.arc.mod.n;if(s.clock?.start&&!s.end)s.clock.start+=SPINNING}}
  function act(side,body){
   const s=table.current,before=s.moves.length,was=turn(),spent=left(was)
   if(s.end)return 'Game finished'
@@ -97,6 +97,7 @@ export default function Bot({open,stage}){
     return
    }
    const shown=s.arc.sold?.n||0;if(shown>watched.current){watched.current=shown;await rest(GAVEL);if(!live||s.end)return}
+   if((s.arc.mod?.n||0)>turned.current){turned.current=s.arc.mod.n;await rest(SPINNING);if(!live||s.end)return}
    if(turn()==='w'){
     const trade=barter({...s.arc,hands:{...s.arc.hands,b:s.arc.hands.b.map(real)}},'b')
     if(trade&&s.arc.preget){await rest(rand(500,1100));glance(30);await rest(rand(500,800));if(live&&!s.end&&turn()==='w')act('b',trade);glance(-1);return}
@@ -152,7 +153,7 @@ export default function Bot({open,stage}){
    if(a.offer?.b)return act('b',{rule:false})
    if(a.discard)return act('b',{discard:0})
    const list=options(whole(a),null,situation(whole(a),a.hands.b.map(real),context(a,'b'))).sort(()=>Math.random()-.5)
-   for(const m of list)if(!act('b',{slots:[],move:{from:m.from,to:m.to,promotion:m.promotion}}))return
+   for(const m of list)if(!act('b',{slots:[],move:{from:m.from,to:m.to,exit:m.exit,promotion:m.promotion}}))return
   }
   run().catch(e=>{console.warn(e);rescue()})
   return ()=>{live=false}

@@ -49,4 +49,4 @@ export default function Market({market,ends,seats,buyer,choose,busy,buy,burn,lea
   </div></div></div>
 }
 // How many moves everybody has made.
-export const Moves=({n=0,hot})=><div className={'moveCount'+(hot?' hot':'')} role="img" aria-label={'Moves: '+n}><small>Moves</small><b key={n}>{n}</b></div>
+export const Moves=({n=0,hot})=>{const was=useRef(n);useEffect(()=>{if(n>was.current)sfx('toll');was.current=n},[n]);return <div className={'moveCount'+(hot?' hot':'')} role="img" aria-label={'Moves: '+n}><small>Moves</small><b key={n}>{n}</b></div>}
