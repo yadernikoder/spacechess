@@ -20,4 +20,8 @@ const F='r3k2r/pp3ppp/8/8/8/2N5/PPP2PPP/R3K2R w KQkq - 0 1'
 {const go=(fen,w,from,to)=>{const s=T(fen,w);assert.equal(playArc(s,'w',{slots:[],move:{from,to}}),undefined);return s.arc.last.grade},R=[['4r1k1/ppp1p1pp/8/3N4/8/8/PPP2PPP/R5K1 w - - 0 1','d5','f6'],['3qr1k1/p3pppp/2p5/1p6/4N3/3B4/PPP2PPP/R2Q2K1 w - - 0 1','e4','d6']]
  const lure=R.map(([f,a,b])=>go(f,[C.LIGHTNING],a,b)),bare=R.map(([f,a,b])=>go(f,[2],a,b)),loose=go('rnbqkbnr/ppp1pppp/8/3p4/8/2N5/PPPPPPPP/R1BQKBNR w KQkq - 0 1',[C.LIGHTNING],'c3','e4');console.log('lure',lure,'no card',bare,'loose',loose)
  assert(lure.includes('Brilliant'));assert(bare.every(g=>['Blunder','Mistake'].includes(g)));assert.notEqual(loose,'Brilliant')}
+// One winning move and he plays another: a miss. Two winning moves, or a man thrown away on top: not a miss.
+{const go=(fen,from,to)=>{const s=T(fen,[]);assert.equal(playArc(s,'w',{slots:[],move:{from,to}}),undefined);return s.arc.last.grade}
+ const one=[go('3q2k1/5ppp/8/8/8/8/3R1PPP/6K1 w - - 0 1','g2','g3'),go('6k1/5ppp/3q4/8/4N3/8/5PPP/4R1K1 w - - 0 1','g2','g3')],two=go('6k1/5ppp/3q4/8/4N3/8/3R1PPP/6K1 w - - 0 1','g2','g3'),hung=go('rnbqkbnr/ppp1pppp/8/3p4/8/4P3/PPPP1PPP/RNBQKBNR w KQkq - 0 1','d1','g4');console.log('only move missed',one,'one of two',two,'queen given away',hung)
+ assert.deepEqual(one,['Miss','Miss']);assert.notEqual(two,'Miss');assert.equal(hung,'Blunder')}
 console.log('Ratings passed')

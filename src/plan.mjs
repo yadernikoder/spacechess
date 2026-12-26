@@ -160,7 +160,15 @@ export function judge(arc,side,body,elo,all=LIMIT()){
   if(bait&&price-paid>=200)gift=true
   if(gift&&!bait){const bite=options(after,null,{}).find(x=>x.from===takers[0].s&&x.to===land);if(bite){const next=resolve(after,bite);trap=worth(sketch(next,ride(arc,m),side,arc.hands[side].map(look),body.slots,[]),me,20,Infinity,all*.12)>mine.v+250}}
  }
- out.grade=only?'Forced':call(best,mine.v,{second,elo,slack:bait?11:2,gift,taken,slipped})
+ // Was there one way only? The others are measured on their own, for next to a favourite they are just known to be no better.
+ let next=best
+ if(!only&&top!==mine&&best>=300&&best<20000&&best-mine.v>=200){
+  const rest=r.list.filter(p=>p!==top&&p!==mine&&p.at&&!p.coin).slice(0,5),t=Math.max(12,all*.4/Math.max(1,rest.length));next=mine.v
+  for(const p of rest)next=Math.max(next,sum((p.next===me?1:-1)*worth(p.at,p.next,30,Infinity,t),p.base,p.next===me?0:1))
+  for(const p of r.list)if(!p.at&&p!==top&&p!==mine)next=Math.max(next,p.v)
+  board(arc)
+ }
+ out.grade=only?'Forced':call(best,mine.v,{second,next,elo,slack:bait?11:2,gift,taken,slipped})
  if(out.grade==='Brilliant')out.score=Math.max(out.score,98)
  if(trap&&['Excellent','Good','Inaccuracy'].includes(out.grade))out.grade='Tricky'
  if(out.grade==='Miss'&&top.body.move)out.missed=top.body.move.from+' → '+(top.body.move.exit||top.body.move.to)

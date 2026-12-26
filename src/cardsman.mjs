@@ -23,7 +23,7 @@ export function estate(arc,side){return handWorth(arc.hands[side])+moneyWorth(ar
 // Winning chances from 0 to 100. A pawn matters less to somebody who is still learning.
 export const chance=(cp,elo=2000)=>50+50*(2/(1+Math.exp(-.00368208*(.68+.32*Math.max(0,Math.min(1,(elo-400)/1600)))*Math.max(-1500,Math.min(1500,cp))))-1)
 // What a decision is called, by the share of the winning chances it gave away.
-export function call(best,mine,{second=mine,elo,slack=2,gift=false,taken=false,slipped=false}={}){
+export function call(best,mine,{second=mine,next=best,elo,slack=2,gift=false,taken=false,slipped=false}={}){
  const p=v=>chance(v,elo),lost=p(best)-p(mine),mate=v=>v>=20000
  // A mate that was there: found, found the long way, or let go.
  const steps=v=>Math.ceil((30000-v)/2)
@@ -38,6 +38,8 @@ export function call(best,mine,{second=mine,elo,slack=2,gift=false,taken=false,s
  const wide=mate(best)||best<-20000?0:best-mine
  if(lost<.4&&wide<45)return p(best)-p(second)>=12&&p(second)<70&&!taken?'Great':'Best'
  if(slipped&&lost>10&&p(best)>=62&&p(mine)>=30)return 'Miss'
+ // One single decision was winning, and it was not this one. Whoever now stands badly has done something worse than miss it.
+ if(best>=300&&best-next>=200&&best-mine>=200&&mine>-150&&p(next)<=p(best)-7)return 'Miss'
  // Whoever still wins easily has not blundered.
  const fair=Math.max(mine>=600?Math.min(lost,5):lost,Math.abs(best)>700?Math.min(9,wide/75):0)
  return fair<=2?'Excellent':fair<=5?'Good':fair<=10?'Inaccuracy':fair<=20?'Mistake':'Blunder'
