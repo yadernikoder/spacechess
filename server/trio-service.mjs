@@ -29,11 +29,11 @@ export async function serve(db,req){
   const wear=parse(await sql('select data from lockers where player=?',id).first('data')).wear
   return {name:name||'Knight',wear,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
  }
- const answer=(s,side,key,others)=>Response.json({code:key,mode:s.mode,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,paid:s.paid?.[side],draw:s.a?.end?undefined:s.draw,again:s.again,next:s.next,...others})
+ const answer=(s,side,key,others)=>Response.json({code:key,mode:s.mode,ratings:s.ratings,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,paid:s.paid?.[side],draw:s.a?.end?undefined:s.draw,again:s.again,next:s.next,...others})
  if(action==='create'){
   const ms=[10,30,60,180,300,600].includes(body.seconds)?body.seconds*1000:0,key='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase()
   const mode=['duo','boss'].includes(body.mode)?body.mode:undefined,mine=mode==='boss'?'b':'r'
-  const s={trio:true,mode,ids:{[mine]:id},players:{[mine]:await player()},clock:ms?clockOf(mode,ms,0):null,ms,a:null,...(Array.isArray(body.mods)?{mods:body.mods.filter(n=>[0,1,2].includes(n))}:{})};if(mode==='boss'){s.ids.r='bot';s.players.r={...BOSS}}
+  const s={trio:true,mode,ids:{[mine]:id},players:{[mine]:await player()},clock:ms?clockOf(mode,ms,0):null,ms,a:null,ratings:body.ratings===true||undefined,...(Array.isArray(body.mods)?{mods:body.mods.filter(n=>[0,1,2].includes(n))}:{})};if(mode==='boss'){s.ids.r='bot';s.players.r={...BOSS}}
   await sql('insert into games values(?,?,0)',key,JSON.stringify(s)).run()
   return answer(s,mine,key)
  }
@@ -83,7 +83,7 @@ export async function serve(db,req){
    s.again=[...new Set([...(s.again||[]),side])];changed=true
    if(SIDES.every(c=>s.ids[c]==='bot'||s.again.includes(c))){
     const from=s.mode==='duo'?{r:'g',b:'r',y:'b',g:'y'}:s.mode==='boss'?{r:'r',b:'g',g:'b'}:{r:'g',b:'r',g:'b'},ms=s.ms||0,next='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase(),turn=o=>Object.fromEntries(SIDES.map(c=>[c,o[from[c]]]))
-    await sql('insert into games values(?,?,0)',next,JSON.stringify({trio:true,ids:turn(s.ids),players:turn(s.players),ms,mode:s.mode,clock:ms?clockOf(s.mode,ms,now+3000):null,mods:s.mods,a:initial(!!ms,s.mode,s.mods)})).run();s.next=next
+    await sql('insert into games values(?,?,0)',next,JSON.stringify({trio:true,ratings:s.ratings,ids:turn(s.ids),players:turn(s.players),ms,mode:s.mode,clock:ms?clockOf(s.mode,ms,now+3000):null,mods:s.mods,a:initial(!!ms,s.mode,s.mods)})).run();s.next=next
    }
   }
  }

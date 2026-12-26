@@ -84,9 +84,22 @@ export function masonry(spots){
  for(const [x,z] of spots)for(let r=0;r<4;r++)for(let c=0;c<3;c++){const m=new T.Mesh(geo,tones[(r*2+c)%3]);m.position.set(x+(c-1)*.33+(r%2?.03:-.03),.11+r*.215,z+(r%2?.04:-.04));g.add(m)}
  return g
 }
+// The way over the border: how far along, and how much of him is still through.
+export const across=(x,to,way,k,half)=>{const end=to+way*half*2;let p=x+(end-x)*k;const near=Math.abs(way*p-half);if(way*p>half)p-=way*half*2;return [p,Math.max(.05,Math.min(1,near/.55))]}
+// Two tall gates, one along each side of the board, leaning outwards so that everybody can see into them.
+export function gateways(half,length,z=0){
+ const g=new T.Group(),spin=[]
+ for(const way of [-1,1]){
+  const c=document.createElement('canvas');c.width=c.height=256;const p=c.getContext('2d'),color=way<0?'#5cc8ff':'#ffa03c';p.translate(128,128);p.lineCap='round'
+  for(let i=0;i<104;i++){const arm=i%4,t=(i>>2)/26,a=arm*Math.PI/2+t*5;p.strokeStyle=arm%2?'#ffffff':color;p.globalAlpha=.25+.75*(1-t);p.lineWidth=5+12*t;p.beginPath();p.arc(0,0,16+t*104,a,a+.5);p.stroke()}
+  const lean=new T.Group(),flat=new T.Group(),map=new T.CanvasTexture(c),disc=new T.CircleGeometry(1,48),dark=new T.Mesh(disc,new T.MeshBasicMaterial({color:0x07061a,transparent:true,opacity:.93,side:T.DoubleSide})),swirl=new T.Mesh(disc,new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,blending:T.AdditiveBlending,depthWrite:false})),rim=new T.Mesh(new T.TorusGeometry(1,.055,10,64),new T.MeshBasicMaterial({color}))
+  swirl.position.z=.02;flat.add(dark,swirl,rim);flat.scale.set(length/2,.78,1);flat.rotation.y=-way*Math.PI/2;lean.add(flat);lean.rotation.z=-way*.62;lean.position.set(way*(half+.72),.5,z);g.add(lean);spin.push(now=>{swirl.rotation.z=way*now/900})
+ }
+ g.userData.turn=now=>spin.forEach(f=>f(now));return g
+}
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
-export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,gone,edge,crack,plank,lens,fakes,picks,armor2,bricks,rot}){
+export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,gone,edge,crack,plank,lens,fakes,picks,armor2,bricks,rot,sides}){
  const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true),iced=useRef(null)
  handler.current=s=>{if(!disabled)tap(s)}
  useEffect(()=>{
@@ -324,7 +337,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
     tower.userData.busy=true;tower.position.set(rx,0,rz)
     state.anims.push(now=>{const t=clamp((now-start-140)/TRAVEL),k=smooth(t);tower.position.set(rx+(end.x-rx)*k,Math.sin(t*Math.PI)*(last.swap?1.5:.35),rz+(end.z-rz)*k);if(t===1){tower.userData.busy=false;return false}})
    }
-   const dx=to.x-x,dz=to.z-z,style=last.defender&&!last.back?skins?.[last.color]?.take:null,flip=style==='backflip',kick=style==='dropkick',high=last.yeet?3.1:kick?1.35:flip?2.3:cast?1.9:mask==='n'||board.get(last.exit||last.to)?.type==='n'?1.5:.06,long=Math.hypot(dx,dz)||1,stand=style==='sword'?Math.max(0,1-.95/long):1
+   const dx=to.x-x,dz=to.z-z,style=last.defender&&!last.back&&!last.seam?skins?.[last.color]?.take:null,flip=style==='backflip',kick=style==='dropkick',high=last.yeet?3.1:kick?1.35:flip?2.3:cast?1.9:mask==='n'||board.get(last.exit||last.to)?.type==='n'?1.5:.06,long=Math.hypot(dx,dz)||1,stand=style==='sword'?Math.max(0,1-.95/long):1
    mover.userData.busy=true;mover.position.set(x,0,z)
    let victim=last.defender&&put(last.defender,last.victim||last.to),shell,skin
    if(victim)victim.userData.busy=true
@@ -417,7 +430,8 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
      spark.color.set(0x8fdcff);spark.position.set(mover.position.x,1.2,mover.position.z);spark.intensity=(1-k)*22
      if(t<1)return
      spark.intensity=0
-    }else mover.position.set(x+dx*u,(cast?.5*(1-u):0)+Math.sin(t*Math.PI)*high,z+dz*u)
+    }else if(last.seam){const [px,s]=across(x,to.x,last.seam,u,5-(sides||1)),size=models[last.color+(board.get(last.to)?.type||'p')].scale;mover.position.set(px,(cast?.5*(1-u):0)+Math.sin(t*Math.PI)*high,z+dz*u);mover.scale.copy(size).multiplyScalar(s)}
+    else mover.position.set(x+dx*u,(cast?.5*(1-u):0)+Math.sin(t*Math.PI)*high,z+dz*u)
     if(flip){
      const e=smooth(clamp((t-.08)/.84))*Math.PI*2;mover.quaternion.setFromAxisAngle(new T.Vector3(-dz/long,0,dx/long),e).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),angle))
      const lift=.55;mover.position.y+=lift*(1-Math.cos(e));mover.position.x+=-dx/long*0
@@ -655,6 +669,13 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   for(const s of picks?picks.split(','):[]){const [x,z]=coords(s),geo=new T.TorusGeometry(.42,.035,10,44),mat=new T.MeshBasicMaterial({color:0xffd23f}),m=new T.Mesh(geo,mat);m.rotation.x=-Math.PI/2;m.position.set(x,.03,z);trash.push(geo,mat);group.add(m)}
   state.scene.add(group);state.kick();return ()=>{state.scene.remove(group);trash.forEach(t=>t.dispose());state.kick()}
  },[board,fakes,picks,flipped])
+ // The sides of the board, joined by two big gates.
+ useEffect(()=>{
+  const state=sceneRef.current;if(!state||!sides)return
+  const half=5-sides,group=gateways(half+.25,half*2),born=performance.now(),turn=now=>{const t=calm()?1:clamp((now-born)/600);group.scale.set(1,Math.max(.02,smooth(t)),Math.max(.02,smooth(t)));group.userData.turn(now)}
+  turn(born);state.scene.add(group);state.spin.add(turn);if(calm()){turn(born+700)}state.kick()
+  return ()=>{state.spin.delete(turn);state.scene.remove(group);group.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose()});state.kick()}
+ },[sides])
  // Rotten green, and a wall of real bricks.
  useEffect(()=>{
   const state=sceneRef.current;if(!state||!rot)return

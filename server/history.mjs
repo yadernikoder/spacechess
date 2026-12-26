@@ -1,3 +1,4 @@
+import {accuracy} from '../src/cardsman.mjs'
 import {parse} from '../src/skins.mjs'
 import {BANNERS} from '../src/titles.mjs'
 const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'
@@ -11,7 +12,7 @@ export function film(s){
 }
 export function record(db,s,code,rev,delta,score){
  const tally=c=>{const t={};for(const [,,ids,id,side] of s.film?.n||[])if(side===c)for(const k of [...(ids?ids.split(','):[]),...(id!==''?[id]:[])])t[k]=(t[k]||0)+1;return t}
- const who=(c,d)=>({name:s.players[c].name,pic:s.players[c].pic.length<2?s.players[c].pic:'',elo:s.players[c].elo,d,cards:tally(c)})
+ const who=(c,d)=>({name:s.players[c].name,pic:s.players[c].pic.length<2?s.players[c].pic:'',elo:s.players[c].elo,d,acc:accuracy(s.arc?.acc?.[c])??undefined,cards:tally(c)})
  const end=s.end||(score===.5?'Draw':(score?'White':'Black')+' wins by checkmate'),r=end.startsWith('White wins')?'w':end.startsWith('Black wins')?'b':'d'
  const info={arcana:!!s.arc,r,end,n:s.arc?s.film?.n.length-1||0:s.moves.length,w:who('w',delta),b:who('b',delta===undefined?undefined:-delta)}
  return db.prepare('insert into matches(id,w,b,ended,info,film) select ?,?,?,?,?,? where exists(select 1 from games where code=? and rev=?) on conflict(id) do nothing').bind(code,s.ids.w,s.ids.b,Date.now(),JSON.stringify(info),s.arc?JSON.stringify(s.film?.n||[]):s.moves.join(' '),code,rev)

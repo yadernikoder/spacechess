@@ -21,6 +21,18 @@ const X='abcdefghijklmn'
 export const sq=(x,y)=>x<0||x>13||y<0||y>(plus?13:10)||(y<3||y>10)&&(x<3||x>10)?null:X[x]+(y+1)
 export const xy=s=>[X.indexOf(s[0]),Number(s.slice(1))-1]
 const step=(s,dx,dy)=>{const [x,y]=xy(s);return sq(x+dx,y+dy)}
+// While the wheel says Infinite, the left and the right side of the bar are one.
+let joined=0
+export const tie3=(mod,edge)=>{joined=mod?.id===2?(edge||0)+1:0}
+const wide=()=>16-2*joined
+const hop=(s,dx,dy)=>{const [x,y]=xy(s);if(!joined)return sq(x+dx,y+dy);const lo=joined-1,n=wide(),X=x+dx;return sq(X<lo?X+n:X>=lo+n?X-n:X,y+dy)}
+// Whether a move went over a border: 1 out on the right, -1 out on the left.
+export function seam3(bd,walls,m,type=m.mask||bd[m.from]?.[1]){
+ if(!joined||m.swap||m.rook||m.yeet||m.bounce||m.snipe||!type)return 0
+ const n=wide(),[ax,ay]=xy(m.from),[bx,by]=xy(m.to),dx=bx-ax,dy=by-ay;if(!'brq'.includes(type))return Math.abs(dx)>n/2?-Math.sign(dx):0
+ const clear=d=>{if(d&&dy&&Math.abs(d)!==Math.abs(dy)||!d&&!dy||(type==='b'?!d||!dy:type==='r'&&d&&dy))return false;const k=Math.max(Math.abs(d),Math.abs(dy));let s=m.from;for(let i=1;i<k;i++){s=hop(s,Math.sign(d),Math.sign(dy));if(!s||bd[s]||walls?.has(s))return false}return true}
+ return clear(dx)?0:clear(dx+n)?1:clear(dx-n)?-1:0
+}
 const FWD={r:[0,1],b:[1,0],g:[-1,0],y:[0,-1]}
 // How far a square is from that player's own edge, his own back row being 1. Pawns are promoted on 11: the far side of the middle.
 export const depth=(side,s)=>{const [x,y]=xy(s);return side==='r'?y+1:side==='b'?x+1:side==='y'?14-y:14-x}
@@ -42,29 +54,32 @@ export function setup(){
 }
 lay()
 export const kingOf=(bd,side)=>{for(const s in bd)if(bd[s]===side+'k')return s}
+// Three for themselves: two of the kings live back to back at the borders, so nobody reaches a king through the sides.
+const shy=()=>joined&&shape==='three',over=(s,t)=>Math.abs(xy(s)[0]-xy(t)[0])>7
 export function attacked(bd,walls,s,foes){
+ const go=shy()?step:hop
  for(const [dx,dy] of around){
   let t=s,i=0
-  while(t=step(t,dx,dy)){
-   i++;if(walls.has(t))break
+  while(t=go(t,dx,dy)){
+   i++;if(t===s||walls.has(t))break
    const p=bd[t];if(!p)continue
    if(!walls.duds?.has(t)&&foes.includes(p[0])&&(p[1]==='q'||p[1]===(dx&&dy?'b':'r')||i===1&&p[1]==='k'))return true
    break
   }
  }
- for(const [dx,dy] of hops){const p=bd[step(s,dx,dy)];if(p?.[1]==='n'&&foes.includes(p[0]))return true}
- for(const f of foes){const [fx,fy]=FWD[f];for(const k of [1,-1])if(bd[step(s,-fx+fy*k,-fy+fx*k)]===f+'p')return true}
+ for(const [dx,dy] of hops){const p=bd[go(s,dx,dy)];if(p?.[1]==='n'&&foes.includes(p[0]))return true}
+ for(const f of foes){const [fx,fy]=FWD[f];for(const k of [1,-1])if(bd[go(s,-fx+fy*k,-fy+fx*k)]===f+'p')return true}
  return false
 }
 // Every square a piece of this type could step to from here, whoever stands on it.
 function reach(bd,walls,from,type){
  const list=[]
- if(type==='n'||type==='k'){for(const [dx,dy] of type==='n'?hops:around){const t=step(from,dx,dy);if(t&&!walls.has(t))list.push(t)}return list}
- for(const [dx,dy] of rays[type]){let t=from;while(t=step(t,dx,dy)){if(walls.has(t))break;list.push(t);if(bd[t])break}}
- return list
+ if(type==='n'||type==='k'){for(const [dx,dy] of type==='n'?hops:around){const t=hop(from,dx,dy);if(t&&!walls.has(t)&&!(bd[t]?.[1]==='k'&&shy()&&over(from,t)))list.push(t)}return [...new Set(list)]}
+ for(const [dx,dy] of rays[type]){let t=from,q=from,far=false;while(t=hop(t,dx,dy)){far||=!!joined&&over(q,t);q=t;if(t===from||walls.has(t)||far&&bd[t]?.[1]==='k'&&shy())break;list.push(t);if(bd[t])break}}
+ return joined?[...new Set(list)]:list
 }
 const crowned=(m,side,to=m.to)=>depth(side,to)>=LAST?['q','r','b','n'].map(promotion=>({...m,promotion})):[m]
-const beside=(s,side,k)=>{const [fx,fy]=FWD[side];return step(s,fx+fy*k,fy+fx*k)}
+const beside=(s,side,k)=>{const [fx,fy]=FWD[side];return hop(s,fx+fy*k,fy+fx*k)}
 function pawn(a,walls,from,side,slants){
  const bd=a.board,[fx,fy]=FWD[side],list=[]
  if(!slants){
@@ -140,10 +155,10 @@ function finish(a,side,list,c){
  }
  // The way goes on behind the portal in the same direction. Whoever slides picks how far, everybody else takes one more step.
  const beyond=(m,out)=>{
-  const [ax,ay]=xy(m.from),[bx,by]=xy(m.to),dx=bx-ax,dy=by-ay,w=Math.abs(dx),h=Math.abs(dy),line=!w||!h||w===h,x=line||w>h?Math.sign(dx):0,y=line||h>w?Math.sign(dy):0,type=bd[m.from][1]
+  const [ax,ay]=xy(m.from),[bx,by]=xy(m.to),dx=bx-ax+seam3(bd,c.walls,m)*wide(),dy=by-ay,w=Math.abs(dx),h=Math.abs(dy),line=!w||!h||w===h,x=line||w>h?Math.sign(dx):0,y=line||h>w?Math.sign(dy):0,type=bd[m.from][1]
   const slides=line&&!m.yeet&&!m.friendly&&'brq'.includes(m.mask||type),far=[];let s=out
-  while(s=step(s,x,y)){
-   if(c.walls.has(s)||twin.has(s))break
+  while(s=hop(s,x,y)){
+   if(c.walls.has(s)||twin.has(s)||far.includes(s))break
    if(s===m.from){if(slides)continue;break}
    const p=bd[s]
    if(p){if(!kin(p[0],side)&&p[1]!=='k'&&!c.armored.has(s)&&!(type==='p'&&!m.mask&&!(x&&y))&&!c.walls.duds.has(m.from))far.push(s);break}
@@ -158,15 +173,14 @@ function obey(a,side,list,cards,hungry=true){
  const rule=a.rule?.[side];if(!rule)return list
  const has=id=>under(rule,id),bd=a.board,ban=has(BAN)?.piece,calm=has(PACIFIST),still=has(TIRED)?.square,picks=has(WHEEL)?.picks,same=has(COPY)&&echo(a,side),foes=foesOf(a,side),walls=table(a,side).walls
  const fine=m=>{
-  if(m.crown)return true
   if(ban&&(bd[m.from][1]===ban||m.swap&&bd[m.to][1]===ban||m.rook&&ban==='r')||m.from===still||picks&&!picks.includes(m.from))return false
   if(calm&&eaten(bd,m).some(s=>!kin(bd[s][0],side)&&s!==calm.avenge))return false
   if(has(PEACE)){const after=resolve(bd,m);if(foes.some(f=>{const k=kingOf(after,f);return k&&attacked(after,walls,k,[side])}))return false}
   if(m.swap||m.bounce)return true
   const [x,y]=xy(m.from),[u,w]=xy(m.to)
-  return !(has(ONWARD)&&depth(side,m.to)<depth(side,m.from))&&!(has(TINY)&&Math.max(Math.abs(u-x),Math.abs(w-y))>2)
+  return !(has(ONWARD)&&depth(side,m.to)<depth(side,m.from))&&!(has(TINY)&&Math.max(joined?Math.min(Math.abs(u-x),wide()-Math.abs(u-x)):Math.abs(u-x),Math.abs(w-y))>2)
  }
- const bites=m=>m.crown||eaten(bd,m).some(s=>!kin(bd[s][0],side))
+ const bites=m=>eaten(bd,m).some(s=>!kin(bd[s][0],side))
  let kept=list.filter(fine)
  if(hungry&&has(HUNGRY)&&(cards?plain({...a,rule:undefined},side):kept).some(bites))kept=kept.filter(bites)
  const alike=m=>bd[m.from][1]===same
@@ -181,17 +195,16 @@ export function dues(a,side){
 // One square off, onto anything but a king. Never into check.
 export function stumble(a,side,m){
  const c=table(a,side),bd=a.board
- if(m.swap||m.bounce||m.yeet||m.crown||m.rook||m.exit||m.promotion||m.friendly||m.victim)return null
+ if(m.swap||m.bounce||m.yeet||m.rook||m.exit||m.promotion||m.friendly||m.victim)return null
  const list=around.map(([x,y])=>step(m.to,x,y)).filter(s=>s&&s!==m.from&&bd[s]?.[1]!=='k'&&!c.walls.has(s)&&!c.armored.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s))&&(bd[m.from][1]!=='p'||depth(side,s)>1&&depth(side,s)<LAST)).map(to=>({from:m.from,to,mask:m.mask,drunk:m.to})).filter(n=>safe(a,side,n,c))
  return list[Math.floor(Math.random()*list.length)]||null
 }
-// The plain moves. A player with no safe move left may play any move at all, and may be eaten for it.
+// The plain moves. Nobody leaves his own king in check, and nobody ever takes one.
 export function plain(a,side,c=table(a,side)){
  if(a.encore)return throws(a,side,c).filter(m=>safe(a,side,m,c))
- const list=finish(a,side,wild(a,side,c),c).filter(m=>!barred(a,m)).map(m=>kingly(a,m)?{...m,crown:true}:m)
+ const list=finish(a,side,wild(a,side,c),c).filter(m=>!barred(a,m)&&!kingly(a,m))
  if(c.free)return obey(a,side,list)
- const good=list.filter(m=>safe(a,side,m,c))
- return good.length?obey(a,side,good):obey(a,side,list,false,false)
+ return obey(a,side,list.filter(m=>safe(a,side,m,c)))
 }
 export const trapped=(a,side)=>{const c=table(a,side);return !c.free&&!a.encore&&inCheck(a,side)&&!finish(a,side,wild(a,side,c),c).some(m=>!barred(a,m)&&safe(a,side,m,c))}
 function throws(a,side,c){
@@ -277,7 +290,7 @@ export function moves(a,side,ids){
  const c=table(a,side)
  if(!ids?.length)return plain(a,side,c)
  if(a.encore)return []
- return obey(a,side,finish(a,side,cards(a,side,ids,c),c).filter(m=>safe(a,side,m,c)),true)
+ return obey(a,side,finish(a,side,cards(a,side,ids,c),c).filter(m=>!kingly(a,m)&&safe(a,side,m,c)),true)
 }
 // The straight way between two squares, or null when there is none.
 export function between(x,y){
@@ -347,7 +360,7 @@ export function targets(a,side,ids,from){
 }
 function usablePair(a,side,ids){
  const [id]=duo(ids),foes=foesOf(a,side),own=list=>(list||[]).some(v=>v.side===side)
- if(id===COIN)return !a.extra&&!a.bonus
+ if(id===COIN)return !a.extra&&!a.bonus&&!inCheck(a,side)
  if(id===FAKE)return foes.some(f=>count(a,f)>1)
  if(id===YOINK)return foes.some(f=>count(a,f)>0)
  if(id===HOLE&&own((a.holes||[]).filter(h=>!h.wall))||id===PORTAL&&own(a.portals)||id===GHOST&&own(a.ghosts))return false

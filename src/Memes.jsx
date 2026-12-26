@@ -25,33 +25,13 @@ function Burst({scene,board,spot}){
  <div className="fly"><div className="medal"><Mark grade={grade} marks={marks}/></div></div>
  {grade==='Brilliant'&&<div className="offering"><Piece p={p}/></div>}</div></div>
 }
-// Rates every move with Stockfish and celebrates or mourns it, exactly like the classic game.
-export default function Memes({on,last,ply,fen,plain,end,lead,spot,stage,report,hold=0}){
- const [scene,play]=useState(null),worker=useRef(),before=useRef(fen),seen=useRef(ply),timers=useRef([]),now=useRef({}),ended=useRef(!!end)
+// Celebrates or mourns every move, exactly like the classic game. The opinion is Cardsman's.
+export default function Memes({on,last,ply,fen,end,lead,spot,stage,report,hold=0}){
+ const [scene,play]=useState(null),before=useRef(fen),seen=useRef(ply),timers=useRef([]),now=useRef({}),ended=useRef(!!end)
  now.current={ply,spot,stage,report,end}
  const later=(ms,fn)=>timers.current.push(setTimeout(fn,ms))
  const show=(s,clip)=>{play({...s,id:Math.random()});shoutOut(clip)}
- useEffect(()=>{
-  if(!on)return
-  let w
-  try{w=worker.current=new Worker('./rank-worker.js?v=arcana1')}catch{return}
-  w.onmessage=({data:g})=>{
-   if(!g.grade||g.grade==='Unavailable')return
-   now.current.report(g.index,g.grade)
-   const job=w.jobs?.get(g.index)
-   if(!job||now.current.ply!==g.index||now.current.end)return
-   const p={type:g.sac||job.type,color:job.color},text=g.grade==='Brilliant'?'SAC THE '+names[g.sac||job.type]+'!':titles[g.grade]
-   if(!text)return
-   later(Math.max(0,job.lands-performance.now()),()=>{
-    if(now.current.ply!==g.index||calm())return
-    const r=now.current.stage.current?.getBoundingClientRect(),size=Math.min(r.width,r.height,innerWidth*.96,innerHeight*.8)
-    show({grade:g.grade,text,color:tints[g.grade],tag:g.missed?'Mate in one · '+g.missed:g.grade,p,board:{x:r.left+r.width/2,y:r.top+r.height/2,size},spot:now.current.spot(job.to,.3)},
-     g.grade==='Brilliant'?(g.sac||job.type):g.grade==='Great'?'great':g.grade==='Terrible'?'terrible':g.grade==='Wonderful'||g.grade==='Fork'?'up':'down')
-   })
-  }
-  w.jobs=new Map()
-  return ()=>{w.terminate();worker.current=null;timers.current.forEach(clearTimeout)}
- },[on])
+ useEffect(()=>()=>timers.current.forEach(clearTimeout),[])
  useEffect(()=>{
   const old=before.current,step=ply-seen.current
   before.current=fen;seen.current=ply
@@ -68,23 +48,21 @@ export default function Memes({on,last,ply,fen,plain,end,lead,spot,stage,report,
    else if(last.victim&&!last.exit&&!last.ids?.length)big('WHERE DID IT GO?','#94ebfc','En passant','up')
    else if(last.defender?.type==='q'&&last.defender.color!==last.color)big('QUEEN DOWN!','#ff9eca','Royal capture','up')
   }
-  // The engine knows nothing of holes, portals or free moves, so those turns stay unrated.
-  // Nor will it look at a king that could simply be taken.
-  const w=worker.current,then=new Chess(old,{skipValidation:true}),foe=last.color==='w'?'b':'w',crown=then.board().flat().find(p=>p?.type==='k'&&p.color===foe)
-  if(!crown||/p/i.test(old.split(' ')[0].split('/')[0]+old.split(' ')[0].split('/')[7])||/p/i.test(fen.split(' ')[0].split('/')[0]+fen.split(' ')[0].split('/')[7])||then.turn()!==last.color||then.isAttacked(crown.square,last.color))return
-  if(!w||!plain||last.exit||last.back)return
-  const job={index:ply,fen:old,recaptured:undefined}
-  if(!last.ids?.length&&!last.swap){
-   try{const c=new Chess(old),m=c.move({from:last.from,to:last.to,promotion:last.promotion});if(c.fen().split(' ')[0]!==fen.split(' ')[0])return;job.san=m.san}catch{return}
-  }else job.after=fen,Object.assign(job,{to:last.to,captured:last.defender?.color!==last.color?last.defender?.type:undefined,promotion:last.promotion,type:piece.type})
-  w.jobs.set(ply,{lands,type:p.type,color:p.color,to:last.to});w.postMessage(job)
+  // Cardsman has rated the move already. The loud ones get a picture.
+  const g=last.grade;if(!g)return
+  now.current.report(ply,g);const text=g==='Brilliant'?'SAC THE '+names[p.type]+'!':titles[g];if(!text||calm())return
+  later(Math.max(0,lands-performance.now()),()=>{
+   if(now.current.ply!==ply||now.current.end)return
+   const r=now.current.stage.current?.getBoundingClientRect();if(!r)return;const size=Math.min(r.width,r.height,innerWidth*.96,innerHeight*.8)
+   show({grade:g,text,color:tints[g],tag:last.missed?last.missed:g,p,board:{x:r.left+r.width/2,y:r.top+r.height/2,size},spot:now.current.spot(last.exit||last.to,.3)},g==='Brilliant'?p.type:g==='Great'?'great':g==='Terrible'?'terrible':'down')
+  })
  },[ply])
  useEffect(()=>{
   if(!on||!end||ended.current)return
   ended.current=true
-  if(!/checkmate|eating/.test(end)||calm())return
+  if(!/checkmate/.test(end)||calm())return
   const winner=end.startsWith('White')?'w':'b'
-  setTimeout(()=>show({text:end.includes('eating')?'KING EATEN!':'CHECKMATE!',p:{type:last?.color===winner&&before.current?new Chess(before.current,{skipValidation:true}).get(last.exit||last.to)?.type||'q':'q',color:winner},color:'#ffdb89',tag:end,cls:'mate',full:true},'mate'),lead+1500+hold)
+  setTimeout(()=>show({text:'CHECKMATE!',p:{type:last?.color===winner&&before.current?new Chess(before.current,{skipValidation:true}).get(last.exit||last.to)?.type||'q':'q',color:winner},color:'#ffdb89',tag:end,cls:'mate',full:true},'mate'),lead+1500+hold)
  },[end])
  useEffect(()=>{if(!scene)return;const t=setTimeout(()=>play(null),scene.cls==='mate'?6500:2150);return ()=>clearTimeout(t)},[scene])
  if(!scene)return null

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {initial,playArc,publicArc,context,actor,expire,house} from './server/arcana.mjs'
 import * as C from './src/cards.mjs'
 import {Chess} from './chess.js'
-house.shop=false
+house.shop=false;house.judge=false
 const {SNIPER,SHRINK,DECOY,YEET,BOMB,GHOST,FAKE,YOINK,COIN,DOUBLE,REBORN,PORTAL,HOLE,SWAP,FRIENDLY,PRESIDENT,TIMER,ARMOR,BOOMERANG,COPY,WHEEL,POTATO,NOPE,REDO,options,situation,load,look,deck}=C
 const ok=(e,w)=>assert.equal(e,undefined,w)
 const T=(fen,w=[],b=[],more={})=>({arc:{...initial(true),fen:fen||new Chess().fen(),hands:{w,b},discard:false,...more},moves:(fen||' w ').includes(' b ')?['--']:[]})

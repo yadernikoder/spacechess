@@ -14,7 +14,7 @@ export const deck=[
  // Retired. It keeps its number so games already running still read their hands correctly.
  ['Fish-and-Man','*',null,'This card has been retired.'],
  ['Nah, I’d Castle','k',null,'Castle with any rook in line with your king, if the squares between are empty.'],
- ['Golden King','*',null,'While in check: move any piece. Your king can’t be eaten next turn.'],
+ ['Golden King','*',null,'While in check: move any piece, as if there was no check.'],
  ['Flip a Coin','*',null,'Heads: two moves in a row. Tails: your turn is skipped.'],
  ['Equals','k','q','Your king moves like a queen.'],
  ['Yoink!','*',null,'Steal a card from your enemy. You pick which one.'],
@@ -63,11 +63,24 @@ export const reaches=id=>grabs(id)||id===PEEK
 // How long the coin is in the air. Clocks wait for it.
 export const TOSS=2900
 export const isSpell=id=>deck[id]?.[1]==='*'
-export const load=(fen,walls)=>{const board=new Chess(fen,{skipValidation:true});if(walls?.length||walls?.duds?.length)board.wall(walls);return board}
+// While the wheel says Infinite, the left and the right side of the board are one. Told to every board that is set up from here on.
+let joined=0
+export const tie=(mod,edge)=>{joined=mod?.id===INFINITE?(edge||0)+1:0}
+export const load=(fen,walls)=>{const board=new Chess(fen,{skipValidation:true});if(joined)board.wrap=joined;if(walls?.length||walls?.duds?.length)board.wall(walls);return board}
 const solid=(board,s)=>!!board.get(s)||!!board.walls?.includes(s)
 const edge=s=>s[1]==='1'||s[1]==='8'
 const royal=(board,color)=>board.board().flat().find(p=>p?.type==='k'&&p.color===color)?.square
 const step=(s,x,y)=>{const f=s.charCodeAt(0)-97+x,r=Number(s[1])+y;return f<0||f>7||r<1||r>8?null:String.fromCharCode(97+f)+r}
+// The same, over the border and in again on the other side.
+const hop=(s,x,y)=>{if(!joined)return step(s,x,y);const lo=joined-1,n=10-2*joined,f=s.charCodeAt(0)-97+x,r=Number(s[1])+y,g=f<lo?f+n:f>=lo+n?f-n:f;return r<1||r>8||g<0||g>7?null:String.fromCharCode(97+g)+r}
+// Whether a move went over a border: 1 out on the right, -1 out on the left.
+export function seam(board,m){
+ if(!joined||m.swap||m.rook||m.yeet||m.bounce||m.snipe)return 0
+ const n=10-2*joined,dx=m.to.charCodeAt(0)-m.from.charCodeAt(0),dy=m.to[1]-m.from[1],type=m.mask||board.get(m.from)?.type
+ if(!'brq'.includes(type)||!type)return Math.abs(dx)>n/2?-Math.sign(dx):0
+ const clear=d=>{if(d&&dy&&Math.abs(d)!==Math.abs(dy)||!d&&!dy)return false;if(type==='b'?!d||!dy:type==='r'&&d&&dy)return false;const k=Math.max(Math.abs(d),Math.abs(dy));let s=m.from;for(let i=1;i<k;i++){s=hop(s,Math.sign(d),Math.sign(dy));if(!s||board.get(s)||board.walls?.includes(s))return false}return true}
+ return clear(dx)?0:clear(dx+n)?1:clear(dx-n)?-1:0
+}
 const around=[-1,0,1].flatMap(x=>[-1,0,1].map(y=>[x,y])).filter(([x,y])=>x||y)
 // One card is everybody's favourite for a day and turns up twice as often.
 export function dayCard(now=Date.now()){
@@ -214,7 +227,7 @@ export function targets(board,ids,ctx={},from){
 // Whether two spells can be cast as one.
 function usablePair(board,ids,ctx){
  const [id]=duo(ids)
- if(id===COIN)return !ctx.extra&&!ctx.bonus
+ if(id===COIN)return !ctx.extra&&!ctx.bonus&&!board.inCheck()
  if(id===FAKE)return ctx.rival>1
  if(id===YOINK)return ctx.rival>0
  if(id===HOLE&&ctx.dug||id===PORTAL&&ctx.linked||id===GHOST&&ctx.haunts)return false
@@ -236,7 +249,7 @@ function usable(board,id,ctx){
  if(id===ARMOR)return !ctx.shell&&aims(board,id).length>0
  if(id===REDO)return ctx.past>=2
  if(id===TIMER)return !!ctx.timed&&!ctx.veil
- if(id===COIN)return !ctx.extra&&!ctx.bonus
+ if(id===COIN)return !ctx.extra&&!ctx.bonus&&!board.inCheck()
  if(grabs(id))return ctx.rival>0
  if(id===PEEK)return ctx.rival>0&&!ctx.open
  return id===GOLDEN&&board.inCheck()&&ctx.shield!==board.turn()
@@ -255,11 +268,11 @@ export function canPlay(board,hand,slots=[],ctx={},rescue=false){
  if(ids.length&&!(ids.length===1&&isSpell(ids[0]))&&options(board,ids,ctx).length)return true
  return extensions(hand,slots).some(i=>canPlay(board,hand,[...slots,i],ctx,rescue))
 }
-// A trapped king gets one free move before he can be eaten, even if a card could save him. A golden one moves freely too.
+// A king is trapped when no plain move gets him out of check: only a card can. A golden one does not care about check for one move.
 export function situation(board,hand,ctx={}){
- const side=board.turn(),guarded=!!ctx.bonus||!!ctx.shield&&ctx.shield!==side,base={...ctx,guarded,free:ctx.shield===side}
+ const base={...ctx,free:ctx.shield===board.turn()}
  const trapped=!base.free&&board.inCheck()&&!options(board,null,base).length
- return trapped?{...base,free:true,trapped}:base
+ return trapped?{...base,trapped}:base
 }
 // Every move of the side to play, ignoring the safety of its own king.
 function reckless(board){
@@ -271,7 +284,7 @@ function reckless(board){
  const trial=load(f.join(' '),board.walls)
  const list=trial.moves({verbose:true}).filter(m=>m.from!==home).map(m=>({from:m.from,to:m.to,promotion:m.promotion,captured:m.captured,bold:true}))
  for(const [x,y] of around){
-  const to=step(home,x,y),p=to&&board.get(to)
+  const to=hop(home,x,y),p=to&&board.get(to)
   if(to&&p?.color!==color&&!board.walls?.includes(to))list.push({from:home,to,captured:p?.type,bold:true})
  }
  return list
@@ -363,7 +376,7 @@ function mimic(board,mask){
  for(const p of board.board().flat()){
   if(p?.color!==color||p.type===mask)continue
   const from=p.square,reach=new Set()
-  if(mask==='k'){for(const [x,y] of around){const to=step(from,x,y);if(to&&board.get(to)?.color!==color&&!board.walls?.includes(to))reach.add(to)}}
+  if(mask==='k'){for(const [x,y] of around){const to=hop(from,x,y);if(to&&board.get(to)?.color!==color&&!board.walls?.includes(to))reach.add(to)}}
   else{
    const trial=load(board.fen(),board.walls)
    trial.remove(from);trial.put({type:mask,color},from)
@@ -384,17 +397,17 @@ function warp(board,list,id,ctx){
  // a king, a piece in armor) is pushed through the other way instead.
  const through=m=>{
   const out=twin.get(m.to)
-  if(!out||out===m.from||m.swap||m.bounce||m.crown||board.walls?.includes(out))return [m]
+  if(!out||out===m.from||m.swap||m.bounce||board.walls?.includes(out))return [m]
   const there=board.get(out),trip={...m,exit:out}
   if(there&&(there.color===color||there.type==='k'||clad(ctx,out)))trip.push=true
   return there?finish(trip):beyond(m,out).flatMap(exit=>finish({...trip,exit,...(exit!==out?{gate:out}:{})}))
  }
  // The way goes on behind the portal in the same direction. Whoever slides picks how far, everybody else takes one more step.
  const beyond=(m,out)=>{
-  const dx=m.to.charCodeAt(0)-m.from.charCodeAt(0),dy=m.to[1]-m.from[1],w=Math.abs(dx),h=Math.abs(dy),line=!w||!h||w===h,x=line||w>h?Math.sign(dx):0,y=line||h>w?Math.sign(dy):0
+  const dx=m.to.charCodeAt(0)-m.from.charCodeAt(0)+seam(board,m)*(10-2*joined),dy=m.to[1]-m.from[1],w=Math.abs(dx),h=Math.abs(dy),line=!w||!h||w===h,x=line||w>h?Math.sign(dx):0,y=line||h>w?Math.sign(dy):0
   const slides=line&&!m.yeet&&!m.friendly&&'brq'.includes(m.mask||board.get(m.from).type),far=[];let s=out
-  while(s=step(s,x,y)){
-   if(board.walls?.includes(s)||twin.has(s))break
+  while(s=hop(s,x,y)){
+   if(board.walls?.includes(s)||twin.has(s)||far.includes(s))break
    if(s===m.from){if(slides)continue;break}
    const p=board.get(s)
    if(p){if(p.color!==color&&p.type!=='k'&&!clad(ctx,s)&&!(board.get(m.from).type==='p'&&!m.mask&&!x))far.push(s);break}
@@ -438,14 +451,13 @@ export function eats(board,m){
 function obey(board,id,list,ctx){
  const law=ctx.law,color=board.turn(),up=color==='w'?1:-1
  const fine=m=>{
-  if(m.crown)return true
   if(law.picks&&!law.picks.includes(m.from)||m.from===law.tired||law.pacifist&&eats(board,m).some(s=>s!==law.avenge))return false
   if(law.peace){const after=resolve(board,m),king=royal(after,color==='w'?'b':'w');if(king&&after.isAttacked(king,color))return false}
   if(m.swap||m.bounce)return true
-  const rise=m.to[1]-m.from[1],side=m.to.charCodeAt(0)-m.from.charCodeAt(0)
+  const rise=m.to[1]-m.from[1],wide=Math.abs(m.to.charCodeAt(0)-m.from.charCodeAt(0)),side=joined?Math.min(wide,10-2*joined-wide):wide
   return !(law.onward&&rise*up<0)&&!(law.tiny&&Math.max(Math.abs(rise),Math.abs(side))>2)
  }
- const bites=m=>m.crown||eats(board,m).some(s=>board.get(s).color!==color)
+ const bites=m=>eats(board,m).some(s=>board.get(s).color!==color)
  let kept=list.filter(fine)
  // Nobody thinks of food while his king is trapped.
  if(law.hungry&&!ctx.trapped&&(id==null?kept:options(board,null,{...ctx,law:{...law,hungry:false}})).some(bites))kept=kept.filter(bites)
@@ -462,7 +474,7 @@ export function dues(board,color,rule){
 // One square off, onto anything but a king. Never into check.
 export function stumble(board,m,ctx={}){
  const p=board.get(m.from)
- if(m.swap||m.bounce||m.yeet||m.crown||m.rook||m.exit||m.promotion||m.friendly||castles({...m,piece:p.type}))return null
+ if(m.swap||m.bounce||m.yeet||m.rook||m.exit||m.promotion||m.friendly||castles({...m,piece:p.type}))return null
  const list=around.flatMap(([x,y])=>{
   const to=(x||y)&&step(m.to,x,y),there=to&&board.get(to)
   if(!to||to===m.from||there?.type==='k'||board.walls?.includes(to)||clad(ctx,to)||ctx.gates?.some(g=>g.squares.includes(to))||p.type==='p'&&edge(to))return []
@@ -495,7 +507,7 @@ export function agenda(n,mods=true){
  return list[n]||null
 }
 // Modificators: one is on the whole table until the wheel is turned again.
-export const MODS=[['Check Cards','Every check: 2 cards.'],['Time = Money','Every capture pays.'],['Infinite','Two portals join the sides of the board.']]
+export const MODS=[['Check Cards','Every check: 2 cards.'],['Time = Money','Every capture pays.'],['Infinite','Out on one side, in on the other.']]
 export const CHECKS=0,MONEY=1,INFINITE=2,SPINNING=5200,BOUNTY={p:10,n:25,b:25,r:50,q:100}
 export const allowed=list=>Array.isArray(list)?MODS.map((_,i)=>i).filter(i=>list.includes(i)):MODS.map((_,i)=>i)
 // Where a zombie could go next. It eats whatever stands in its way, but never a king.
@@ -512,7 +524,7 @@ export function prowl(board,from,shut=[]){
 }
 export const LOTS=1/3,GAVEL=3800,RAISE=2000,VISIT=3,HAGGLE=30000,ARRIVE=1800,RUN=2,STAKES=[5,10,25,50,75,100]
 const things={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen'}
-export const betText=b=>({twice:'Check him twice',snap:'Capture with check',clean:'Capture without losing a piece',three:'Capture 3 pieces',mate:'Checkmate him',promo:'Promote a pawn',check:'Check him',take:'Capture a '+things[b.arg],two:'Capture 2 pieces',cards:'Play 3 cards',safe:'Don’t lose a piece',king:'Move your king twice',march:'Get a pawn to row '+b.arg,castle:'Castle',eat:'Eat a king'})[b.kind]
+export const betText=b=>({twice:'Check him twice',snap:'Capture with check',clean:'Capture without losing a piece',three:'Capture 3 pieces',mate:'Checkmate him',promo:'Promote a pawn',check:'Check him',take:'Capture a '+things[b.arg],two:'Capture 2 pieces',cards:'Play 3 cards',safe:'Don’t lose a piece',king:'Move your king twice',march:'Get a pawn to row '+b.arg,castle:'Castle',eat:'Checkmate a king'})[b.kind]
 export const betGoal=b=>['two','king','twice'].includes(b.kind)?2:['cards','three'].includes(b.kind)?3:1
 export const betPays=b=>b.pays||2
 // Which figure a square seems to hold while the board is muddled. The same seed always gives the same picture.
@@ -551,7 +563,6 @@ function choices(board,id,ctx){
  const moves=[],prey=m=>board.get(m.to)?.type==='k'
  if(id==null){
   const wild=reckless(board),list=board.moves({verbose:true}).filter(m=>!prey(m))
-  if(!ctx.guarded)list.push(...wild.filter(prey).map(m=>({...m,crown:true})))
   if(ctx.free)list.push(...wild.filter(m=>!prey(m)&&!list.some(l=>l.from===m.from&&l.to===m.to&&l.promotion===m.promotion)))
   return list
  }

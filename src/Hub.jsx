@@ -78,7 +78,7 @@ function Matches({send,visit}){
  return <div className="matches">{error&&<p role="alert">{error}</p>}{!list&&!error&&<p className="wait">…</p>}{list?.length===0&&<p className="wait">No online games yet</p>}
   {list?.map(m=>{const foe=m[m.side==='w'?'b':'w'],me=m[m.side],how=m.r==='d'?'draw':m.r===m.side?'won':'lost'
    return <div key={m.id} className={'match '+how}><b>{{won:'WON',lost:'LOST',draw:'DRAW'}[how]}</b><button className="foe" onClick={()=>visit({id:m.id,side:m.side==='w'?'b':'w'})}><span className="avatar"><Face pic={pics[m.face]||foe.pic||'0'}/></span><span><strong translate="no">{foe.name}</strong><small>{foe.elo}</small></span></button>
-    <span className="how"><strong>{m.arcana?'Arcana':'Chess'}{me.d!=null&&me.d!==0&&<i className={me.d>0?'up':'down'}>{me.d>0?'+':''}{me.d}</i>}</strong><small>{m.end.split(' by ')[1]||m.end} · {m.n} moves</small></span><time>{day(m.ended)}</time><button onClick={()=>open(m)}><Play/>Watch</button></div>})}
+    <span className="how"><strong>{m.arcana?'Arcana':'Chess'}{me.d!=null&&me.d!==0&&<i className={me.d>0?'up':'down'}>{me.d>0?'+':''}{me.d}</i>}</strong><small>{m.end.split(' by ')[1]||m.end} · {m.n} moves{me.acc!=null&&<> · <b className="acc">{me.acc}%</b></>}</small></span><time>{day(m.ended)}</time><button onClick={()=>open(m)}><Play/>Watch</button></div>})}
   {more&&<button className="moreRows" onClick={()=>load(list.length)}>Older games</button>}</div>
 }
 function Style({bank,locker}){

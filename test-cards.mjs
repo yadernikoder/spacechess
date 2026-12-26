@@ -36,7 +36,7 @@ import {castable,load,situation,canPlay,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN} from
 import {initial,playArc,publicArc,context} from './server/arcana.mjs'
 const pairUp=(C,board,id,ctx,a=C.aims(board,id,ctx)[0])=>{return a?[a,C.aims(board,id,ctx,a)[C.spans(id)?0:1]]:[]}
 const table=(fen,w=[],b=[],timed)=>{const s={arc:{...initial(timed),hands:{w,b}},moves:[]};if(fen)s.arc.fen=fen;return s}
-const {house:HOUSE}=await import('./server/arcana.mjs');HOUSE.lots=0;HOUSE.shop=false
+const {house:HOUSE}=await import('./server/arcana.mjs');HOUSE.judge=false;HOUSE.lots=0;HOUSE.shop=false
 ;(await import('./server/arcana.mjs')).house.dark=false
 const shoo=s=>{const m=s.arc.market;if(m)for(const c of ['w','b'])if(s.arc.market)playArc(s,c,{out:true,market:m.n})}
 const go=(s,side,from,to,slots=[])=>playArc(s,side,{slots,move:{from,to}})
@@ -75,17 +75,24 @@ const go=(s,side,from,to,slots=[])=>playArc(s,side,{slots,move:{from,to}})
  for(let i=0;i<10;i++){const side='wb'[i%2];assert(s.arc.veil,'veiled '+i);if(s.arc.discard)assert(playArc(s,side,{discard:-1})),playArc(s,side,{discard:s.arc.hands[side].length-1});assert.equal(go(s,side,...seq[i%4]),undefined)}
  assert(!s.arc.veil)
 }
-{// Checkmate becomes one last move, then the king is eaten.
- const s=table('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',[],[])
- assert.equal(go(s,'w','a1','a8'),undefined);assert(!s.end)
- s.arc.hands.b=[];const view=load(s.arc.fen);assert(situation(view,[],{}).trapped)
- assert.equal(go(s,'b','h7','h6'),undefined);assert(!s.end)
- assert.equal(go(s,'w','a8','g8'),undefined);assert.equal(s.end,'White wins by eating the king')
- assert.equal(load(s.arc.fen).inCheck(),false)
+{// Checkmate is the end, unless a card gets the king out. Nobody ever eats one.
+ const {HOLE,WALL,DECOY,SHRINK,LIGHTNING,COIN,NOPE,YOINK,FROZEN,BOMB,MIRROR}=await import('./src/cards.mjs'),{rescue}=await import('./server/arcana.mjs')
+ // Nothing is drawn under the no cards rule, so the hand is exactly what it says.
+ const mate=(hand,more={})=>{const s=table('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',[],[]);s.arc.rule={b:{id:2,left:9}};Object.assign(s.arc,more);assert.equal(go(s,'w','a1','a8'),undefined);delete s.arc.rule;const now=s.end;delete s.end;s.arc.hands.b=hand;return {s,now,way:rescue(s,'b')}}
+ assert.equal(mate([]).now,'White wins by checkmate')
+ for(const hand of [[],[COIN],[YOINK],[FROZEN],[0]])assert(!mate(hand).way,'saved by '+hand)
+ for(const hand of [[HOLE],[WALL],[DECOY],[LIGHTNING],[SHRINK],[GOLDEN],[PASS]]){
+  const {s,way}=mate(hand);if(hand[0]===SHRINK||hand[0]===PASS&&!way)continue
+  assert(way,'not saved by '+hand);assert.equal(playArc(s,'b',way),undefined);assert(!s.end)
+ }
+ // No plain move is left to him, and whatever leaves him in check loses at once.
+ const {s}=mate([HOLE]);assert(go(s,'b','h7','h6'));assert(situation(load(s.arc.fen),[HOLE],{}).trapped)
+ assert.equal(playArc(s,'b',{use:0,square:'a1'}),undefined);assert.equal(s.end,'White wins by checkmate')
+ console.log('Instant mate passed')
 }
 {// Golden king: any piece may move, no eating next turn, then the danger is real again.
  const s=table('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',[],[GOLDEN]);go(s,'w','a1','a8')
- s.arc.hands.b=[GOLDEN];assert.equal(go(structuredClone(s),'b','h7','h6'),undefined)
+ delete s.end;s.arc.hands.b=[GOLDEN];assert(go(structuredClone(s),'b','h7','h6'))
  assert.equal(playArc(s,'b',{use:0}),undefined);assert.equal(publicArc(s,'w').shield,'b')
  assert.equal(go(s,'b','f7','f6'),undefined)
  s.arc.hands.w=[];assert(go(s,'w','a8','g8'),'protected')
@@ -112,15 +119,14 @@ console.log('Special cards passed')
  s=table('4k3/8/8/8/8/8/8/R3K3 w - - 0 1',[COIN],[]);toss(s,'w',.1);go(s,'w','a1','a8');assert.equal(load(s.arc.fen).turn(),'w')
  assert(go(s,'w','a8','e8'));s.arc.hands.w=[]
  assert.equal(go(s,'w','e1','e2'),undefined);assert(!s.end)
- // Skipped while in check: the king is there for the taking.
- s=table('4k3/8/8/8/8/8/8/R3K3 b - - 0 1',[],[COIN]);go(s,'b','e8','e7');go(s,'w','a1','a7');s.arc.hands.b=[COIN];toss(s,'b',.9)
- s.arc.hands.w=[];s.arc.discard=false;assert.equal(go(s,'w','a7','e7'),undefined);assert.match(s.end,/White wins by eating/)
+ // Not while in check.
+ s=table('4k3/8/8/8/8/8/8/R3K3 b - - 0 1',[],[COIN]);go(s,'b','e8','e7');go(s,'w','a1','a7');s.arc.hands.b=[COIN];delete s.arc.drawn;assert(load(s.arc.fen).inCheck());assert(toss(s,'b',.9))
  let heads=0;for(let i=0;i<4000;i++){const t=table(null,[COIN],[]);playArc(t,'w',{use:0});heads+=t.arc.cast.coin==='heads'}
  assert(Math.abs(heads-2000)<200,'fair coin '+heads)
  for(let g=0;g<20;g++){const t={arc:initial(),moves:[]};let n=0
   while(!t.end&&n++<160){shoo(t);const a=t.arc,board=load(a.fen),side=board.turn(),hand=a.hands[side];if(a.discard){hand[0]=COIN;playArc(t,side,{discard:1});continue}
    assert.equal(t.moves.length%2?'b':'w',side,'turn parity')
-   if(Math.random()<.5&&!a.extra&&!a.bonus){hand.push(COIN);assert.equal(playArc(t,side,{use:hand.length-1}),undefined);continue}
+   if(Math.random()<.5&&!a.extra&&!a.bonus&&!board.inCheck()){hand.push(COIN);assert.equal(playArc(t,side,{use:hand.length-1}),undefined);continue}
    const list=options(board,null,situation(board,hand,context(a)))
    if(!list.length)break
    assert.equal(playArc(t,side,{slots:[],move:list[Math.random()*list.length|0]}),undefined)}}
@@ -631,14 +637,12 @@ console.log('Random starts passed')
  for(let g=0;g<60;g++){const t=table(null,[],[]);for(let n=0;n<60&&!t.end;n++){const a=t.arc,side=load(a.fen).turn();a.discard=false;delete a.offer;delete a.market;delete a.drawn;delete a.burner;if(!a.encore)a.hands={w:[],b:[],[side]:any([[DOUBLE,B],[any([0,2,3,4,5,6,EQUALS]),B]])};const bd=load(a.fen),c=situation(bd,a.hands[side],context(a,side));two+=!!a.encore;let l=a.encore?[]:options(bd,a.hands[side],c),slots=[0,1];if(!l.length){l=options(bd,null,c);slots=[]}if(!l.length)break;const m=any(l);ok(playArc(t,side,{slots,move:{from:m.from,to:m.to,promotion:m.promotion}}))}}
  assert(two);console.log('Boomerang combos passed',{two,think:!!think})
 }
-{// Mated with a card that could save him: he may still move anything, Hungry or not
+{// Mated with a card that could save him: only that card will do, Hungry or not
  const {HUNGRY}=await import('./src/cards.mjs'),ok=e=>assert.equal(e,undefined),F='R3kn2/2R5/8/5P2/1n2P3/2N2N2/1PP2PP1/2B1K3 b - - 2 18'
  for(const rule of [{id:HUNGRY,left:3},null]){
   const make=()=>{const s=table(F,[],[3,6,4,20,1]);s.moves=['--'];if(rule)s.arc.rule={b:{...rule}};return s},s=make(),b=load(F),c=situation(b,s.arc.hands.b,context(s.arc,'b')),l=options(b,null,c).map(m=>m.from+m.to)
-  assert(c.trapped);assert(l.includes('f8e6')&&l.includes('e8e7')&&l.includes('b4c2')&&l.length>8,l.join())
-  ok(go(make(),'b','f8','e6'));const t=make();ok(go(t,'b','b4','b8',[2,0]));assert.equal(load(t.arc.fen).get('b8').type,'n')
-  // Left in check, the king can be eaten.
-  const e=make();ok(go(e,'b','f8','e6'));assert(options(load(e.arc.fen),null,situation(load(e.arc.fen),[],context(e.arc,'w'))).some(m=>m.crown))
+  assert(c.trapped);assert.equal(l.length,0,l.join())
+  assert(go(make(),'b','f8','e6'));const t=make();ok(go(t,'b','b4','b8',[2,0]));assert.equal(load(t.arc.fen).get('b8').type,'n')
  }
  console.log('Trapped with a way out passed')
 }

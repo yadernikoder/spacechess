@@ -2182,7 +2182,40 @@ class Chess {
         }
         this._duds = duds?.length ? new Set(duds.map((s) => Ox88[s])) : undefined;
     }
+    // With the sides joined, whoever leaves over one border comes back over the other. wrap is 1, or more when that many columns less one are gone on both sides.
+    _hop(square, offset) {
+        const df = ((offset + 8) & 15) - 8, dr = (offset - df) / 16, low = this.wrap - 1, high = 8 - this.wrap, wide = high - low + 1;
+        const r = (square >> 4) + dr;
+        let f = (square & 15) + df;
+        if (r < 0 || r > 7) return 0x88;
+        if (f < low) f += wide;
+        else if (f > high) f -= wide;
+        return f < 0 || f > 7 ? 0x88 : r * 16 + f;
+    }
+    _around(color, square, verbose) {
+        const found = new Set(), hit = (i, fits) => {
+            const p = this._board[i];
+            if (p?.color === color && !this._duds?.has(i) && i !== square && fits(p.type)) found.add(i);
+        };
+        for (const offset of PIECE_OFFSETS.n) { const i = this._hop(square, offset); if (!(i & 0x88)) hit(i, (t) => t === KNIGHT); }
+        for (const offset of PIECE_OFFSETS.q) {
+            const line = offset === 1 || offset === -1 || offset === 16 || offset === -16;
+            let i = square;
+            for (let n = 1; n < 9; n++) {
+                i = this._hop(i, offset);
+                if (i & 0x88 || i === square || this._walls?.has(i)) break;
+                if (this._board[i]) {
+                    hit(i, (t) => t === QUEEN || t === (line ? ROOK : BISHOP) || n === 1 && (t === KING || t === PAWN && !line && (color === WHITE) === offset > 0));
+                    break;
+                }
+            }
+            if (!verbose && found.size) return true;
+        }
+        return verbose ? [...found].map(algebraic) : found.size > 0;
+    }
     _attacked(color, square, verbose) {
+        if (this.wrap)
+            return this._around(color, square, verbose);
         const attackers = [];
         for (let i = Ox88.a8; i <= Ox88.h1; i++) {
             // did we run off the end of the board
@@ -2413,7 +2446,7 @@ class Chess {
                 }
                 // pawn captures
                 for (let j = 2; j < 4; j++) {
-                    to = from + PAWN_OFFSETS[us][j];
+                    to = this.wrap ? this._hop(from, PAWN_OFFSETS[us][j]) : from + PAWN_OFFSETS[us][j];
                     if (to & 0x88)
                         continue;
                     if (this._board[to]?.color === them) {
@@ -2431,7 +2464,7 @@ class Chess {
                     const offset = PIECE_OFFSETS[type][j];
                     to = from;
                     while (true) {
-                        to += offset;
+                        to = this.wrap ? this._hop(to, offset) : to + offset;
                         if (to & 0x88 || this._walls?.has(to))
                             break;
                         if (!this._board[to]) {
@@ -2484,6 +2517,12 @@ class Chess {
                     }
                 }
             }
+        }
+        // Round the back and straight ahead may lead to the same square.
+        if (this.wrap) {
+            const seen = new Set(), once = moves.filter((m) => { const k = m.from + ':' + m.to + ':' + (m.promotion || ''); return !seen.has(k) && !!seen.add(k); });
+            moves.length = 0;
+            moves.push(...once);
         }
         /*
          * return all pseudo-legal moves (this includes moves that allow the king

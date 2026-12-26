@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {wrath,WRATH,initial,play,view,eliminate,expire} from './server/trio.mjs'
+import {rescue,wrath,WRATH,initial,play,view,eliminate,expire} from './server/trio.mjs'
 import {act,shop} from './server/trio-bot.mjs'
 import {SIDES,ALL,moves,plain,aims,usable,canPlay,depth,chooses,kingOf,inCheck,attacked,table,between} from './src/trio.mjs'
 import {deck,extensions,isSpell,aimed,loaded,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,REDO,EQUALS,PASS,CASTLE} from './src/cards.mjs'
-const single=(await import('./src/trio.mjs')).castable
+const TRI=await import('./src/trio.mjs'),single=TRI.castable
 const ok=(e,why)=>assert.equal(e,undefined,why),KINGS={h1:'rk',a7:'bk',n8:'gk',k2:'rn'}
 const T=(board,hands={},turn='r',more={})=>({...initial(),board:{...KINGS,...board},home:[],hands:{r:[],b:[],g:[],...hands},turn,...more})
 const to=(a,ids,side=a.turn)=>moves(a,side,ids).map(m=>m.from+m.to+(m.promotion||'')).sort()
@@ -22,11 +22,14 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
 {// Castling for all three
  for(const [s,b,f,t,r] of [['r',{k1:'rr'},'h1','j1','i1'],['b',{a4:'br'},'a7','a5','a6'],['g',{n11:'gr'},'n8','n10','n9']]){const a=T(b,{},s);a.home=[f,Object.keys(b)[0]];ok(go(a,f,t));assert.equal(a.board[r],s+'r')}
 }
-{// Eating a king takes the army with it. Last one standing wins.
- const a=T({a11:'rq',b7:'bp',b6:'bp',b8:'bp',a6:'br',a8:'bn',m2:undefined},{b:[1,2]});delete a.board.m2;delete a.board.a8
- ok(go(a,'a11','a7'));assert.deepEqual(a.alive,['r','g']);assert(!Object.values(a.board).some(p=>p[0]==='b'));assert.equal(a.turn,'g');assert(!a.end);assert.deepEqual(a.hands.b,[])
+{// Checkmate takes the army with it. Last one standing wins.
+ const no={id:2,left:9},net={d11:'rr',b7:'bp',b6:'bp',b8:'bp',a6:'br'},set=(hand,more)=>{const a=T(net,{b:hand},'r',more);a.rule={b:{...no}};return a}
+ const a=set([]);ok(go(a,'d11','a11'));assert.deepEqual(a.alive,['r','g']);assert.deepEqual({side:a.out[0].side,why:a.out[0].why,by:a.out[0].by,at:a.out[0].at},{side:'b',why:'mate',by:'r',at:'a7'});assert(!Object.values(a.board).some(p=>p[0]==='b'));assert.equal(a.turn,'g');assert(!a.end)
  eliminate(a,'g','resign');assert.deepEqual(a.end,{winner:'r'})
- const c=T({a11:'rq',a8:'bn'});ok(go(c,'a11','a8'));assert.equal(c.turn,'b');assert(inCheck(c,'b'));assert(go(c,'a7','b8')||true)
+ // A hole in the way saves him, and nothing else is allowed. Digging it elsewhere is the end.
+ for(const save of [true,false]){const c=set([HOLE]);ok(go(c,'d11','a11'));assert.equal(c.turn,'b');assert(inCheck(c,'b')&&!plain(c,'b').length&&rescue(c,'b'));assert(go(c,'b8','c8'));ok(use(c,HOLE,{square:save?'a9':'e5'}));assert.equal(c.alive.includes('b'),save);assert.equal(c.turn,save?'b':'g')}
+ // A king in check is never taken, not even by the third at the table.
+ const c=T({a11:'rq',c9:'gb'},{},'g');assert(inCheck(c,'b'));assert(!to(c).some(m=>m.endsWith('a7')));assert(!to({...c,turn:'r'}).some(m=>m.endsWith('a7')))
 }
 {// Cards that lend steps, stacks and Boomerangs
  assert(to(T({f5:'rr'}),[0]).includes('f5h7'));assert(to(T({f5:'rr'}),[2]).includes('f5g7'));assert(to(T({f5:'rb'}),[3]).includes('f5f9'));assert(to(T({}),[EQUALS]).includes('h1h9'))
@@ -76,8 +79,9 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
  a=T({},{r:[COIN,DOUBLE]});ok(play(a,'r',{use:0,boost:1}));assert.equal(a.cast.coin,'heads');ok(go(a,'h1','h2'));assert.equal(a.turn,'r');ok(go(a,'h2','h3'));assert.equal(a.turn,'b')
  a=T({},{r:[MIRROR]});assert(!usable(a,'r',MIRROR));a.played={b:{id:5,n:1},g:{id:6,n:2}};ok(use(a,MIRROR));assert.deepEqual(a.hands.r,[6])
 }
-{// A king with nowhere to go still gets a move, and a full hand may trade a card
- const a=T({h11:'br',g11:'gr',i11:'gr',e5:'rn'},{r:[1,2,3,4,5]});assert(inCheck(a,'r'));assert(plain(a,'r').length>5);a.full=true;ok(play(a,'r',{discard:2}));assert.equal(a.hands.r.length,5);assert(play(a,'r',{discard:0}))
+{// A full hand may trade a card. A trapped king with a full hand gets that one chance, and is mated if it brings nothing
+ let a=T({},{r:[1,2,3,4,5]});a.full=true;ok(play(a,'r',{discard:2}));assert.equal(a.hands.r.length,5);assert(play(a,'r',{discard:0}))
+ let out=0;for(let i=0;i<60;i++){a=T({h11:'br',g11:'gr',i11:'gr'},{r:[COIN,COIN,COIN,COIN,COIN]});assert(inCheck(a,'r'));assert.equal(plain(a,'r').length,0);a.full=true;ok(play(a,'r',{discard:2}));if(!a.alive.includes('r'))out++;else assert(rescue(a,'r'))}assert(out>5&&out<58,out)
 }
 {// Random games: nothing ever breaks, everything offered is accepted, and somebody wins
  const any=l=>l[Math.floor(Math.random()*l.length)],seen={},tally={},count=k=>tally[k]=(tally[k]||0)+1;let ends=0,outs=0,draws=0,longest=0,at=Date.now()
@@ -109,7 +113,8 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
    }
    let slots=[],l=plain(v,side);const chains=[];const walk=s=>{for(const i of extensions(h,s)){if(isSpell(h[i]))continue;const k=[...s,i],m=moves(v,side,k.map(j=>h[j]));if(m.length)chains.push([k,m]);if(k.length<3)walk(k)}};if(Math.random()<.3&&!a.encore)walk([])
    if(chains.length){[slots,l]=any(chains);for(const i of slots)seen[h[i]]=(seen[h[i]]||0)+1}
-   assert(l.length,'stuck '+JSON.stringify(v));const crown=l.find(m=>m.crown),m=crown&&Math.random()<.8?crown:any(l)
+   if(!l.length){const o=rescue(a,side);if(o){seen.saved=(seen.saved||0)+1;ok(play(a,side,o));continue}assert(v.full,'stuck '+JSON.stringify(v));ok(play(a,side,{discard:0}));continue}
+   const near=l.map(m=>({m,n:Math.random()<.5?0:plain({...a,board:TRI.resolve(v.board,m),rule:undefined,encore:undefined},a.alive.find(c=>c!==side)).length})).sort((x,y)=>x.n-y.n),m=near[0].m
    const was=a.alive.length;ok(play(a,side,{slots,move:{from:m.from,to:m.to,promotion:m.promotion}}),JSON.stringify([m,slots.map(i=>deck[h[i]][0]),v.board]));if(a.alive.length<was)outs++
   }
   if(a.end)a.end.winner?ends++:draws++

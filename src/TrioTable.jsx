@@ -1,6 +1,6 @@
 import {useEffect,useRef} from 'react'
 import * as T from 'three'
-import {masonry,sculpt} from './Table'
+import {across,gateways,masonry,sculpt} from './Table'
 import {shore,ALL,xy,depth,SIDES} from './trio.mjs'
 import {calm} from './spells'
 import {lite,sharp} from './lite'
@@ -88,7 +88,7 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
    const [x,z]=place(a),[tx,tz]=place(last.back?last.to:b);m.userData.busy=true;let hit=false
    s.anims.push(now=>{
     const t=(now-begin)/SLIDE;if(t<0)return
-    const k=ease(clamp(t));m.position.set(x+(tx-x)*k,Math.sin(clamp(t)*Math.PI)*high,z+(tz-z)*k)
+    const k=ease(clamp(t));if(last.seam&&!i&&t<1){const [px,size]=across(x,tx,last.seam,k,7-(v.edge||0));m.position.set(px,Math.sin(clamp(t)*Math.PI)*high,z+(tz-z)*k);m.scale.setScalar(size);return}m.scale.setScalar(1);m.position.set(x+(tx-x)*k,Math.sin(clamp(t)*Math.PI)*high,z+(tz-z)*k)
     if(t>=1&&!hit){hit=true;if(!i)live.current.landed?.(last);if(last.back){const q=s.at.get(last.victim||last.to);if(q&&q!==m)s.men.remove(q)}else{if(!i){sync(board);dress();return false}return false}}
     if(last.back&&t>=1){const r=ease(clamp(t-1));m.position.set(tx+(x-tx)*r,Math.sin(clamp(t-1)*Math.PI)*1.3,tz+(z-tz)*r);m.rotation.y=SPIN[last.color]+r*Math.PI*6;if(t>=2){sync(board);dress();return false}}
    })
@@ -121,6 +121,8 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
   for(const z of p.v.zombies||[])s.at.get(z.square)?.traverse(o=>{if(o.isMesh&&!o.userData.rot){o.userData.rot=true;o.material=o.material.clone();o.material.color.lerp(new T.Color(0x4f9a2c),.72);o.material.emissive.set(0x2c6a12);o.material.emissiveIntensity=.5}})
   for(const [q,m] of s.at){m.userData.up=q===p.from;const g=[...(p.v.ghosts||[]),...(p.v.decoys||[])].some(h=>h.square===q);if(g)m.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.4}})}
  }
+ const joined=v.mod?.id===2?7-(v.edge||0):0
+ useEffect(()=>{const s=st.current;if(!s||!joined)return;const g=gateways(joined+.25,8-(7-joined)*2,-1.5+(SIDES.length===4?1.5:0));s.scene.add(g);g.userData.turn(performance.now());s.kick();return ()=>{s.scene.remove(g);g.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose()});s.kick()}},[joined])
  live.current.props={v,from,moves,ready,hue,picks}
  useEffect(()=>{if(st.current&&!st.current.anims.length)dress();st.current?.kick()},[v,from,moves,ready,hue,picks?.join()])
  return <canvas className="triCanvas" ref={ref} aria-hidden="true"/>

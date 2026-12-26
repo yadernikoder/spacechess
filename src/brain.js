@@ -1,5 +1,7 @@
 import {deck,options,extensions,canPlay,situation,resolve,load,isSpell,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PORTAL,HOLE,ARMOR,PEEK,REBORN,SHRINK,DECOY,BOMB,LIGHTNING,WALL,ZOMBIE,castable,PEACE,passed,aims,parts,under,PACIFIST,HUNGRY,DRUNK,POTATO,BAN,CHESS,rollPrice,WORTH as keep,isFake,look} from './cards.mjs'
-import {context,mayRoll} from '../server/arcana.mjs'
+import {tie} from './cards.mjs'
+import {think as ponder} from './cardsman.mjs'
+import {context,mayRoll,rescue} from '../server/arcana.mjs'
 const worth={p:100,n:320,b:330,r:500,q:900,k:20000}
 const any=list=>list[Math.floor(Math.random()*list.length)]
 export const levels={
@@ -11,6 +13,8 @@ const count=board=>board.board().flat().reduce((n,p)=>p&&p.type!=='k'?n+worth[p.
 const gain=(board,m)=>{if(m.swap)return 0;if(m.friendly)return 60-worth[m.captured];const p=board.get(m.victim||m.to)||m.exit&&!m.push&&board.get(m.exit);const q=m.exit&&!m.push&&(m.victim||board.get(m.to))?board.get(m.exit):null;return (p?worth[p.type]:0)+(q?worth[q.type]:0)+(m.promotion?worth[m.promotion]-100:0)}
 // Used when Stockfish cannot load or the position is not legal chess: material after the best reply.
 function rough(board){
+ // Where the sides are joined or something is walled up, only Cardsman knows his way about.
+ if(board.wrap||board.walls?.length)return ponder(board,2,null,1800)
  const replies=board.moves({verbose:true}),base=count(board)
  if(!replies.length)return board.inCheck()?-9999:0
  return base+Math.max(0,...replies.map(m=>gain(board,m)-(board.attackers(m.to,board.turn()==='w'?'b':'w').length?worth[m.piece]*.8:0)))
@@ -46,6 +50,7 @@ export function shop(arc,side){
 const odds={check:.45,take:.25,cards:.3,clean:.35,two:.2,twice:.15,snap:.2,promo:.4,three:.05,mate:.06}
 // Returns the same message a player would send: a sacrifice, a spell or a move.
 export async function think(arc,side,level,fish,blind){
+ tie(arc.mod,arc.holes?.some(h=>h.edge)?arc.edge:0)
  const skill=levels[level],hand=arc.hands[side],board=load(arc.fen,Object.assign((arc.holes||[]).map(h=>h.square),{duds:(arc.decoys||[]).map(d=>d.square)}))
  if(arc.drawn?.[side]!=null)return barter(arc,side)
  const deal=arc.offer?.[side]
@@ -65,9 +70,14 @@ export async function think(arc,side,level,fish,blind){
  }
  const now=situation(board,hand,context(arc,side)),spell=id=>{const i=hand.indexOf(id);return i>=0&&castable(board,[id],now)?i:-1}
  const depth=Math.max(1,blind?Math.ceil(skill.depth/3):skill.depth),ms=blind?skill.ms/3:skill.ms
- const plain=options(board,null,now),crown=plain.find(m=>m.crown)
+ const plain=options(board,null,now),caught=now.trapped
  const send=(slots,m)=>({slots,move:{from:m.from,to:m.to,exit:m.exit,promotion:m.promotion}})
- if(crown)return send([],crown)
+ if(caught){
+  // Only a card helps now. The best move with one, or whatever spell does it.
+  const ways=[],walk=slots=>{for(const i of extensions(hand,slots)){if(!slots.length&&isSpell(hand[i])||slots.length>2)continue;const next=[...slots,i];for(const m of options(board,next.map(k=>hand[k]),now))ways.push({slots:next,m,v:-rough(resolve(board,m))-next.length*45});walk(next)}}
+  walk([]);if(ways.length){const o=ways.sort((x,y)=>y.v-x.v)[0];return send(o.slots,o.m)}
+  const o=rescue({arc,moves:[]},side);if(o)return o
+ }
  if(now.encore)return send([],plain.map(m=>({m,v:-rough(resolve(board,m))+Math.random()*20})).sort((x,y)=>y.v-x.v)[0].m)
  // The bomb is about to go off: walk it somewhere safe.
  const bomb=under(arc.rule?.[side],POTATO)
@@ -139,6 +149,8 @@ export async function think(arc,side,level,fish,blind){
   let m=answer?.move&&plain.find(x=>!x.exit&&x.from+x.to+(x.promotion||'')===answer.move)
   let score=answer?.score
   if(!m){const ranked=plain.map(x=>({x,v:-rough(resolve(board,x))+Math.random()*20})).sort((a,b)=>b.v-a.v);m=ranked[0].x;score=ranked[0].v}
+  // Stockfish does not know that the sides are joined, so his advice is weighed by hand first.
+  if(board.wrap&&answer){const ranked=plain.map(x=>({x,v:-rough(resolve(board,x))+Math.random()*12})).sort((a,b)=>b.v-a.v),his=ranked.find(r=>r.x===m);if(!his||his.v<ranked[0].v-60){m=ranked[0].x;score=ranked[0].v}}
   if(Math.random()<skill.daring){const pool=plain.filter(x=>-rough(resolve(board,x))>score-260);if(pool.length)m=any(pool)}
   best={slots:[],m,score}
  }
@@ -163,8 +175,6 @@ export async function think(arc,side,level,fish,blind){
  }
  const stake=Math.max(best?.score??-99999,bestCard?.score??-99999)
  if(golden>=0&&(now.trapped||!plain.length||stake<-450))return {use:golden}
- // A card that saves the king beats any other move.
- if(now.trapped&&bestCard)return send(bestCard.slots,bestCard.m)
  if(spell(REDO)>=0&&(!best||now.free&&!arc.shield))return {use:spell(REDO)}
  if(spell(COIN)>=0&&!board.inCheck()&&best&&Math.abs(best.score)<9000&&(best.score<-180||Math.random()<.14))return {use:spell(COIN)}
  if(bestCard&&(!best||bestCard.score>best.score+25-skill.slack))return send(bestCard.slots,bestCard.m)

@@ -41,8 +41,8 @@ const state=code=>JSON.parse(lite.prepare('select state from games where code=?'
  // The same for three, and the boss always pays
  for(const [mode,paired,pay] of [[undefined,false,0],[undefined,true,10],['boss',false,25]]){
   const c=(await trio('Anna','create',{mode})).code;await trio('boris','join',{code:c});if(!mode)await trio('cleo','join',{code:c});const s=state(c);assert(s.a);s.paired=paired;const me=Object.keys(s.ids).find(k=>s.ids[k]===idOf('Anna'));s.a.coins[me]=100;s.a.end=undefined;
-  if(mode){s.a.hearts=1;s.a.board={h1:'rk',a7:'bk',n8:'gk',h8:me+'q'};s.a.turn=me;s.a.hands={r:[],b:[],g:[]};s.a.home=[]}else{s.a.board={h1:'rk',a7:'bk',n8:'gk',a10:'rq',m1:'rq'};s.a.alive=['r','b'];s.a.turn='r';s.a.home=[];s.a.hands={r:[],b:[],g:[]};delete s.a.board.n8;delete s.a.board.m1}
-  lite.prepare('update games set state=? where code=?').run(JSON.stringify(s),c);const was=purse('Anna'),r=await trio('Anna','move',{code:c,ply:s.a.ply,slots:[],move:mode?{from:'h8',to:'h1'}:{from:'a10',to:'a7'}});assert(!r.error,r.error);assert(r.v.end);assert.equal(purse('Anna')-was,pay,String(mode)+paired)
+  if(mode){s.a.hearts=1;s.a.board={h1:'rk',a7:'bk',n8:'gk',d2:me+'q',e5:me+'b'};s.a.rule={r:{id:2,left:9}};s.a.alive=['r',me];s.a.turn=me;s.a.hands={r:[],b:[],g:[]};s.a.home=[]}else{s.a.board={h1:'rk',a7:'bk',n8:'gk',d11:'rr',b7:'bp',b6:'bp',b8:'bp',a6:'br',m1:'rq'};s.a.rule={b:{id:2,left:9}};s.a.alive=['r','b'];s.a.turn='r';s.a.home=[];s.a.hands={r:[],b:[],g:[]};delete s.a.board.n8;delete s.a.board.m1}
+  lite.prepare('update games set state=? where code=?').run(JSON.stringify(s),c);const was=purse('Anna'),r=await trio('Anna','move',{code:c,ply:s.a.ply,slots:[],move:mode?{from:'d2',to:'h2'}:{from:'d11',to:'a11'}});assert(!r.error,r.error);assert(r.v.end);assert.equal(purse('Anna')-was,pay,String(mode)+paired)
  }
 }
 console.log('Search and payouts passed')

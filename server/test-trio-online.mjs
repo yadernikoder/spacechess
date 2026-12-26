@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {serve} from './trio-service.mjs'
 import {plain} from '../src/trio.mjs'
+import {rescue} from './trio.mjs'
 const lite=new DatabaseSync(':memory:');lite.exec('create table accounts(id text primary key);create table sessions(digest text,player text,expires int);create table games(code text primary key,state text,rev int);create table limits(bucket text primary key,attempts int,expires int);create table matches(id text primary key,w text,b text,ended int,info text,film text);create table lockers(player text primary key,brooks int default 0,data text)')
 const db={prepare:q=>({bind:(...v)=>({first:async f=>{const r=lite.prepare(q).get(...v);return f?r?.[f]:r},all:async()=>lite.prepare(q).all(...v),run:async()=>({meta:{changes:lite.prepare(q).run(...v).changes}})})})}
 const real=Date.now;let skew=0;Date.now=()=>real()+skew
@@ -14,7 +15,7 @@ const state=()=>JSON.parse(lite.prepare('select state from games where code=?').
  while(!state().a.end&&n++<6000){
   skew+=900;const s=state(),a=s.a,p=['r','b'].find(c=>a.alive.includes(c));if(!p)break
   if(a.market){const start=s.clock.start;assert.equal(start,0,'clock stops');shops++;for(const c of ['r','b'])if(a.alive.includes(c)&&state().a.market)await call(c,'move',{market:state().a.market.n,out:true});await call(p,'poll');continue}
-  if(['r','b'].includes(a.turn)){const c=a.turn;let r;if(a.offer?.[c])r=await call(c,'move',{ply:a.ply,rule:true});else{const l=plain(a,c),k=l.find(m=>m.crown)||l[Math.floor(Math.random()*l.length)];r=await call(c,'move',{ply:a.ply,slots:[],move:{from:k.from,to:k.to,promotion:k.promotion}})}if(r.error)assert.match(r.error,/Game (changed|finished)/);else moves++}
+  if(['r','b'].includes(a.turn)){const c=a.turn;let r;if(a.offer?.[c])r=await call(c,'move',{ply:a.ply,rule:true});else{const l=plain(a,c),k=l[Math.floor(Math.random()*l.length)],o=k?{slots:[],move:{from:k.from,to:k.to,promotion:k.promotion}}:rescue(a,c)||{discard:0};r=await call(c,'move',{ply:a.ply,...o})}if(r.error)assert.match(r.error,/Game (changed|finished)/);else moves++}
   else{const r=await call(p,'poll');assert(!r.error,r.error)}
  }
  const s=state();console.log('Online game',{n,moves,shops,end:s.a.end,coins:s.a.coins,paid:s.paid,out:s.a.out});assert(s.a.end||!s.a.alive.some(c=>c!=='g'))
