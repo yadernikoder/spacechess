@@ -47,3 +47,5 @@ export default function Market({market,ends,seats,buyer,choose,busy,buy,burn,lea
    return <div key={p.color} className={'bidder'+(gone?' gone':'')+(p.color===buyer?' on':'')} onClick={act&&p.color!==buyer?()=>{sfx('flip',0,1.2);choose(p.color)}:undefined}><strong>{p.name}</strong>{p.coins!=null&&<Money n={p.coins}/>}{gone?<em>OUT</em>:act?<button className="imOut" disabled={busy||leaving} onClick={e=>{e.stopPropagation();sfx('page',0,1.4);leave(p.color)}}>I’m out</button>:<i className="mulling" aria-label="Deciding"><u/><u/><u/></i>}</div>})}</div>
   </div></div></div>
 }
+// How many moves everybody has made.
+export const Moves=({n=0})=><div className="moveCount" role="img" aria-label={'Moves: '+n}><small>Moves</small><b key={n}>{n}</b></div>

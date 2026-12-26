@@ -28,7 +28,7 @@ import {Money,RuleTag,Bomb,Coin as Bishoop} from './Rules'
 import {tally,bump} from './tallies'
 import Snatch from './Snatch'
 import Hands,{Glove} from './Hands'
-import Market from './Market'
+import Market,{Moves} from './Market'
 import Bets,{Slip} from './Bets'
 import Memes,{tints,marks} from './Memes'
 import {Mark} from './motion'
@@ -969,7 +969,7 @@ export default function Arcana({party,profileOf,room,busy,message,send,invite,cl
  {promote&&<div className="aPromote" onClick={()=>ask(null)}>{promote.map(m=><button key={m.promotion} aria-label={pieces[m.promotion]} onClick={()=>{ask(null);commit(m)}}><Piece p={{type:m.promotion,color:side}}/></button>)}</div>}
  {end&&<div className="aEnd" role="status" style={after?{animationDelay:lead+TRAVEL+500+after+'ms'}:null}><strong>{end.split(' by ')[0]}</strong>{room?.paid?.side===room?.side&&room?.paid?.n>0&&<em className="earned">+<Brook n={room.paid.n}/></em>}{end.includes(' by ')&&<span>{end.split(' by ')[1]}</span>}{arc?<>{!room.solo&&<Rematch mine={!!room.again?.includes(room.side)} theirs={room.again?.replace(room.side,'').length||0} busy={busy} ask={()=>send('rematch')}/>}{room.solo&&<button className="primary" onClick={()=>location.reload()}>Play again</button>}<a className="primary" href={location.pathname}>Leave</a></>:<button className="primary" onClick={()=>location.reload()}>Play again</button>}</div>}
  </div>
- <div className="aSide aTale"><h2 aria-live="polite">{title}</h2>
+ <div className="aSide aTale">{(!arc||room.ready)&&<Moves n={position.round}/>}<h2 aria-live="polite">{title}</h2>
  {message&&<p role="status">{message}</p>}
  {arc&&!room.ready&&<button className="primary" onClick={invite}>Copy invite link</button>}{arc&&!room.ready&&party}
  <ol>{log.slice(-6).reverse().map(m=><li key={m.ply} className={m.color}><Piece p={{type:'p',color:m.color}}/><div>{m.ids.length>0&&<b>{m.ids.map((id,i)=><i key={i} style={{color:hues[id]}}>{i>0&&' + '}{deck[id][0]}</i>)}</b>}<span>{m.say||m.late?m.say||'Too slow':m.unseen?'Moved unseen':m.hidden?'Hidden card':m.place?m.place:m.spell?m.coin?(m.coin==='heads'?'Two moves':'Turn skipped'):m.card!=null?deck[m.card][0]:names[m.color]:m.from+' → '+(m.exit||m.to)}{m.promotion?' = '+pieces[m.promotion]:''}</span></div>{graded[m.ply]?<em className="graded" style={{color:tints[graded[m.ply]]}}><Mark grade={graded[m.ply]} marks={marks}/>{graded[m.ply]}</em>:m.grade&&!(room||game).ratings&&<em>{m.grade}</em>}</li>)}</ol></div>

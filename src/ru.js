@@ -54,6 +54,7 @@ Red:'Красные',Blue:'Синие',Green:'Зелёные','Arcana · 3 playe
 "Use a combo":"Сыграй комбо",
 "Win a game":"Выиграй партию",
 "Capture a queen":"Съешь ферзя",
+'Moves':'Ходы',
 'Rematch':'Реванш','Animations':'Анимации','Fast':'Быстрые','offers a draw':'предлагает ничью','Offer a draw':'Предложить ничью','Back to your game':'Вернуться в игру','Your turn!':'Твой ход!','Add bot':'Добавить бота',Remove:'Убрать','Out of time':'Время вышло',Resigned:'Сдался','King eaten':'Король съеден','Traded a card':'Обменял карту',Trade:'Обмен',
 White:'Белые',Black:'Чёрные',WHITE:'БЕЛЫЕ',BLACK:'ЧЁРНЫЕ',VS:'ПРОТИВ',vs:'против',
 // Table
@@ -118,5 +119,5 @@ export const shapes=[
  [/^Your (\w+) (jumps like a knight|slides like a bishop|slides like a rook)(.*)$/,(_,p,w,rest,)=>{const s='Твой '+nom[p]+' '+like[w];const t=p==='rook'?s.replace('Твой','Твоя'):s;let m;if(m=rest.match(/^\. (.+) alone does the same\.$/))return t+'. '+(words[m[1]]||m[1])+' делает то же самое.';if(m=rest.match(/^, as if you had (.+)\.$/))return t+', будто у тебя '+(words[m[1]]||m[1])+'.';if(/without cards/.test(rest))return t+'. Он и так это умеет без карт.';if(/^\. Equals/.test(rest))return t+'. Для этого хватит одного Равенства.';if(/Equals › Orbit/.test(rest))return t+'. Хватит Равенство › Орбита.';if(/Sunrise › Meridian/.test(rest))return t+'. Хватит Рассвет › Меридиан.';return t+'. Ни одна карта так не умеет.'}],
  [/^Mate in one [·•] (.+)$/,(_,m)=>'Мат в один · '+m],[/^Missed Chance [·•] ?(.*)$/,(_,m)=>'Упущенный шанс · '+m],[/^Stockfish #(.*)$/,(_,m)=>'Stockfish №'+m],[/^SAC THE (\w+)!?$/,(_,p)=>'ЖЕРТВА '+({ROOK:'ЛАДЬИ',QUEEN:'ФЕРЗЯ',KNIGHT:'КОНЯ',BISHOP:'СЛОНА',PAWN:'ПЕШКИ'}[p]||p)+'!'],
  [/^(White|Black) · (\d+)( · You)?$/,(_,c,n,y)=>who(c)+' · '+n+(y?' · Ты':'')],[/^of (\d+) cards$/,(_,n)=>'из '+n+' карт'],[/^(\d+) of (\d+) cards$/,(_,a,b)=>a+' из '+b+' карт'],[/^heads · ?$/,()=>'орлов ·'],[/^tails$/,()=>'решек'],[/^(\d+)s$/,(_,n)=>n+' с'],[/^(\d+)m$/,(_,n)=>n+' мин'],
- [/^Reroll a card for (\d+) bishoops$/,(_,n)=>`Обменять карту за ${n} слонет`],[/^(\d+) bishoops$/,(_,n)=>n+' слонет'],[/^(\d+) brooks$/,(_,n)=>n+' бруксов'],[/^(\d+) moves left$/,(_,n)=>'Осталось ходов: '+n],[/^Burn (.+) for (\d+) bishoops$/,(_,c,n)=>`Сжечь ${words[c]||c} за ${n} слонет`]
+ [/^Reroll a card for (\d+) bishoops$/,(_,n)=>`Обменять карту за ${n} слонет`],[/^(\d+) bishoops$/,(_,n)=>n+' слонет'],[/^(\d+) brooks$/,(_,n)=>n+' бруксов'],[/^Moves: (\d+)$/,(_,n)=>'Ходов: '+n],[/^(\d+) moves left$/,(_,n)=>'Осталось ходов: '+n],[/^Burn (.+) for (\d+) bishoops$/,(_,c,n)=>`Сжечь ${words[c]||c} за ${n} слонет`]
 ]
