@@ -41,7 +41,7 @@ import Fuse from './Fuse'
 import Coin,{LAUNCH,FLIGHT} from './Coin'
 import {attach,burst,calm,dust,ring,setTether} from './spells'
 import {crunch,thunder,preload,setSound,sfx,hush,shoutOut,voice} from './sfx'
-import {has,INFINITE,tie,LIGHTNING,WALL,ZOMBIE,SPINNING,spans,SHRINK,DECOY,BOMB,duo,castable,targets,FLIP,REBORN,under,payOf,partners,TWINS,loaded,deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,reaches,PEEK,look,aimed as aimedCard,aims,secret} from './cards.mjs'
+import {pairUp,has,INFINITE,tie,LIGHTNING,WALL,ZOMBIE,SPINNING,spans,SHRINK,DECOY,BOMB,duo,castable,targets,FLIP,REBORN,under,payOf,partners,TWINS,loaded,deck,options,extensions,canPlay,situation,load,isSpell,REDO,GOLDEN,COIN,TOSS,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,HOLE,ARMOR,BAN,MUDDLE,guise,PAY,CHESS,CASH,betText,grabs,reaches,PEEK,look,aimed as aimedCard,aims,secret} from './cards.mjs'
 
 // The 3D table is big, so it is fetched only by those who look at it.
 const table3=()=>import('./Table'),Table=lazy(()=>table3().then(m=>({default:m.Table})))
@@ -833,6 +833,13 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  if(justPlayed.current.n!==castN)justPlayed.current={n:castN,ply}
  const fresh=justPlayed.current.ply===ply&&cast?.color===owner&&!cast.fizz&&!cast.bump?TWINS.find(t=>t.includes(cast.id))?.find(id=>id!==cast.id):null
  const mates=end?[]:[...partners(hand,slots.length?slots:hovered>=0&&hovered<hand.length?[hovered]:[]),...(fresh!=null?hand.flatMap((id,i)=>id===fresh?[i]:[]):[])]
+ // The second of two that follow each other waits, already picked, and comes up as soon as the first is played.
+ const [queue,line]=useState(null),waits=queue&&queue.key===turnKey&&slots.length===1&&cards[slots[0]]?.uid===queue.first?cards.findIndex(c=>c.uid===queue.uid):-1,joined=i=>phase==='play'&&i!==waits?pairUp(hand,slots,i,s=>canPlay(board,hand,s,ctx)):null,queued=useRef(null)
+ if(waits>=0)queued.current={uid:queue.uid,ply,castN}
+ useEffect(()=>{
+  const q=queued.current;if(!q||q.castN===castN&&q.ply===ply)return;queued.current=null
+  const i=q.ply===ply&&cast?.color===owner&&phase!=='discard'?cards.findIndex(c=>c.uid===q.uid):-1;if(i>=0)arm([i])
+ },[castN,ply,turnKey])
  const glanceAt=i=>{if(!reads&&raisedAt.current<0)peek?.(i)}
  useEffect(()=>{
   if(!arc)return
@@ -886,13 +893,16 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
    return begin(i)
   }
   if(phase!=='play')return
-  const order=slots.indexOf(i)
+  if(i===waits){sfx('flip',0,.85);line(null);queued.current=null;return}
+  const order=slots.indexOf(i),pair=order<0&&!available.includes(i)?joined(i):null
+  if(order>=0)queued.current=null
   sfx('flip',0,order>=0?.85:1.1+slots.length*.1)
   pick('')
   if(order<0){const p=held(i);burst(p.x,p.y-30,hues[hand[i]],18,230)}
-  arm(order>=0?slots.slice(0,order):[...slots,i])
+  if(pair)line(pair.then!=null?{key:turnKey,first:cards[pair.slots[0]].uid,uid:cards[pair.then].uid}:null)
+  arm(pair?pair.slots:order>=0?slots.slice(0,order):[...slots,i])
  }
- const usable=i=>i<hand.length&&!end&&!reads&&!stats&&!mixer&&!decree&&!risen&&(hand[i]===NOPE&&nopeReady||!(busy||deal||phase==='wait'||phase==='play'&&slots.indexOf(i)<0&&!available.includes(i)))
+ const usable=i=>i<hand.length&&!end&&!reads&&!stats&&!mixer&&!decree&&!risen&&(hand[i]===NOPE&&nopeReady||!(busy||deal||phase==='wait'||phase==='play'&&slots.indexOf(i)<0&&!available.includes(i)&&i!==waits&&!joined(i)))
  useKeys({card:i=>{if(usable(i))choose(i)},roll:()=>{if(canTrade&&!reads&&!stats)payRoll()}})
  const lens=useRef()
  useZoom(stage,(p,el)=>{lens.current=p;const b=el.querySelector('.flatBoard');if(b){b.style.transformOrigin='0 0';b.style.transform=p.z===1?'':`translate(${p.x+(p.z-1)*b.offsetLeft}px,${p.y+(p.z-1)*b.offsetTop}px) scale(${p.z})`}else table.current?.lens(p)},flat)
@@ -1043,9 +1053,9 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  </div>
  <div className={'aHand'+(phase==='wait'||end?' resting':'')}>
  <div className="aFan" key={owner}>{!end&&cards.map((c,i)=>{
- const order=slots.indexOf(i)
+ const order=i===waits?1:slots.indexOf(i)
  return <Held mate={mates.includes(i)&&order<0} key={c.uid} card={c} index={i} count={cards.length} color={owner} order={order} discard={phase==='discard'} marked={full&&marked===i} alert={c.id===NOPE&&nopeReady} wait={stolen||copied?FLY+430-i*130:wait} fresh={!dealt.current.has(c.uid)} carry={carry} spied={spied===i||position.bareSlot===i} origin={bought.current?.id===c.id&&!dealt.current.has(c.uid)?bought.current:stolen&&i===cards.length-1?places.current.theirs[cast.slot]:copied&&i===cards.length-1?{x:innerWidth/2,y:innerHeight*.4}:null}
-  disabled={!(c.id===NOPE&&nopeReady)&&(busy||!!deal||phase==='wait'||phase==='play'&&order<0&&!available.includes(i))} choose={choose} drag={drag} turn={turn} read={reading===c.uid} look={n=>{hover(n);(arc?glanceAt:still)(n)}}/>})}</div>
+  disabled={!(c.id===NOPE&&nopeReady)&&(busy||!!deal||phase==='wait'||phase==='play'&&order<0&&!available.includes(i)&&!joined(i))} choose={choose} drag={drag} turn={turn} read={reading===c.uid} look={n=>{hover(n);(arc?glanceAt:still)(n)}}/>})}</div>
  <div className="aDeck" onPointerEnter={e=>{if(e.pointerType==='mouse'){flick(2);if(arc)glanceAt(DECK)}}} onPointerLeave={()=>{if(arc)glanceAt(-1)}}><Back/><Back/><Back/>{!end&&<button className="reroll" aria-label={'Reroll a card for '+position.price+' bishoops'} disabled={!canTrade} onClick={payRoll}><RotateCw/><Bishoop/>{position.price}</button>}</div>
  {due&&!end&&mover===owner&&<Fuse due={due}/>}
  {full&&<div className="aFull" role="status"><strong>Hand full</strong><div className="fullModes">

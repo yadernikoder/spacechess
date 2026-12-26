@@ -708,7 +708,12 @@ function act(s,side,body){
  const acted=()=>{if(a.undo&&a.undo.color!==side)delete a.undo}
  if(body.use!=null){
   const i=body.use,id=hand[i],more=[body.boost??[]].flat(),all=[i,...more],ids=all.map(k=>hand[k]),twin=more.length>0,is=(x,y)=>twin&&ids.length===2&&(ids[0]===x&&ids[1]===y)
-  if(new Set(all).size!==all.length||all.some(k=>!Number.isInteger(k)||hand[k]===undefined)||!isSpell(id)||twin&&duo(ids)?.[0]!==id||!castable(board,ids,now))return twin?'Invalid cards':'Invalid card'
+  if(new Set(all).size!==all.length||all.some(k=>!Number.isInteger(k)||hand[k]===undefined)||!isSpell(id)||twin&&duo(ids)?.[0]!==id)return twin?'Invalid cards':'Invalid card'
+  if(!castable(board,ids,now)){
+   // As far as he could see it was fine: somebody unseen stands in between.
+   if(a.ghost&&a.ghost.side!==side&&!spans(id)){const seems=at(a,glimpse(a,side));if(castable(seems,ids,now)&&(!aimed(id)||targets(seems,ids,now).includes(body.square)))return spooked()}
+   return twin?'Invalid cards':'Invalid card'
+  }
   if(aimed(id)){
    const spots=id===PORTAL?aims(board,HOLE,now):targets(board,ids,now),want=spans(id)?body.squares:[body.square]
    if(!Array.isArray(want)||want.length!==(spans(id)?2:1)||want[0]===want[1])return 'Choose a square'

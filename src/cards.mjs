@@ -126,6 +126,13 @@ function chainsOf(hand,slots){
 }
 // Which cards in the hand make a combo with the ones already picked (or with the single one being looked at).
 export const TWINS=[[PORTAL,HOLE],[FROZEN,ARMOR],[GOLDEN,PRESIDENT],[SHRINK,YOINK],[TIMER,GHOST],[ARMOR,SWAP]]
+// Whichever of two partners is picked first, both come up. Some are played in one go and need an order, others follow each other.
+export function pairUp(hand,slots,i,fits){
+ if(slots.length!==1||slots[0]===i)return null
+ const j=slots[0];if(extensions(hand,[i]).includes(j)&&fits([i,j]))return {slots:[i,j]}
+ const twin=hand[i]!==hand[j]&&TWINS.find(t=>t.includes(hand[i])&&t.includes(hand[j]));if(!twin)return null
+ const first=hand[i]===twin[0]?i:j;return fits([first])?{slots:[first],then:first===i?j:i}:null
+}
 export function partners(hand,base){
  if(!base.length)return []
  const leads=slots=>{

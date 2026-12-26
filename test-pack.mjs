@@ -27,6 +27,9 @@ let s
  s=T(null,[SHRINK]);for(const q of ['d8','a8','c8','b8'])assert(use(s,'w',SHRINK,{square:q}));s=T('3qk3/8/8/3n4/3P4/8/8/4K3 w - - 0 1',[SHRINK]);assert(use(s,'w',SHRINK,{square:'d8'}));ok(use(s,'w',SHRINK,{square:'d5'}));assert.equal(at(s,'d5'),'bp')
  s=T('4k3/8/8/8/3N4/8/3Q4/4K3 b - - 0 1',[],[SHRINK]);assert(use(s,'b',SHRINK,{square:'d2'}));ok(use(s,'b',SHRINK,{square:'d4'}))
 }
+{// An unseen piece in front of the only target shows itself, and the card stays
+ s=T('4k3/8/8/3r4/3p4/8/8/4K3 w - - 0 1',[SHRINK],[],{ghost:{square:'d4',side:'b',left:2}});ok(use(s,'w',SHRINK,{square:'d5'}));assert(!s.arc.ghost);assert.equal(at(s,'d5'),'br');assert.deepEqual(s.arc.hands.w,[SHRINK])
+}
 {// The fake queen blocks, walks, but bites nobody and checks nobody
  s=T('4k3/8/8/8/8/8/P7/K7 w - - 0 1',[DECOY]);assert(use(s,'w',DECOY,{square:'e6'}));ok(use(s,'w',DECOY,{square:'e4'}));assert.equal(at(s,'e4'),'wq');const v=publicArc(s,'b');assert.equal(v.cast.id,-1);assert.equal(v.cast.square,undefined)
  ok(go(s,'w','a2','a3'));no(s);assert(!load(s.arc.fen,Object.assign([],{duds:['e4']})).inCheck());ok(go(s,'b','e8','e7'));no(s);ok(go(s,'w','e4','e5'));assert.deepEqual(s.arc.decoys.map(d=>d.square),['e5']);no(s);ok(go(s,'b','e7','d7'));no(s);assert(go(s,'w','e5','d7'))

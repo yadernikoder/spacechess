@@ -15,7 +15,7 @@ import {TINT} from './tint'
 import {Clock} from './clock'
 import {lite} from './lite'
 import Wheel,{Bolt,ModTag} from './Wheel'
-import {INFINITE,LIGHTNING,WALL,ZOMBIE,spans} from './cards.mjs'
+import {pairUp,INFINITE,LIGHTNING,WALL,ZOMBIE,spans} from './cards.mjs'
 import {tie3} from './trio.mjs'
 import {backVars,emotesOwned,Brook} from './looks'
 import {attach,burst,calm,dust,ring} from './spells'
@@ -107,12 +107,21 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
  const nopeReady=ready&&alive&&!v.end&&usable(v,side,NOPE)
  const spots=useMemo(()=>new Set(slots.length||v.encore?list.map(m=>m.from):[]),[list]),hue=ids.length?hues[ids.at(-1)]:'#ffd58a'
  const mates=slots.length||hover>=0?partners(hand,slots.length?slots:hover<hand.length?[hover]:[]):[]
+ const [queue,line]=useState(null),waits=queue&&queue.key===key&&slots.length===1&&cards[slots[0]]?.uid===queue.first?cards.findIndex(c=>c.uid===queue.uid):-1,joined=i=>mine&&!v.encore&&i!==waits?pairUp(hand,slots,i,s=>canPlay(v,side,hand,s)):null,queued=useRef(null),castN=v.cast?.n||0
+ if(waits>=0)queued.current={uid:queue.uid,ply:v.ply,castN}
+ useEffect(()=>{
+  const q=queued.current;if(!q||q.castN===castN&&q.ply===v.ply)return;queued.current=null
+  const i=q.ply===v.ply&&mine?cards.findIndex(c=>c.uid===q.uid):-1;if(i>=0)arm([i])
+ },[castN,v.ply,key])
  const glance=useRef({sent:-1,want:-1,t:0}),peek=slot=>{const g=glance.current;g.want=slot;if(g.t||!ready)return;g.t=setTimeout(()=>{g.t=0;if(g.want!==g.sent){g.sent=g.want;send({action:'peek',code,slot:g.want}).catch(still)}},260)}
  function choose(i){
   if(burning){burn(false);sfx('burn',FLY);gone(hand[i],i);ask('move',{discard:i});return}
   if(hand[i]===NOPE&&nopeReady&&!slots.includes(i)){launch.current=held(i);ask('move',{use:i,late:true});return}
   sfx('flip',0,1.1);hold('')
-  if(slots.includes(i))arm(slots.slice(0,slots.indexOf(i)));else if(can.includes(i))arm([...slots,i])
+  if(i===waits){line(null);queued.current=null;return}
+  if(slots.includes(i)){queued.current=null;arm(slots.slice(0,slots.indexOf(i)));return}
+  if(can.includes(i)){arm([...slots,i]);return}
+  const pair=joined(i);if(pair){line(pair.then!=null?{key,first:cards[pair.slots[0]].uid,uid:cards[pair.then].uid}:null);arm(pair.slots)}
  }
  const held=i=>{const el=document.querySelector(`.aFan [data-card="${i}"]`);return el?{...centre(el),scale:1}:null},launch=useRef(null),stack=useRef(null)
  function release(more){
@@ -323,7 +332,7 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
    <div className="tName"><strong translate="no">{room.players[side]?.name}</strong><Clock of={left(side)} text={veil}/><Money n={v.coins||0}/><Lost men={v.lost?.[side]} draw={t=><Man p={side+t}/>}/></div>{(v.extra||v.bonus)&&mine&&!flying&&<span className="aTwice">{Array.from({length:v.extra?Number(v.extra)+1:1},(_,i)=><i key={i}/>)}</span>}
    {v.rule?.[side]&&<div className="tRules"><RuleTag rule={v.rule[side]}/></div>}{!v.end&&alive&&<Bets bets={v.bets} coins={v.coins||0} ready={mine&&!busy&&!v.offer&&!v.market} place={(i,stake)=>{sfx('coins');ask('move',{bet:i,stake})}}/>}</div>}
   <div className={'aHand'+(mine?'':' resting')}><div className="aFan">{ready&&!v.end&&cards.map((c,i)=>{
-    const order=slots.indexOf(i);return <Held key={c.uid} card={c} index={i} count={cards.length} color="w" order={order} mate={mates.includes(i)&&order<0} discard={burning} alert={c.id===NOPE&&nopeReady} wait={250} fresh={fresh(c)} carry={still} disabled={busy||!burning&&!(c.id===NOPE&&nopeReady)&&(!mine||order<0&&!can.includes(i))} choose={choose} drag={still} turn={u=>{sfx('flip',0,.85);flip(x=>x===u?null:u)}} read={turned===c.uid} look={n=>{look(n);peek(n)}}/>})}</div>
+    const order=i===waits?1:slots.indexOf(i);return <Held key={c.uid} card={c} index={i} count={cards.length} color="w" order={order} mate={mates.includes(i)&&order<0} discard={burning} alert={c.id===NOPE&&nopeReady} wait={250} fresh={fresh(c)} carry={still} disabled={busy||!burning&&!(c.id===NOPE&&nopeReady)&&(!mine||order<0&&!can.includes(i)&&!joined(i))} choose={choose} drag={still} turn={u=>{sfx('flip',0,.85);flip(x=>x===u?null:u)}} read={turned===c.uid} look={n=>{look(n);peek(n)}}/>})}</div>
    {ready&&<div className="aDeck" onPointerEnter={()=>flick(2)}><Back/><Back/><Back/>{!v.end&&alive&&<button className="reroll" aria-label={'Reroll a card for '+v.price+' bishoops'} disabled={!canRoll||busy} onClick={roll}><RotateCw/><Bishoop/>{v.price}</button>}</div>}
    {mine&&v.full&&!v.market&&!v.offer&&<div className="aFull tFull" role="status"><strong>Hand full</strong><div className="fullModes"><button className="burnMode" aria-pressed={burning} disabled={busy} onClick={()=>{arm([]);burn(!burning)}}><Flame/><em>Burn 1 card</em><span className="gain">+{CASH}<Bishoop/></span></button></div></div>}
    {due&&v.turn===side&&!v.end&&!v.market&&<Fuse due={due}/>}</div>
