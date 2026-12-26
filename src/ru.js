@@ -55,6 +55,11 @@ Red:'Красные',Blue:'Синие',Green:'Зелёные','Arcana · 3 playe
 "Win a game":"Выиграй партию",
 "Capture a queen":"Съешь ферзя",
 'Moves':'Ходы',
+'Card of the day':'Карта дня',
+'Mystery card':'Тайная карта',
+'SUDDEN DEATH!':'ВНЕЗАПНАЯ СМЕРТЬ!',
+'KILL CAM':'КИЛЛКАМ',
+'Kill cam':'Киллкам',
 'Rematch':'Реванш','Animations':'Анимации','Fast':'Быстрые','offers a draw':'предлагает ничью','Offer a draw':'Предложить ничью','Back to your game':'Вернуться в игру','Your turn!':'Твой ход!','Add bot':'Добавить бота',Remove:'Убрать','Out of time':'Время вышло',Resigned:'Сдался','King eaten':'Король съеден','Traded a card':'Обменял карту',Trade:'Обмен',
 White:'Белые',Black:'Чёрные',WHITE:'БЕЛЫЕ',BLACK:'ЧЁРНЫЕ',VS:'ПРОТИВ',vs:'против',
 // Table

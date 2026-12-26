@@ -4,6 +4,7 @@ let row,code
 (await import('./arcana.mjs')).house.lots=0
 const limits={},bank=[]
 const db={batch:async l=>l.map(q=>q.run()),prepare(query){return {bind(...args){return {
+ all(){return []},
  first(f){if(query.includes('select expires'))return limits[args[0]]?.[2];return query.includes('lockers')?undefined:query.includes('limits')?limits[args[0]]?.[1]:query.includes('ratings')?1200:row},
  run(){if(query.includes('lockers')){bank.push(args);return {meta:{changes:1}}}if(query.includes('limits')){limits[args[0]]=args;return {meta:{changes:1}}}
  row=query.startsWith('insert')?{state:args[1],rev:0}:{state:args[0],rev:row.rev+1}

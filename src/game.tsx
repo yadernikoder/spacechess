@@ -9,6 +9,8 @@ import {lang,setLang} from './lang'
 import {keepOwn,keepWear} from './looks'
 import {Package} from 'lucide-react'
 import Guard from './Guard'
+import {Face as CardFace} from './Card'
+import {dayCard,deck} from './cards.mjs'
 import Social,{Calls,Doors,Party,useSocial} from './Social'
 import {DrawButton,DrawOffer,Rematch,Speed,lastSeat,leaveSeat,useCall,useSeat} from './comfort'
 import Arcana from './Arcana'
@@ -67,6 +69,7 @@ function Scene({scene,close}){
  return <button className={"scene "+(text.includes("SAC THE")?"sac "+p.type:color===colors.Blunder?"fail":text==="CHECKMATE!"?"mate":"")} style={{'--accent':color}} onClick={close}><div className="rays"/><div className="ring"/>{Array.from({length:36},(_,i)=><i key={i} style={{transform:'rotate('+i*10+'deg)',animationDelay:i%6*.03+'s'}}/>)}
  <span>{tag}</span><div className="hero"><Piece p={p}/></div><strong>{text}</strong>{text.includes("SAC THE")&&<div className="echo"><Mark grade="Brilliant" marks={marks}/></div>}<small>Tap to skip</small></button>
 }
+const DayFace=()=>{const id=dayCard();return <><span className="dayFace"><CardFace id={id} color="w"/></span><div><small>Card of the day</small><strong>{deck[id][0]}</strong><p>{deck[id][3]}</p></div></>}
 export default function Game({account,elo,username,signOut,send,trio}){
  const [three,enter]=state(null)
  const [room,set]=state(empty),[select,pick]=state(''),[rev,flip]=state(false),[modal,show]=state(''),[code,input]=state(''),[msg,say]=state(''),[promotion,promote]=state(null),[grades,rate]=state([]),[scene,play]=state(null),[audio,mute]=state(true),[movies,toggle]=state(true),[cursor,seek]=state(null),[offline,disconnect]=state(false),[busy,block]=state(false)
@@ -349,6 +352,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  {burst&&<KingBurst square={burst.square} color={burst.color} black={black}/>}</div>{online&&player(black)}</section>
  <aside><article className="lobby"><Castle/><div className="intro"><small><Swords size={16}/> {online?'NORMAL LOBBY':'MULTIPLAYER'}</small><h1>{online?'Lobby '+room.code:'Play with friends'}</h1></div>
  {online?<><button className="primary" onClick={()=>copy(true)}><Link2/>Copy invite link</button><button onClick={()=>copy(false)}><Copy/>Copy code</button>{!ready&&party(room.code)}</>:<><button className="primary" onClick={()=>show('create')} disabled={busy}><Plus/>Create lobby</button><button onClick={()=>show('join')}><Users/>Join lobby</button></>}</article>
+ {!online&&<article className="dayCard"><DayFace/></article>}
  {online&&<article className="history"><h2><History/>Move history<button title="Move ratings" onClick={()=>show('ratings')}><Info/></button></h2>
  <div ref={log} className="log">{!n?<div className="blank"><Swords size={37}/><b>{online&&!ready?'Waiting for a friend':'No moves yet'}</b><span>{online&&!ready?'Share your invite link to start.':'White makes the first move.'}</span></div>:Array.from({length:Math.ceil(n/2)},(_,i)=><div className="row" key={i}>{i+1}.{[2*i,2*i+1].map(j=>{let g=grades[j]?.grade;return moves[j]&&<button key={j} title={grades[j]?.detail} className={j===pos-1?'current':''} onClick={()=>visit(j+1)}>{moves[j]} {withRatings&&<small className="rated" style={{color:colors[g]}}>{g&&<Mark grade={g} marks={marks}/> } {grades[j]?.missed?'Missed Chance · '+grades[j].missed:g||'…'}</small>}{withRatings&&grades[j]?.extra?.filter(v=>v!=='Best'||['Bad','Terrible','Slight Inaccuracy','Blunder','Worst'].includes(g)).map(v=><small key={v} style={{color:colors[v]}}>{v==='Best'&&<Mark grade={v} marks={marks}/>}{v}</small>)}</button>})}</div>)}</div>
  <nav>{[ChevronsLeft,ChevronLeft,ChevronRight,ChevronsRight].map((I,i)=><button key={i} title={['Start','Previous','Next','Latest'][i]} disabled={i<2?!pos:pos===n} onClick={()=>visit([0,pos-1,pos+1,n][i])}><I/></button>)}</nav></article>}

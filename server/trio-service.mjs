@@ -4,7 +4,7 @@ import {act,shop} from './trio-bot.mjs'
 import {SIDES,plain} from '../src/trio.mjs'
 import {COIN,TOSS} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
-import {reward} from './social.mjs'
+import {reward,streak} from './social.mjs'
 const enc=new TextEncoder()
 const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(text))),n=>n.toString(16).padStart(2,'0')).join('')
 const fail=(error,status=400)=>Response.json({error},{status}),error=text=>Response.json({error:text})
@@ -26,7 +26,7 @@ export async function serve(db,req){
  async function player(){
   const name=typeof profile?.name==='string'?profile.name.replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,16):'',pic=String(profile?.pic??'')
   const wear=parse(await sql('select data from lockers where player=?',id).first('data')).wear
-  return {name:name||'Knight',wear,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
+  return {name:name||'Knight',wear,streak:await streak(db,id),pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
  }
  const answer=(s,side,key,others)=>Response.json({code:key,side,players:s.players,ready:!!s.a,now:Date.now(),clock:s.a?.veil&&s.a.veil.side!==side&&!s.a.end?null:s.clock,hidden:!!(s.a?.veil&&s.a.veil.side!==side),v:s.a?view(s.a,side):null,paid:s.paid?.[side],draw:s.a?.end?undefined:s.draw,again:s.again,next:s.next,...others})
  if(action==='create'){

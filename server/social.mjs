@@ -17,6 +17,8 @@ export async function edit(db,id,change){
  }
  return null
 }
+// How many he has won in a row, as far as anybody needs to know.
+export async function streak(db,id){let n=0;for(const m of await db.prepare('select w,info from matches where w=? or b=? order by ended desc limit 9').bind(id,id).all()){if(JSON.parse(m.info).r!==(m.w===id?'w':'b'))break;n++}return n}
 const slots=list=>list.map(()=>'?').join()
 async function people(db,ids){
  if(!ids.length)return []

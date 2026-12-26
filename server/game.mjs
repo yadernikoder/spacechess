@@ -3,7 +3,7 @@ import {initial,publicArc,playArc,expire,actor} from './arcana.mjs'
 import {COIN,TOSS,GAVEL} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
 import {film,record} from './history.mjs'
-import {deeds,reward} from './social.mjs'
+import {deeds,reward,streak} from './social.mjs'
 export async function handleGame(db,id,body){
  const {action,code,ply,move,cheats,casual,profile,seconds}=body
  const error=(error)=>Response.json({error})
@@ -13,12 +13,12 @@ export async function handleGame(db,id,body){
  const name=typeof profile?.name==='string'?profile.name.replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,16):''
  const pic=String(profile?.pic??'')
  const wear=parse(await db.prepare('select data from lockers where player=?').bind(id).first('data')).wear
- return {name:name||'Knight',elo,wear,pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
+ return {name:name||'Knight',elo,wear,streak:await streak(db,id),pic:/^[0-9]$/.test(pic)||pic.length<24000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(pic)?pic:'0'}
  }
  // The same two again, on the same terms, with the colors changed round.
  async function again(s){
   const ms=s.ms||0,next=crypto.randomUUID().slice(0,8).toUpperCase(),begin=Date.now()+(s.arc?0:7000),clock=ms?{w:ms,b:ms,start:begin}:null,ids={w:s.ids.b,b:s.ids.w},players={w:s.players.b,b:s.players.w}
-  for(const c of ['w','b'])players[c]={...players[c],elo:await db.prepare('select elo from ratings where id=?').bind(ids[c]).first('elo')??1200}
+  for(const c of ['w','b'])players[c]={...players[c],elo:await db.prepare('select elo from ratings where id=?').bind(ids[c]).first('elo')??1200,streak:await streak(db,ids[c])}
   await db.prepare('insert into games values(?,?,0)').bind(next,JSON.stringify({evaluation:s.evaluation,ratings:s.ratings,cheats:s.cheats,casual:s.casual,signed:true,ms,arc:s.arc?initial(!!ms,s.arc.open===true,s.arc.preget===true):null,w:ids.w,b:ids.b,ids,players,clock,begin,moves:[]})).run()
   return next
  }

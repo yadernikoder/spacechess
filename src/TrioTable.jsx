@@ -1,7 +1,7 @@
 import {useEffect,useRef} from 'react'
 import * as T from 'three'
 import {sculpt} from './Table'
-import {ALL,xy,depth,SIDES} from './trio.mjs'
+import {shore,ALL,xy,depth,SIDES} from './trio.mjs'
 import {calm} from './spells'
 export const TINT={r:'#ff6170',b:'#55a8ff',g:'#54d98a'}
 const PAINT={r:0xc9303f,b:0x2f7fdc,g:0x2c9d58},SPIN={r:0,b:-Math.PI/2,g:Math.PI/2},SLIDE=520
@@ -107,7 +107,8 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
    if(checked.has(t.name))t.material.color.lerp(new T.Color(0xff1f4f),.65)
   }
   for(const q of goals)flat(q,p.v.board[q]?halo:dot,p.v.board[q]?0xff5470:p.hue,.95,.014,true)
-  for(const h of p.v.holes||[]){flat(h.square,pit,0x050208,1);flat(h.square,ring,0x8d4bff,.9,.016)}
+  for(const t of s.tiles)t.visible=!(p.v.holes||[]).some(h=>h.edge&&h.square===t.name);if(p.v.crack)for(const t of s.tiles)if(t.visible&&shore(t.name)<=p.v.crack)t.material.color.lerp(new T.Color(0xff3a1c),.5)
+  for(const h of p.v.holes||[]){if(h.edge){flat(h.square,s.gap??=new T.PlaneGeometry(1.03,1.03),0x07040f,1,-.02);continue}flat(h.square,pit,0x050208,1);flat(h.square,ring,0x8d4bff,.9,.016)}
   for(const g of p.v.portals||[])g.squares.forEach((q,i)=>flat(q,ring,[0x5cc8ff,0xffa03c][i],.95,.016))
   for(const i of p.v.ice||[]){const [x,z]=place(i.square),m=new T.Mesh(new T.BoxGeometry(.86,1.25,.86),new T.MeshStandardMaterial({color:0x9fe6ff,transparent:true,opacity:.42,roughness:.1}));m.position.set(x,.62,z);s.marks.add(m)}
   for(const q of p.picks||[])flat(q,halo,0xffd23f,1,.018)

@@ -1,7 +1,7 @@
-import {SIDES,FULL,HOME,LAST,setup,moves,plain,resolve,eaten,usable,aims,between,rebirth,chooses,mirrored,inCheck,kingOf,attacked,table,dues,stumble,depth,look,targets,blast,quad,queenOf,hollow,castable} from '../src/trio.mjs'
-import {under,parts,payOf,giftOf,rollPrice,askPrice,betGoal,betPays,PAY,SPAN,CASH,MELT,VISIT,LOTS,HAGGLE,ARRIVE,RAISE,GAVEL,HURRY,RUN,STAKES,BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT,OPENED,POTATO,BLIND,FLIP,MUDDLE,COPY,WHEEL,SHRINK,DECOY,BOMB,YEET,SWAP,duo,deck,volley,isSpell,isFake,disguise,secret,aimed,REDO,TIMER,FISH,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,HOLE,ARMOR,PEEK,REBORN} from '../src/cards.mjs'
+import {shore,ALL,xy,SIDES,FULL,HOME,LAST,setup,moves,plain,resolve,eaten,usable,aims,between,rebirth,chooses,mirrored,inCheck,kingOf,attacked,table,dues,stumble,depth,look,targets,blast,quad,queenOf,hollow,castable} from '../src/trio.mjs'
+import {sinks,cracks,dayCard,under,parts,payOf,giftOf,rollPrice,askPrice,betGoal,betPays,PAY,SPAN,CASH,MELT,VISIT,LOTS,HAGGLE,ARRIVE,RAISE,GAVEL,HURRY,RUN,STAKES,BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT,OPENED,POTATO,BLIND,FLIP,MUDDLE,COPY,WHEEL,SHRINK,DECOY,BOMB,YEET,SWAP,duo,deck,volley,isSpell,isFake,disguise,secret,aimed,REDO,TIMER,FISH,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,HOLE,ARMOR,PEEK,REBORN} from '../src/cards.mjs'
 const any=l=>l[Math.floor(Math.random()*l.length)]
-const pool=(a,hand)=>[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!a.timed||hand.some(v=>look(v)===id)&&id!==DOUBLE?[]:id<7||id===DOUBLE?[id,id]:[id])
+const pool=(a,hand)=>[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!a.timed||hand.some(v=>look(v)===id)&&id!==DOUBLE?[]:id<7||id===DOUBLE?[id,id]:[id]).flatMap(id=>id===dayCard()?[id,id]:[id])
 const earn=(a,side,n)=>{a.coins={...a.coins,[side]:(a.coins?.[side]||0)+n}}
 // Under the Chess rule a card is money, and so is one that finds no room.
 const draw=(a,side)=>{const h=a.hands[side];if(under(a.rule?.[side],CHESS))earn(a,side,MELT);else if(h.length<FULL)h.push(any(pool(a,h)));else earn(a,side,CASH)}
@@ -77,8 +77,8 @@ function answer(a,side,yes){
 // The dealer calls once everybody has moved ten times more. Everything stops while they shop.
 function visit(a){
  const round=Math.min(...a.alive.map(c=>a.turns?.[c]||0));if(a.market||!round||round%VISIT||a.marketed===round)return
- const ids=new Set();while(ids.size<3)ids.add(any(pool(a,[])));a.marketed=round
- a.market={n:round,ends:Date.now()+HAGGLE+ARRIVE,out:{},cards:[],...(Math.random()<LOTS?{lot:[...ids][0],bids:{},times:{}}:{cards:[...ids].map(id=>({id,price:askPrice(id)}))})}
+ const ids=new Set();while(ids.size<3)ids.add(any(pool(a,[])));a.marketed=round;const dark=Math.floor(Math.random()*3)
+ a.market={n:round,ends:Date.now()+HAGGLE+ARRIVE,out:{},cards:[],...(Math.random()<LOTS?{lot:[...ids][0],bids:{},times:{}}:{cards:[...ids].map((id,i)=>i===dark?{id,price:Math.max(5,Math.round(askPrice(id)/10)*5),mystery:true}:{id,price:askPrice(id)})})}
 }
 const pack=a=>{if(a.market.cards.some(c=>c.sold))delete a.undo;delete a.market;if(a.due)a.due=Date.now()+HURRY}
 const leads=m=>SIDES.reduce((best,c)=>(m.bids[c]||0)>(best?m.bids[best]:0)?c:best,null)
@@ -176,6 +176,26 @@ export function eliminate(a,side,why){
  if(a.market){if(a.market.bids)delete a.market.bids[side];if(a.alive.every(c=>a.market.out[c]))a.market.lot!=null?hammer(a):pack(a)}
  if(a.turn===side)pass(a,side)
 }
+// The edge of the board falls away. Kings jump inwards, everything else on it is lost. Not while that would leave a king open to whoever plays next.
+export const rounds=a=>Math.min(...a.alive.map(c=>a.turns?.[c]||0))
+function crumble(a,next){
+ const k=Math.max(a.edge||0,sinks(rounds(a)));if(!k)return
+ const ring=ALL.filter(s=>shore(s)<=k);if(ring.every(s=>a.holes?.some(h=>h.square===s&&h.edge))&&!ring.some(s=>a.board[s]))return
+ const walls=new Set([...(a.holes||[]).map(h=>h.square),...ring]),bd={...a.board},gone=[],kings=[];walls.duds=new Set((a.decoys||[]).map(d=>d.square))
+ for(const s of ring)if(bd[s]&&bd[s][1]!=='k'){gone.push({square:s,piece:bd[s]});delete bd[s]}
+ for(const c of [...a.alive.filter(c=>c!==next),next]){
+  const from=kingOf(bd,c);if(!from||!ring.includes(from))continue
+  const [x,y]=xy(from),far=s=>{const [u,v]=xy(s);return Math.max(Math.abs(u-x),Math.abs(v-y))},foes=a.alive.filter(f=>f!==c),bare={...bd};delete bare[from]
+  const free=ALL.filter(s=>!walls.has(s)&&(!bd[s]||bd[s][0]===c)).sort((p,q)=>!!bd[p]-!!bd[q]||far(p)-far(q)),fits=l=>free.find(s=>{const t={...bare,[s]:c+'k'};return !attacked(t,walls,s,l)}),to=fits(foes)||fits(c===next?[]:[next]);if(!to)return
+  if(bd[to])gone.push({square:to,piece:bd[to]});delete bd[from];bd[to]=c+'k';kings.push({from,to})
+ }
+ if(a.alive.some(c=>{const q=c!==next&&kingOf(bd,c);return q&&attacked(bd,walls,q,[next])}))return
+ a.board=bd;a.edge=k;a.fall={n:++a.n,gone,kings};const lost=s=>ring.includes(s)||gone.some(g=>g.square===s)
+ for(const g of gone){forget(a,g.square);a.fallen={...a.fallen,[g.piece[0]]:g.square};const bet=a.bets?.[g.piece[0]]?.active;if(bet?.kind==='clean')bet.lost=true}
+ for(const {from} of kings)forget(a,from)
+ a.decoys=(a.decoys||[]).filter(d=>!lost(d.square));a.bombs=(a.bombs||[]).filter(b=>!lost(b.square));a.portals=(a.portals||[]).filter(p=>!p.squares.some(s=>ring.includes(s)));a.home=(a.home||[]).filter(s=>!ring.includes(s));a.ep={}
+ a.holes=[...(a.holes||[]).filter(h=>!ring.includes(h.square)),...ring.map(square=>({square,side:'edge',edge:true,left:1}))]
+}
 // The turn goes round to the next player who is still in.
 function pass(a,side){
  delete a.extra;delete a.bonus;delete a.encore;delete a.run;delete a.full;delete a.due
@@ -197,6 +217,7 @@ function pass(a,side){
   at=(at+1)%3;const c=SIDES[at];if(!a.alive.includes(c))continue
   // Two tails cost him this turn as well.
   if(a.sleep===c){delete a.sleep;if(!inCheck(a,c))continue}
+  crumble(a,c)
   {const due=(a.bombs||[]).filter(b=>b.fuse<=0).map(b=>b.square);if(due.length)explode(a,due,c)}
   a.turn=c;a.ply++
   a.shield=(a.shield||[]).filter(v=>v!==c)
@@ -412,10 +433,10 @@ const lost=a=>Object.fromEntries(SIDES.map(c=>[c,[['q',1],['r',2],['b',2],['n',2
 export function view(a,side){
  const {hands,undo,past,ghosts,peek,cast,coins,rule,offer,bets,drawn,news,skips,spins,market,due,decoys,bombs,prior,sleep,shrunk,clear,offered,...rest}=a,seen=glimpse(a,side),dark=dim(a,side),mine=dark||a.last?.veiled&&a.last.color!==side
  const hush=cast&&cast.color!==side&&(secret(cast.id)||cast.quiet)&&!cast.fizz&&!cast.bump
- return {...rest,round:Math.min(...a.alive.map(c=>a.turns?.[c]||0)),board:seen.board,lost:lost(a),you:side,hand:hands[side].map(look),hands:Object.fromEntries(SIDES.map(c=>[c,hands[c].length])),last:mine?null:a.last,unseen:!!mine,
+ return {...rest,edge:a.holes?.some(h=>h.edge)?a.edge:0,round:rounds(a),crack:cracks(rounds(a)),board:seen.board,lost:lost(a),you:side,hand:hands[side].map(look),hands:Object.fromEntries(SIDES.map(c=>[c,hands[c].length])),last:mine?null:a.last,unseen:!!mine,
   cast:cast&&(hush?{n:cast.n,color:cast.color,id:-1}:{...cast,card:cast.id!==YOINK||[cast.color,cast.foe].includes(side)?cast.card:undefined}),
   coins:coins?.[side]||0,rule:{[side]:rule?.[side]},offer:a.turn===side?offer?.[side]:undefined,bets:bets?.[side],drawn:drawn?.[side],news:news?.[side],price:rollPrice(spins?.[side]),dueIn:due?Math.max(0,due-Date.now()):undefined,
-  market:market&&{...market,...(market.lot!=null?{bids:{r:0,b:0,g:0,...market.bids},times:{r:0,b:0,g:0,...market.times}}:{}),ends:undefined,endsIn:Math.max(0,market.ends-Date.now())},
+  market:market&&{...market,cards:market.cards.map(c=>c.mystery&&c.sold!==side?{...c,id:-1}:c),...(market.lot!=null?{bids:{r:0,b:0,g:0,...market.bids},times:{r:0,b:0,g:0,...market.times}}:{}),ends:undefined,endsIn:Math.max(0,market.ends-Date.now())},
   duds:hollow({decoys:seen.decoys}),decoys:(decoys||[]).filter(d=>d.side===side).map(d=>({square:d.square})),bombs:(bombs||[]).filter(b=>b.by===side||!b.potato&&!(b.hidden&&(ghosts||[]).some(g=>g.square===b.square))).map(b=>({square:b.square,fuse:Math.max(0,b.fuse),side:b.by})),clear:clear?.[side],leak:Object.fromEntries(SIDES.filter(c=>c!==side&&under(rule?.[c],OPENED)&&hands[c].length).map(c=>[c,{slot:rule[c].slot%hands[c].length,id:look(hands[c][rule[c].slot%hands[c].length])}])),
   ghosts:(ghosts||[]).filter(g=>g.side===side),peek:peek&&{...peek,card:peek.side===side?peek.card:undefined},nope:!!undo&&undo.color!==side,past:past?.[side]?{[side]:{alive:past[side].alive}}:undefined,check:a.alive.filter(c=>inCheck(seen,c))}
 }

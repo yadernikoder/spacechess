@@ -64,10 +64,15 @@ const edge=s=>s[1]==='1'||s[1]==='8'
 const royal=(board,color)=>board.board().flat().find(p=>p?.type==='k'&&p.color===color)?.square
 const step=(s,x,y)=>{const f=s.charCodeAt(0)-97+x,r=Number(s[1])+y;return f<0||f>7||r<1||r>8?null:String.fromCharCode(97+f)+r}
 const around=[-1,0,1].flatMap(x=>[-1,0,1].map(y=>[x,y])).filter(([x,y])=>x||y)
+// One card is everybody's favourite for a day and turns up twice as often.
+export function dayCard(now=Date.now()){
+ const list=[...deck.keys()].filter(id=>id!==FISH&&id!==TIMER&&id!==PEEK);let n=Math.floor(now/864e5)
+ n=Math.imul(n^n>>>15,0x2c1b3c6d);n=Math.imul(n^n>>>12,0x297a2d39);return list[((n^n>>>15)>>>0)%list.length]
+}
 // Movement cards come up twice as often as the special ones.
 export function draw(hand,discard,timed,open){
  const next=hand.filter((_,i)=>i!==discard)
- const pool=[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!timed||id===PEEK&&open?[]:id<7||id===DOUBLE?[id,id]:[id])
+ const pool=[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!timed||id===PEEK&&open?[]:id<7||id===DOUBLE?[id,id]:[id]),hot=dayCard();pool.push(...pool.filter(id=>id===hot))
  if(next.length<5)next.push(pool[Math.floor(Math.random()*pool.length)])
  return next
 }
@@ -442,6 +447,11 @@ export function stumble(board,m,ctx={}){
 export const rollPrice=rolls=>20*((rolls||0)+1)
 // How good each card is, by its number. The computer plans with it and the dealer prices with it.
 export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66,46,74,82,84,52,54,80]
+// After so many moves the edge of the board falls away, and ten moves later the next row does.
+export const SUDDEN=40
+export const sinks=n=>n>=SUDDEN+10?2:n>=SUDDEN?1:0
+export const cracks=n=>n>=SUDDEN+7&&n<SUDDEN+10?2:n>=SUDDEN-3&&n<SUDDEN?1:0
+export const rim=(s,k)=>{const x=s.charCodeAt(0)-97,y=s[1]-1;return Math.min(x,y,7-x,7-y)<k}
 export const askPrice=id=>Math.round((WORTH[id]*.95-22)/5)*5
 // The dealer calls every ten moves. Everything stops for half a minute while both players shop. Bets run for two of one's own moves.
 export const LOTS=1/3,GAVEL=3800,RAISE=2000,VISIT=10,HAGGLE=30000,ARRIVE=1800,RUN=2,STAKES=[5,10,25,50,75,100]

@@ -40,7 +40,7 @@ export function shop(arc,side){
  const m=arc.market,coins=arc.coins?.[side]||0,hand=arc.hands[side]
  if(!m||under(arc.rule?.[side],CHESS))return null
  const low=hand.reduce((l,id,i)=>l<0||keep[id]<keep[hand[l]]?i:l,-1),full=hand.length>=5,bar=full?keep[hand[low]]+14:58
- const i=m.cards.map((c,i)=>({i,c})).filter(({c})=>!c.sold&&c.price<=coins&&keep[c.id]>=bar).sort((a,b)=>keep[b.c.id]-keep[a.c.id])[0]?.i
+ const worth=c=>c.mystery?60:keep[c.id],i=m.cards.map((c,i)=>({i,c})).filter(({c})=>!c.sold&&c.price<=coins&&worth(c)>=bar).sort((a,b)=>worth(b.c)-worth(a.c))[0]?.i
  return i==null?null:{buy:i,market:m.n,...(full?{swap:low}:{})}
 }
 const odds={check:.45,take:.25,cards:.3,clean:.35,two:.2,twice:.15,snap:.2,promo:.4,three:.05,mate:.06}

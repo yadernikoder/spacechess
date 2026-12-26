@@ -1,3 +1,4 @@
+import {rim} from './cards.mjs'
 import {onPace} from './pace'
 import {BOARDS} from './looks'
 import {useEffect,useRef} from 'react'
@@ -84,7 +85,7 @@ export const extra=(last,style)=>last?.defender&&!last.back?style==='sword'?SLAS
 export const GATES={w:['#5cc8ff','#ffa03c'],b:['#7dff9b','#ff6fd8']}
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
-export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,gone,plank,lens,fakes,picks,armor2}){
+export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,gone,edge,crack,plank,lens,fakes,picks,armor2}){
  const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true),iced=useRef(null)
  handler.current=s=>{if(!disabled)tap(s)}
  useEffect(()=>{
@@ -104,16 +105,15 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   sun.position.set(-5,10,4);sun.castShadow=true
   Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7})
   sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.018
-  const rim=new T.DirectionalLight(0x99dfff,2.6)
-  rim.position.set(3,3,-6);scene.add(sun,rim)
+  const glint=new T.DirectionalLight(0x99dfff,2.6)
+  glint.position.set(3,3,-6);scene.add(sun,glint)
   const crown=new T.MeshStandardMaterial({color:0xffc93c,metalness:.85,roughness:.22,emissive:0xb06a00,emissiveIntensity:.55})
   const spark=new T.PointLight(0xffffff,0,7,1.6);scene.add(spark)
   function box(size,h,y,mat,x=0,z=0){
    const m=new T.Mesh(new T.BoxGeometry(size,h,size),mat)
    m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m
   }
-  const rimMat=material(0x2a1833),edgeMat=material(0x6c3544);box(8.5,.32,-.29,rimMat)
-  box(8.53,.055,-.165,gold);box(8.38,.11,-.09,edgeMat)
+  const rimMat=material(0x2a1833),edgeMat=material(0x6c3544);const slabs=[box(8.5,.32,-.29,rimMat),box(8.53,.055,-.165,gold),box(8.38,.11,-.09,edgeMat)]
   for(const s of SQUARES){
    const [x,z]=coords(s),tile=box(.997,.1,-.05,material(0xffffff),x,z)
    tile.name=s;tiles.push(tile)
@@ -134,7 +134,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    models[color+type]=sculpt(type,color==='w',color==='w'?ivory:onyx,color==='w'?goldW:goldB)
   const chip=new T.TetrahedronGeometry(.13),halo=new T.RingGeometry(.36,.43,40),dot=new T.CircleGeometry(.17,32),wave=new T.RingGeometry(.9,1,64),wave3=new T.RingGeometry(.93,1,72)
   const ray=new T.Raycaster(),home=new T.Vector3(),look=new T.Vector3()
-  const state=sceneRef.current={rimMat,edgeMat,scene,tiles,figures,effects,markers,models,camera,spark,dialMat,home,look,chip,halo,dot,wave,gold,goldW,goldB,ivory,onyx,crown,anims:[],spin:new Set(),frame:0,shake:0,zoom:1,past:0}
+  const state=sceneRef.current={rimMat,edgeMat,slabs,scene,tiles,figures,effects,markers,models,camera,spark,dialMat,home,look,chip,halo,dot,wave,gold,goldW,goldB,ivory,onyx,crown,anims:[],spin:new Set(),frame:0,shake:0,zoom:1,past:0}
   function tick(now){
    state.frame=0
    const dt=Math.min(.05,(now-state.past)/1000||.016);state.past=now
@@ -554,6 +554,24 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   state.kick()
   return ()=>{if(block)state.scene.remove(block);trash.forEach(t=>t.dispose());state.kick()}
  },[board,ice])
+ // The edge falls into nothing, square by square. What is about to fall glows.
+ useEffect(()=>{
+  const state=sceneRef.current;if(!state)return
+  const now0=performance.now(),k=edge||0,size=8-2*k;let live=[]
+  for(const t of state.tiles){
+   const out=rim(t.name,k);if(!out){t.visible=true;t.position.y=-.05;t.rotation.set(0,0,0);t.userData.sunk=false;continue}
+   if(t.userData.sunk)continue;t.userData.sunk=true
+   if(calm()){t.visible=false;continue}
+   live.push([t,Math.random()*650,(Math.random()-.5)*5,(Math.random()-.5)*5])
+  }
+  if(live.length&&performance.now()-now0<1&&state.settled){state.shake=.9;state.anims.push(now=>{let more=false;for(const [t,d,rx,rz] of live){const q=(now-now0-d)/900;if(q<1)more=true;else{t.visible=false;continue}if(q>0){t.position.y=-.05-q*q*13;t.rotation.set(q*rx,0,q*rz)}}return more||false})}else live.forEach(([t])=>{t.visible=false})
+  state.settled=true;state.slabs.forEach((s,i)=>s.scale.set((size+[.5,.53,.38][i])/[8.5,8.53,8.38][i],1,(size+[.5,.53,.38][i])/[8.5,8.53,8.38][i]))
+  if(!crack){state.kick();return}
+  const group=new T.Group(),mat=new T.MeshBasicMaterial({color:0xff4a2c,transparent:true,opacity:.4,depthWrite:false}),geo=new T.PlaneGeometry(.98,.98)
+  for(const t of state.tiles)if(rim(t.name,crack)&&!rim(t.name,k)){const m=new T.Mesh(geo,mat),[x,z]=coords(t.name);m.rotation.x=-Math.PI/2;m.position.set(x,.008,z);group.add(m)}
+  const beat=now=>{mat.opacity=.42+.24*Math.sin(now/260)};state.scene.add(group);state.spin.add(beat);state.kick()
+  return ()=>{state.spin.delete(beat);state.scene.remove(group);geo.dispose();mat.dispose();state.kick()}
+ },[edge,crack])
  // Holes and gates lie flat on their squares and turn slowly.
  useEffect(()=>{
   const state=sceneRef.current

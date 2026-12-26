@@ -37,6 +37,7 @@ import {initial,playArc,publicArc,context} from './server/arcana.mjs'
 const pairUp=(C,board,id,ctx,a=C.aims(board,id,ctx)[0])=>{return a?[a,C.aims(board,id,ctx,a)[id===C.PORTAL?0:1]]:[]}
 const table=(fen,w=[],b=[],timed)=>{const s={arc:{...initial(timed),hands:{w,b}},moves:[]};if(fen)s.arc.fen=fen;return s}
 (await import('./server/arcana.mjs')).house.lots=0
+;(await import('./server/arcana.mjs')).house.dark=false
 const shoo=s=>{const m=s.arc.market;if(m)for(const c of ['w','b'])if(s.arc.market)playArc(s,c,{out:true,market:m.n})}
 const go=(s,side,from,to,slots=[])=>playArc(s,side,{slots,move:{from,to}})
 {// Redo: back one full move, card spent, same side to play.

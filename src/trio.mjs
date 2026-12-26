@@ -9,6 +9,9 @@ const step=(s,dx,dy)=>{const [x,y]=xy(s);return sq(x+dx,y+dy)}
 const FWD={r:[0,1],b:[1,0],g:[-1,0]}
 // How far a square is from that player's own edge, his own back row being 1. Pawns are promoted on 11: the far side of the middle.
 export const depth=(side,s)=>{const [x,y]=xy(s);return side==='r'?y+1:side==='b'?x+1:14-x}
+// How many rows of board there are between a square and the nothing around it. The outermost is 1.
+const coast=new Map()
+export function shore(s){if(!coast.size){let left=new Set(ALL),k=1;while(left.size){const now=[...left].filter(q=>around.some(([x,y])=>!left.has(step(q,x,y))));for(const q of now)coast.set(q,k);now.forEach(q=>left.delete(q));k++}}return coast.get(s)}
 const straight=[[1,0],[-1,0],[0,1],[0,-1]],slant=[[1,1],[1,-1],[-1,1],[-1,-1]],around=[...straight,...slant],hops=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]
 const rays={r:straight,b:slant,q:around}
 export function setup(){
