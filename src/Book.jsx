@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {ChevronLeft,ChevronRight,X} from 'lucide-react'
-import {ARMOR,BOOMERANG,COIN,DOUBLE,EQUALS,FISH,FROZEN,GOLDEN,HOLE,PORTAL,PRESIDENT,deck} from './cards.mjs'
+import {ARMOR,BOOMERANG,COIN,DOUBLE,EQUALS,FISH,FROZEN,GOLDEN,HOLE,PORTAL,PRESIDENT,SNIPER,SHRINK,DECOY,YEET,BOMB,GHOST,FAKE,YOINK,SWAP,FRIENDLY,REBORN,TIMER,deck} from './cards.mjs'
 import {Stage,borrow,films,thrown,volleyFilm,useFilm} from './Demo'
 import {Face,hues} from './Card'
 import {calm} from './spells'
@@ -29,6 +29,26 @@ const combos=[
  {ids:[GOLDEN,PRESIDENT],film:films.guard,text:'The piece that swaps with your king gets plot armor.'},
  {ids:[FROZEN,ARMOR],film:films.fortress,text:'The ice and the armor hold for 2 of his turns, not 1.'},
  {ids:[COIN,DOUBLE],film:films.coin,text:'It always lands on heads.'},
+ {ids:[COIN,COIN],film:films.coins2,text:'Two heads: 3 moves. Two tails: you lose your next turn too.'},
+ {ids:[COIN,COIN,DOUBLE],film:films.coins3,text:'Always 3 moves.'},
+ {ids:[YOINK,FAKE],film:films.swindle,text:'You take a card and leave a fake in its place. He isn’t told.'},
+ {ids:[FAKE,FAKE],film:films.fakes2,text:'Two of his cards become fakes.'},
+ {ids:[DECOY,BOMB],film:films.trap,text:'The fake queen explodes when she’s captured.'},
+ {ids:[DECOY,GHOST],film:films.slip,text:'Your queen steps aside and turns invisible. The fake one takes her place.'},
+ {ids:[DECOY,SWAP],film:films.switcheroo,text:'The fake takes your queen’s place, and the real one stands where he expects the fake.'},
+ {ids:[DECOY,DECOY],film:films.twins,text:'Two fake queens. The second one picks her own square.'},
+ {ids:[PRESIDENT,DECOY],film:films.bodydouble,text:'When checked, your king swaps with the fake queen, wherever she is.'},
+ {ids:[BOMB,YEET],film:films.grenade,text:'A grenade. It goes off where it lands, up to 3 squares from one of your pieces.'},
+ {ids:[PORTAL,BOMB],film:films.parcel,text:'A bomb waits at the far end of the portal. It goes off after 2 moves.'},
+ {ids:[GHOST,BOMB],film:films.sneak,text:'An invisible piece with a bomb on its back.'},
+ {ids:[YEET,BOOMERANG],film:films.yeetback,text:'The thrown piece captures where it lands, then flies back.'},
+ {ids:[SHRINK,YOINK],film:films.pocket,text:'Shrink something down to a pawn and you get an extra card.'},
+ {ids:[HOLE,HOLE],film:films.bigHole,text:'One hole that covers 4 squares.'},
+ {ids:[ARMOR,SWAP],film:films.plates,text:'Both pieces get plot armor.'},
+ {ids:[REBORN,DOUBLE],film:films.rookBack,text:'It comes back as a rook.'},
+ {ids:[REBORN,PORTAL],film:films.elsewhere,text:'It comes back on any empty square of your half.'},
+ {ids:[FRIENDLY,REBORN],film:films.recycle,text:'The piece you captured gets back up as itself, where the other one came from.'},
+ {ids:[TIMER,GHOST],film:films.longGhost,text:'The piece stays invisible as long as his clock is hidden.'},
  {ids:[DOUBLE,DOUBLE],film:films.pawnRush,then:true,text:'Your pawn runs 4 squares.'},
  {ids:[DOUBLE,BOOMERANG],film:volleyFilm,text:'Two boomerangs, one after the other.'},
  ...LINKS.map(id=>({ids:[id,BOOMERANG],film:thrown(deck[id][1],deck[id][2]),text:'Your '+folk[deck[id][1]]+' captures like a '+folk[deck[id][2]]+', then flies back.'})),

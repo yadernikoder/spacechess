@@ -9,6 +9,7 @@ import {levels,think,barter,shop} from './brain'
 const rand=(a,b)=>a+Math.random()*(b-a)
 const rest=ms=>new Promise(r=>setTimeout(r,ms))
 // Plays the part of the game server on this device, with the computer in the other chair.
+const whole=a=>load(a.fen,Object.assign((a.holes||[]).map(h=>h.square),{duds:(a.decoys||[]).map(d=>d.square)}))
 export default function Bot({open,stage}){
  const params=new URLSearchParams(location.search),level=levels[params.get('bot')]?Number(params.get('bot')):2
  const limit=useRef({}),sales=useRef(0),watched=useRef(0),look0=useRef(worn()),tossed=useRef(0),brisk=useRef(false),table=useRef(null),fish=useRef(null),look=useRef(-1),mood=useRef(0)
@@ -151,7 +152,7 @@ export default function Bot({open,stage}){
    if(a.drawn?.b!=null)act('b',{place:a.hands.b.length<5?a.hands.b.length:-1})
    if(a.offer?.b)return act('b',{rule:false})
    if(a.discard)return act('b',{discard:0})
-   const list=options(load(a.fen,a.holes?.map(h=>h.square)),null,situation(load(a.fen,a.holes?.map(h=>h.square)),a.hands.b.map(real),context(a,'b'))).sort(()=>Math.random()-.5)
+   const list=options(whole(a),null,situation(whole(a),a.hands.b.map(real),context(a,'b'))).sort(()=>Math.random()-.5)
    for(const m of list)if(!act('b',{slots:[],move:{from:m.from,to:m.to,promotion:m.promotion}}))return
   }
   run().catch(e=>{console.warn(e);rescue()})

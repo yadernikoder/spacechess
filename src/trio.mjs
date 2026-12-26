@@ -1,5 +1,5 @@
 // Arcana for three on a T: a bar of 14 by 8 with a stem of 8 by 3. Red sits at the foot, Blue on the left, Green on the right.
-import {under,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,PEACE,SOLO,GUARDS,RENT,FEE,RATE,deck,volley,loaded,extensions,isSpell,grabs,look,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN} from './cards.mjs'
+import {under,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,PEACE,SOLO,GUARDS,RENT,FEE,RATE,deck,volley,loaded,extensions,isSpell,grabs,look,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,SNIPER,SHRINK,DECOY,YEET,BOMB,COPY,WHEEL,MOVES,duo,isDuo} from './cards.mjs'
 export const SIDES=['r','b','g'],FULL=5,LAST=11
 const X='abcdefghijklmn'
 export const sq=(x,y)=>x<0||x>13||y<0||y>10||y<3&&(x<3||x>10)?null:X[x]+(y+1)
@@ -29,7 +29,7 @@ export function attacked(bd,walls,s,foes){
   while(t=step(t,dx,dy)){
    i++;if(walls.has(t))break
    const p=bd[t];if(!p)continue
-   if(foes.includes(p[0])&&(p[1]==='q'||p[1]===(dx&&dy?'b':'r')||i===1&&p[1]==='k'))return true
+   if(!walls.duds?.has(t)&&foes.includes(p[0])&&(p[1]==='q'||p[1]===(dx&&dy?'b':'r')||i===1&&p[1]==='k'))return true
    break
   }
  }
@@ -79,8 +79,11 @@ export function resolve(bd,m){
 }
 export const eaten=(bd,m)=>m.swap?[]:[m.victim||(bd[m.to]?m.to:null),m.exit&&!m.push&&bd[m.exit]?m.exit:null].filter(Boolean)
 const count=(a,side)=>Array.isArray(a.hands?.[side])?a.hands[side].length:a.hands?.[side]||0
+// Squares with a hollow piece on them. It stands in the way, but attacks nothing.
+export const hollow=a=>a.duds||(a.decoys||[]).map(d=>d.square)
 export function table(a,side){
- return {walls:new Set((a.holes||[]).map(h=>h.square)),gates:(a.portals||[]).filter(p=>!p.own||p.side===side).map(p=>p.squares),armored:new Set((a.armor||[]).filter(v=>v.side!==side).map(v=>v.square)),
+ const walls=new Set((a.holes||[]).map(h=>h.square));walls.duds=new Set(hollow(a))
+ return {walls,gates:(a.portals||[]).filter(p=>!p.own||p.side===side).map(p=>p.squares),armored:new Set((a.armor||[]).filter(v=>v.side!==side).map(v=>v.square)),
   ice:new Set((a.ice||[]).filter(v=>v.side===side).map(v=>v.square)),foes:a.alive.filter(c=>c!==side),free:(a.shield||[]).includes(side)}
 }
 export const inCheck=(a,side)=>{const k=kingOf(a.board,side);return !!k&&attacked(a.board,table(a,side).walls,k,a.alive.filter(c=>c!==side))}
@@ -94,7 +97,7 @@ function wild(a,side,c){
   if(bd[from][0]!==side)continue
   const type=bd[from][1]
   if(type==='p'){list.push(...pawn(a,c.walls,from,side));continue}
-  for(const to of reach(bd,c.walls,from,type))if(bd[to]?.[0]!==side)list.push({from,to})
+  for(const to of reach(bd,c.walls,from,type))if(bd[to]?.[0]!==side&&!(bd[to]&&c.walls.duds.has(from)))list.push({from,to})
   if(type==='k'&&a.home?.includes(from)&&!attacked(bd,c.walls,from,c.foes))for(const [dx,dy] of straight){
    let t=from,n=0;while((t=step(t,dx,dy))&&!bd[t]&&!c.walls.has(t))n++
    const mid=step(from,dx,dy)
@@ -121,10 +124,10 @@ function finish(a,side,list,c){
 // What a player promised. When his promises leave him nothing at all, they give way.
 function obey(a,side,list,cards,hungry=true){
  const rule=a.rule?.[side];if(!rule)return list
- const has=id=>under(rule,id),bd=a.board,ban=has(BAN)?.piece,calm=has(PACIFIST),still=has(TIRED)?.square,foes=a.alive.filter(c=>c!==side),walls=table(a,side).walls
+ const has=id=>under(rule,id),bd=a.board,ban=has(BAN)?.piece,calm=has(PACIFIST),still=has(TIRED)?.square,picks=has(WHEEL)?.picks,same=has(COPY)&&echo(a,side),foes=a.alive.filter(c=>c!==side),walls=table(a,side).walls
  const fine=m=>{
   if(m.crown)return true
-  if(ban&&(bd[m.from][1]===ban||m.swap&&bd[m.to][1]===ban||m.rook&&ban==='r')||m.from===still)return false
+  if(ban&&(bd[m.from][1]===ban||m.swap&&bd[m.to][1]===ban||m.rook&&ban==='r')||m.from===still||picks&&!picks.includes(m.from))return false
   if(calm&&eaten(bd,m).some(s=>bd[s][0]!==side&&s!==calm.avenge))return false
   if(has(PEACE)){const after=resolve(bd,m);if(foes.some(f=>{const k=kingOf(after,f);return k&&attacked(after,walls,k,[side])}))return false}
   if(m.swap||m.bounce)return true
@@ -134,6 +137,8 @@ function obey(a,side,list,cards,hungry=true){
  const bites=m=>m.crown||eaten(bd,m).some(s=>bd[s][0]!==side)
  let kept=list.filter(fine)
  if(hungry&&has(HUNGRY)&&(cards?plain({...a,rule:undefined},side):kept).some(bites))kept=kept.filter(bites)
+ const alike=m=>bd[m.from][1]===same
+ if(same&&(cards?plain({...a,rule:undefined},side):kept).some(alike))kept=kept.filter(alike)
  return !cards&&!kept.length?list:kept
 }
 // What a turn costs: a king in the wrong company, and men past the middle.
@@ -144,7 +149,7 @@ export function dues(a,side){
 // One square off, onto anything but a king. Never into check.
 export function stumble(a,side,m){
  const c=table(a,side),bd=a.board
- if(m.swap||m.bounce||m.crown||m.rook||m.exit||m.promotion||m.friendly||m.victim)return null
+ if(m.swap||m.bounce||m.yeet||m.crown||m.rook||m.exit||m.promotion||m.friendly||m.victim)return null
  const list=around.map(([x,y])=>step(m.to,x,y)).filter(s=>s&&s!==m.from&&bd[s]?.[1]!=='k'&&!c.walls.has(s)&&!c.armored.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s))&&(bd[m.from][1]!=='p'||depth(side,s)>1&&depth(side,s)<LAST)).map(to=>({from:m.from,to,mask:m.mask,drunk:m.to})).filter(n=>safe(a,side,n,c))
  return list[Math.floor(Math.random()*list.length)]||null
 }
@@ -173,6 +178,18 @@ function borrowed(a,side,c,rest,bounce){
 }
 function cards(a,side,ids,c){
  const bd=a.board,list=[],id=ids[0],mine=Object.keys(bd).filter(s=>bd[s][0]===side)
+ const pair=ids.length===2&&MOVES.find(d=>isDuo(ids,...d))?.[0]
+ if(pair===PRESIDENT){const k=mine.find(s=>bd[s][1]==='k');return inCheck(a,side)?(a.decoys||[]).filter(d=>(d.side??side)===side).map(d=>({from:k,to:d.square,swap:true})):[]}
+ // He takes his own man, and the man stands up again where the taker came from.
+ if(pair===FRIENDLY){const seen=new Set();return cards(a,side,[FRIENDLY],c).filter(m=>!m.promotion&&!seen.has(m.from+m.to)&&seen.add(m.from+m.to)&&!(bd[m.to][1]==='p'&&(depth(side,m.from)<2||depth(side,m.from)>=LAST))).map(m=>({from:m.from,to:m.to,swap:true,friendly:true}))}
+ if(pair===YEET||id===YEET&&ids.length===1){
+  for(const from of mine)if(bd[from][1]!=='k'&&!(pair&&c.walls.duds.has(from)))for(const [dx,dy] of around)for(const n of pair?[1,2,3]:[2,3]){
+   const to=step(from,dx*n,dy*n),p=to&&bd[to];if(!to||c.walls.has(to))continue
+   if(pair?p&&p[0]!==side&&p[1]!=='k':!p&&(bd[from][1]!=='p'||depth(side,to)>1&&depth(side,to)<LAST))list.push(pair?{from,to,bounce:true,yeet:true}:{from,to,yeet:true})
+  }
+  return list
+ }
+ if(id===SNIPER)return ids.length>1?[]:throws(a,side,c).filter(m=>bd[m.from][1]==='b').map(m=>({...m,snipe:true}))
  if(ids.length>1&&(id===BOOMERANG||ids.at(-1)===BOOMERANG)){
   if(volley(ids))return throws(a,side,c)
   const rest=id===BOOMERANG?ids.slice(1):ids.slice(0,-1)
@@ -186,7 +203,7 @@ function cards(a,side,ids,c){
   const [fx,fy]=FWD[side]
   for(const from of mine)if(bd[from][1]==='p'){
    let to=from
-   for(let i=0;i<ids.length*2&&to;i++){to=depth(side,to)>=LAST?null:step(to,fx,fy);if(to&&(bd[to]||c.walls.has(to)))to=null}
+   for(let i=0,n=ids.length===1&&depth(side,from)===2?3:ids.length*2;i<n&&to;i++){to=depth(side,to)>=LAST?null:step(to,fx,fy);if(to&&(bd[to]||c.walls.has(to)))to=null}
    if(to)list.push(...crowned({from,to},side))
   }
   return list
@@ -249,8 +266,57 @@ export function aims(a,side,id,from){
   return c.foes.some(f=>[1,-1].some(k=>after[beside(s,side,k)]===f+'k'))?[]:[s]
  }
  if(id===ARMOR)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!(a.armor||[]).some(v=>v.square===s))
- if(id===GHOST)return Object.keys(bd).filter(s=>bd[s]===side+'p')
+ if(id===GHOST)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!c.walls.duds.has(s))
+ if(id===SHRINK)return Object.keys(bd).filter(s=>bd[s][0]!==side&&!'kp'.includes(bd[s][1])&&(bd[s][1]!=='n'||c.walls.duds.has(s)||depth(bd[s][0],s)>1&&depth(bd[s][0],s)<LAST))
+ if(id===BOMB)return Object.keys(bd).filter(s=>bd[s][0]!==side&&bd[s][1]!=='k'&&!(a.bombs||[]).some(b=>b.square===s&&!b.potato&&!b.hidden))
+ if(id===DECOY)return mineFakes(a,side).length?[]:ALL.filter(s=>depth(side,s)<5&&!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s)))
  return Object.keys(bd).filter(s=>bd[s][0]!==side&&bd[s][1]!=='k'&&!(a.ice||[]).some(v=>v.square===s))
+}
+const mineFakes=(a,side)=>(a.decoys||[]).filter(d=>(d.side??side)===side)
+export const queenOf=(a,side)=>Object.keys(a.board).find(s=>a.board[s]===side+'q'&&!hollow(a).includes(s))
+export const quad=s=>[s,step(s,1,0),step(s,0,1),step(s,1,1)]
+// Everything an explosion takes. Kings and armor hold, and bombs set each other off.
+export function blast(a,squares){
+ const board={...a.board},seen=new Set(),queue=[...squares],gone=[],hard=new Set((a.armor||[]).map(v=>v.square))
+ while(queue.length){
+  const q=queue.pop();if(seen.has(q))continue;seen.add(q)
+  for(const s of [q,...around.map(([x,y])=>step(q,x,y))]){
+   if(!s)continue
+   if((a.bombs||[]).some(b=>b.square===s))queue.push(s)
+   if(!board[s]||board[s][1]==='k'||hard.has(s))continue
+   gone.push({square:s,piece:board[s]});delete board[s]
+  }
+ }
+ return {board,gone,burst:[...seen]}
+}
+// Squares for two spells cast as one.
+export function targets(a,side,ids,from){
+ if(ids.length<2)return aims(a,side,ids[0],from)
+ const bd=a.board,c=table(a,side),is=(x,y)=>isDuo(ids,x,y)
+ if(is(HOLE,HOLE)){const free=aims(a,side,HOLE);return free.filter(s=>quad(s).every(q=>free.includes(q)))}
+ if(is(REBORN,DOUBLE)){const s=a.fallen?.[side],p=s&&bd[s];return !s||c.walls.has(s)||p&&(p[0]===side||p[1]==='k'||c.armored.has(s))||c.foes.some(f=>{const k=kingOf(bd,f);return k&&attacked({...bd,[s]:side+'r'},c.walls,k,[side])})?[]:[s]}
+ if(is(REBORN,PORTAL))return a.fallen?.[side]?ALL.filter(s=>depth(side,s)>1&&depth(side,s)<6&&!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s))&&!c.foes.some(f=>[1,-1].some(k=>bd[beside(s,side,k)]===f+'k'))):[]
+ if(ids.includes(DECOY)){
+  if(mineFakes(a,side).length)return []
+  const queen=queenOf(a,side)
+  if(is(DECOY,GHOST))return queen&&!(a.ghosts||[]).some(g=>g.side===side)?around.map(([x,y])=>step(queen,x,y)).filter(s=>s&&!bd[s]&&!c.walls.has(s)):[]
+  if(is(DECOY,SWAP))return queen?aims(a,side,DECOY).filter(s=>{const next={...bd,[s]:side+'q'};delete next[queen];return !c.foes.some(f=>{const k=kingOf(next,f);return k&&attacked(next,c.walls,k,[side])})}):[]
+  return aims(a,side,DECOY)
+ }
+ if(is(BOMB,YEET)){
+  const mine=Object.keys(bd).filter(s=>bd[s][0]===side).map(xy)
+  return ALL.filter(s=>{const [x,y]=xy(s);if(c.walls.has(s)||!mine.some(([u,v])=>Math.max(Math.abs(u-x),Math.abs(v-y))<4))return false
+   const r=blast(a,[s]);return r.gone.some(g=>g.piece[0]!==side)&&!c.foes.some(f=>{const k=kingOf(r.board,f);return k&&attacked(r.board,c.walls,k,[side])})})
+ }
+ return aims(a,side,ids[0]===BOMB?ids[1]:ids[0],from)
+}
+function usablePair(a,side,ids){
+ const [id]=duo(ids),foes=a.alive.filter(c=>c!==side),own=list=>(list||[]).some(v=>v.side===side)
+ if(id===COIN)return !a.extra&&!a.bonus
+ if(id===FAKE)return foes.some(f=>count(a,f)>1)
+ if(id===YOINK)return foes.some(f=>count(a,f)>0)
+ if(id===HOLE&&own(a.holes)||id===PORTAL&&own(a.portals)||id===GHOST&&own(a.ghosts))return false
+ return targets(a,side,ids).length>0
 }
 export function usable(a,side,id){
  const mineIn=list=>(list||[]).some(v=>v.side===side),foes=a.alive.filter(c=>c!==side)
@@ -266,12 +332,13 @@ export function usable(a,side,id){
 }
 // Which enemies may be chosen, and whether a particular card of theirs must be.
 export const chooses=id=>grabs(id)||id===PEEK||id===FAKE
+// Whether exactly these raised spells can be cast now, without adding another card.
+export const castable=(a,side,ids)=>!a.encore&&(loaded(ids)?usablePair(a,side,ids):ids.length===1&&isSpell(ids[0])&&usable(a,side,ids[0]))
 export function canPlay(a,side,hand,slots){
  if(a.encore)return false
  const ids=slots.map(i=>hand[i])
- if(loaded(ids))return usable(a,side,COIN)
- if(ids.length&&isSpell(ids[0]))return ids.length===1&&usable(a,side,ids[0])
- if(ids.length&&moves(a,side,ids).length)return true
+ if(loaded(ids)&&usablePair(a,side,ids)||ids.length===1&&isSpell(ids[0])&&usable(a,side,ids[0]))return true
+ if(ids.length&&!(ids.length===1&&isSpell(ids[0]))&&moves(a,side,ids).length)return true
  return extensions(hand,slots).some(i=>canPlay(a,side,hand,[...slots,i]))
 }
 export {look,FISH}

@@ -1,7 +1,7 @@
 // The computer at a table of three. It is shown only what a player in its chair would see.
 import {view,play} from './trio.mjs'
-import {plain,moves,resolve,eaten,attacked,table,canPlay,usable,aims,trapped,kingOf,depth} from '../src/trio.mjs'
-import {askPrice,deck,extensions,isSpell,GOLDEN,COIN,YOINK,SABOTAGE,PEEK,FAKE,MIRROR,FROZEN,GHOST,ARMOR,REBORN,HOLE,PORTAL,TIMER,NOPE} from '../src/cards.mjs'
+import {plain,moves,resolve,eaten,attacked,table,castable,usable,aims,trapped,kingOf,depth} from '../src/trio.mjs'
+import {askPrice,deck,extensions,isSpell,GOLDEN,COIN,YOINK,SABOTAGE,PEEK,FAKE,MIRROR,FROZEN,GHOST,ARMOR,REBORN,HOLE,PORTAL,TIMER,NOPE,SHRINK,DECOY,BOMB} from '../src/cards.mjs'
 const worth={p:1,n:3,b:3.2,r:5,q:9,k:40},any=l=>l[Math.floor(Math.random()*l.length)]
 // What he stands to win with a move, and what he leaves hanging.
 function judge(v,side,m,c){
@@ -20,11 +20,13 @@ function judge(v,side,m,c){
  return score+Math.random()*.35
 }
 function spell(v,side,hand){
- const has=id=>{const i=hand.indexOf(id);return i>=0&&canPlay(v,side,hand,[i])?i:-1},foes=v.alive.filter(f=>f!==side&&v.hands[f]>0),mark=()=>{const f=any(foes);return {side:f,slot:Math.floor(Math.random()*v.hands[f])}},c=table(v,side),price=s=>worth[v.board[s][1]]
+ const has=id=>{const i=hand.indexOf(id);return i>=0&&castable(v,side,[id])?i:-1},foes=v.alive.filter(f=>f!==side&&v.hands[f]>0),mark=()=>{const f=any(foes);return {side:f,slot:Math.floor(Math.random()*v.hands[f])}},c=table(v,side),price=s=>worth[v.board[s][1]]
  if(has(GOLDEN)>=0&&trapped(v,side))return {use:has(GOLDEN)}
  if(has(ARMOR)>=0){const s=aims(v,side,ARMOR).filter(s=>price(s)>=3&&attacked(v.board,c.walls,s,c.foes)).sort((x,y)=>price(y)-price(x))[0];if(s)return {use:has(ARMOR),square:s}}
  if(Math.random()>.4)return null
  for(const id of [MIRROR,TIMER])if(has(id)>=0)return {use:has(id)}
+ for(const id of [SHRINK,BOMB])if(has(id)>=0)return {use:has(id),square:aims(v,side,id).sort((x,y)=>price(y)-price(x))[0]}
+ if(has(DECOY)>=0)return {use:has(DECOY),square:any(aims(v,side,DECOY))}
  for(const id of [YOINK,SABOTAGE,PEEK,FAKE])if(has(id)>=0)return {use:has(id),pick:mark()}
  if(has(FROZEN)>=0)return {use:has(FROZEN),square:aims(v,side,FROZEN).sort((x,y)=>price(y)-price(x))[0]}
  if(has(GHOST)>=0)return {use:has(GHOST),square:aims(v,side,GHOST).sort((x,y)=>depth(side,y)-depth(side,x))[0]}

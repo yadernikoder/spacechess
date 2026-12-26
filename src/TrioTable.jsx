@@ -8,7 +8,7 @@ const PAINT={r:0xc9303f,b:0x2f7fdc,g:0x2c9d58},SPIN={r:0,b:-Math.PI/2,g:Math.PI/
 const place=s=>{const [x,y]=xy(s);return [x-6.5,5-y]}
 const ease=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 // The T in three dimensions, seen from the chair of whoever is looking.
-export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fallback,hue,landed}){
+export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fallback,hue,landed,flip,picks}){
  const ref=useRef(),st=useRef(),live=useRef({});Object.assign(live.current,{tap,landed})
  useEffect(()=>{
   const canvas=ref.current;let renderer
@@ -17,7 +17,7 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.1,90),men=new T.Group(),marks=new T.Group(),mat=(color,metalness=.12)=>new T.MeshStandardMaterial({color,metalness,roughness:.36})
   scene.add(men,marks,new T.HemisphereLight(0xfff4fc,0x9673b0,1.7))
-  const angle=SPIN[side],turn=new T.Vector3(0,1,0),sun=new T.DirectionalLight(0xffedcf,2.4)
+  const angle=SPIN[side]+(flip?Math.PI:0),turn=new T.Vector3(0,1,0),sun=new T.DirectionalLight(0xffedcf,2.4)
   sun.position.set(-6,14,5).applyAxisAngle(turn,angle);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10});sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.02;scene.add(sun)
   const rim=new T.DirectionalLight(0x99dfff,2.2);rim.position.set(3,4,-8).applyAxisAngle(turn,angle);scene.add(rim)
   const gold=mat(0xffbf55,.48),frame=mat(0x6c3544),base=mat(0x2a1833),tile=new T.BoxGeometry(.997,.1,.997),tiles=[]
@@ -59,11 +59,12 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
    const t0=performance.now(),all=men.children.filter(m=>!m.userData.busy).map(m=>{m.userData.busy=true;return [m,Math.hypot(m.position.x-x,m.position.z-z)]})
    state.anims.push(now=>{let more=false;for(const [m,d] of all){const k=(now-t0-d*70)/440;if(k<1)more=true;m.position.y=k>0&&k<1?Math.sin(k*Math.PI)*Math.max(.25,1.3-d*.07):0}if(!more)all.forEach(([m])=>m.userData.busy=false);return more});state.kick()
   }
-  api.current={at,wave,lens:focus,locate:(s,h=.2)=>{const r=canvas.getBoundingClientRect(),[x,z]=place(s),p=d=>new T.Vector3(x+Math.cos(angle)*d,h,z-Math.sin(angle)*d).project(camera),c=p(0);return {x:r.left+(c.x+1)*r.width/2,y:r.top+(1-c.y)*r.height/2,size:Math.abs(p(.5).x-p(-.5).x)*r.width/2}}}
+  const shrink=s=>{const f=state.at.get(s);if(!f||calm())return;const t0=performance.now();state.anims.push(now=>{const t=Math.min(1,(now-t0)/900),k=t<.74?1.25-t/.74*1.1+Math.sin(t*34)*.09*(1-t):t<.9?.15+(t-.74)/.16*1.1:1.25-(t-.9)/.1*.25;f.scale.setScalar(Math.max(.08,t===1?1:k));return t<1});state.kick()}
+  api.current={shrink,at,wave,lens:focus,locate:(s,h=.2)=>{const r=canvas.getBoundingClientRect(),[x,z]=place(s),p=d=>new T.Vector3(x+Math.cos(angle)*d,h,z-Math.sin(angle)*d).project(camera),c=p(0);return {x:r.left+(c.x+1)*r.width/2,y:r.top+(1-c.y)*r.height/2,size:Math.abs(p(.5).x-p(-.5).x)*r.width/2}}}
   const click=e=>{const s=at(e.clientX,e.clientY);if(s)live.current.tap(s)}
   canvas.addEventListener('click',click)
   return ()=>{canvas.removeEventListener('webglcontextlost',fallback);canvas.removeEventListener('click',click);cancelAnimationFrame(state.frame);state.kick=()=>{};resize.disconnect();api.current=null;men.clear();for(const o of [scene,...Object.values(models)])o.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});renderer.dispose()}
- },[side])
+ },[side,flip])
  // Sets every piece down where it belongs.
  function sync(board){
   const s=st.current;s.men.clear();s.at.clear()
@@ -78,7 +79,7 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
   const walk=fresh&&old&&!calm()?[[last.from,last.exit||last.to]]:[]
   if(walk.length&&last.swap)walk.push([last.to,last.from]);if(walk.length&&last.rook)walk.push([last.rook.from,last.rook.to])
   if(!walk.length||!s.at.get(last.from)){sync(board);if(fresh)live.current.landed?.(last);dress();s.kick();return}
-  const begin=performance.now()+lead,high=last.mask==='n'||last.piece?.[1]==='n'||last.swap?1.4:last.ids?.length?.9:.12
+  const begin=performance.now()+lead,high=last.mask==='n'||last.piece?.[1]==='n'||last.swap?1.4:last.yeet?3:last.ids?.length?.9:.12
   walk.forEach(([a,b],i)=>{
    const m=s.at.get(a);if(!m)return
    const [x,z]=place(a),[tx,tz]=place(last.back?last.to:b);m.userData.busy=true;let hit=false
@@ -109,10 +110,13 @@ export default function TrioTable({v,side,from,moves,ready,lead,tap,api,lens,fal
   for(const h of p.v.holes||[]){flat(h.square,pit,0x050208,1);flat(h.square,ring,0x8d4bff,.9,.016)}
   for(const g of p.v.portals||[])g.squares.forEach((q,i)=>flat(q,ring,[0x5cc8ff,0xffa03c][i],.95,.016))
   for(const i of p.v.ice||[]){const [x,z]=place(i.square),m=new T.Mesh(new T.BoxGeometry(.86,1.25,.86),new T.MeshStandardMaterial({color:0x9fe6ff,transparent:true,opacity:.42,roughness:.1}));m.position.set(x,.62,z);s.marks.add(m)}
+  for(const q of p.picks||[])flat(q,halo,0xffd23f,1,.018)
+  // A bomb sits on the head of whoever carries it, or on the bare square.
+  for(const b of p.v.bombs||[]){const [x,z]=place(b.square),g=new T.Group(),hot=b.fuse<2,ball=new T.Mesh(new T.SphereGeometry(.2,18,12),new T.MeshStandardMaterial({color:hot?0x8a1a1a:0x211c33,roughness:.3,emissive:hot?0xff2a12:0,emissiveIntensity:.4})),spark=new T.Mesh(new T.SphereGeometry(.06,8,6),new T.MeshBasicMaterial({color:0xffd23f}));spark.position.set(.1,.27,0);g.add(ball,spark);g.position.set(x,p.v.board[b.square]?1.5:.22,z);s.marks.add(g)}
   for(const i of p.v.armor||[])flat(i.square,ring,0xffd23f,1,.02,true)
-  for(const [q,m] of s.at){m.userData.up=q===p.from;const g=(p.v.ghosts||[]).some(h=>h.square===q);if(g)m.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.4}})}
+  for(const [q,m] of s.at){m.userData.up=q===p.from;const g=[...(p.v.ghosts||[]),...(p.v.decoys||[])].some(h=>h.square===q);if(g)m.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.4}})}
  }
- live.current.props={v,from,moves,ready,hue}
- useEffect(()=>{if(st.current&&!st.current.anims.length)dress();st.current?.kick()},[v,from,moves,ready,hue])
+ live.current.props={v,from,moves,ready,hue,picks}
+ useEffect(()=>{if(st.current&&!st.current.anims.length)dress();st.current?.kick()},[v,from,moves,ready,hue,picks?.join()])
  return <canvas className="triCanvas" ref={ref} aria-hidden="true"/>
 }

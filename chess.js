@@ -2173,7 +2173,14 @@ class Chess {
     // Squares nothing may enter or slide across. Used by the Arcana Black Hole; empty in ordinary chess.
     wall(squares) {
         this.walls = squares?.length ? [...squares] : undefined;
-        this._walls = this.walls && new Set(this.walls.map((s) => Ox88[s]));
+        this._walls = this.walls?.length ? new Set(this.walls.map((s) => Ox88[s])) : undefined;
+        // Hollow pieces stand on the board but attack nothing. Used by the Arcana Decoy.
+        const duds = squares?.duds;
+        if (duds?.length) {
+            this.walls ??= [];
+            this.walls.duds = [...duds];
+        }
+        this._duds = duds?.length ? new Set(duds.map((s) => Ox88[s])) : undefined;
     }
     _attacked(color, square, verbose) {
         const attackers = [];
@@ -2187,6 +2194,8 @@ class Chess {
             if (this._board[i] === undefined || this._board[i].color !== color) {
                 continue;
             }
+            if (this._duds?.has(i))
+                continue;
             const piece = this._board[i];
             const difference = i - square;
             // skip - to/from square are the same
@@ -2430,7 +2439,7 @@ class Chess {
                         }
                         else {
                             // own color, stop loop
-                            if (this._board[to].color === us)
+                            if (this._board[to].color === us || this._duds?.has(from))
                                 break;
                             addMove(moves, us, from, to, type, this._board[to].type, BITS.CAPTURE);
                             break;

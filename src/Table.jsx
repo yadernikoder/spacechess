@@ -84,7 +84,7 @@ export const extra=(last,style)=>last?.defender&&!last.back?style==='sword'?SLAS
 export const GATES={w:['#5cc8ff','#ffa03c'],b:['#7dff9b','#ff6fd8']}
 const smooth=t=>t*t*(3-2*t),clamp=t=>Math.max(0,Math.min(1,t))
 let greeted=false
-export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,plank,lens}){
+export function Table({board,flipped,from,moves,active,last,tap,disabled,fallback,hue,lead,mask,glow,loser,api,undone,golden,ice,ghost,fog,banned,owner,check,pits,gates,armor,bombs,skins,plank,lens,fakes,picks,armor2}){
  const ref=useRef(),sceneRef=useRef(),handler=useRef(),live=useRef({}),first=useRef(true),iced=useRef(null)
  handler.current=s=>{if(!disabled)tap(s)}
  useEffect(()=>{
@@ -223,7 +223,8 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
    const r=canvas.getBoundingClientRect(),v=new T.Vector3(m.position.x,m.position.y+.75,m.position.z).project(camera)
    return {x:r.left+(v.x+1)*r.width/2,y:r.top+(1-v.y)*r.height/2}
   }
-  api.current={lens:focus,quake,wave:punch,at,grip,locate:(s,h)=>{const p=locate(s,h);p.size=Math.abs(p.size);return p}}
+  const shrink=s=>{const f=figures.children.find(v=>v.name===s);if(!f||calm())return;const base=f.scale.clone(),t0=performance.now();state.anims.push(now=>{const t=Math.min(1,(now-t0)/900),k=t<.74?1.25-t/.74*1.1+Math.sin(t*34)*.09*(1-t):t<.9?.15+(t-.74)/.16*1.1:1.25-(t-.9)/.1*.25;f.scale.copy(base).multiplyScalar(Math.max(.08,t===1?1:k));f.rotation.z=t<.74?Math.sin(t*40)*.22*(1-t):0;return t<1});state.kick()}
+  api.current={shrink,lens:focus,quake,wave:punch,at,grip,locate:(s,h)=>{const p=locate(s,h);p.size=Math.abs(p.size);return p}}
   const click=e=>{const s=at(e.clientX,e.clientY);if(s)handler.current(s)}
   const hover=e=>{
    const s=e.type==='pointermove'?at(e.clientX,e.clientY):null
@@ -314,7 +315,7 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
     tower.userData.busy=true;tower.position.set(rx,0,rz)
     state.anims.push(now=>{const t=clamp((now-start-140)/TRAVEL),k=smooth(t);tower.position.set(rx+(end.x-rx)*k,Math.sin(t*Math.PI)*(last.swap?1.5:.35),rz+(end.z-rz)*k);if(t===1){tower.userData.busy=false;return false}})
    }
-   const dx=to.x-x,dz=to.z-z,style=last.defender&&!last.back?skins?.[last.color]?.take:null,flip=style==='backflip',high=flip?2.3:cast?1.9:mask==='n'||board.get(last.exit||last.to)?.type==='n'?1.5:.06,long=Math.hypot(dx,dz)||1,stand=style==='sword'?Math.max(0,1-.95/long):1
+   const dx=to.x-x,dz=to.z-z,style=last.defender&&!last.back?skins?.[last.color]?.take:null,flip=style==='backflip',kick=style==='dropkick',high=last.yeet?3.1:kick?1.35:flip?2.3:cast?1.9:mask==='n'||board.get(last.exit||last.to)?.type==='n'?1.5:.06,long=Math.hypot(dx,dz)||1,stand=style==='sword'?Math.max(0,1-.95/long):1
    mover.userData.busy=true;mover.position.set(x,0,z)
    let victim=last.defender&&put(last.defender,last.victim||last.to),shell,skin
    if(victim)victim.userData.busy=true
@@ -347,6 +348,8 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
      burnt.rotation.x=-Math.PI/2;burnt.position.set(at.x,.02,at.z);burnt.scale.setScalar(2.1);effects.add(burnt);gone.push(burnt)
      spark.color.set(0xff2036);spark.position.set(at.x,1,at.z);run(1500,t=>{burnt.material.opacity=.85*(1-t);if(t<.2)spark.intensity=26*(1-t*5)});return
     }
+    // Out of the picture: the rest of his trip is drawn over the whole screen.
+    if(style==='dropkick'){victim.visible=false;return}
     if(style==='fling'){
      // One touch and he is gone, tumbling off the board.
      const v=new T.Vector3(dx/long*8+(Math.random()-.5)*3,7.5,dz/long*8);victim.visible=true;effects.add(victim);gone.push(victim)
@@ -410,6 +413,9 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
      const e=smooth(clamp((t-.08)/.84))*Math.PI*2;mover.quaternion.setFromAxisAngle(new T.Vector3(-dz/long,0,dx/long),e).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),angle))
      const lift=.55;mover.position.y+=lift*(1-Math.cos(e));mover.position.x+=-dx/long*0
      if(t===1)mover.rotation.set(0,angle,0)
+    }else if(kick||last.yeet){
+     // Both feet first.
+     const tilt=kick?Math.sin(Math.min(1,t*1.15)*Math.PI)*-1.5:-smooth(t)*Math.PI*4;mover.quaternion.setFromAxisAngle(new T.Vector3(-dz/long,0,dx/long),tilt*-1).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),angle));if(t===1)mover.rotation.set(0,angle,0)
     }else if(style!=='teleport')mover.rotation.set(dz*.1*Math.sin(t*Math.PI)*(high>.5),angle,-dx*.1*Math.sin(t*Math.PI)*(high>.5))
     if(cast){spark.position.set(mover.position.x,mover.position.y+1,mover.position.z)}
     if(shell){shell.position.copy(mover.position);shell.rotation.copy(mover.rotation)}
@@ -605,15 +611,23 @@ export function Table({board,flipped,from,moves,active,last,tap,disabled,fallbac
   const state=sceneRef.current
   if(!state||!fuses)return
   const trash=[],keep=x=>{trash.push(x);return x},ball=keep(new T.SphereGeometry(.21,20,14)),cap=keep(new T.CylinderGeometry(.07,.08,.09,12)),cord=keep(new T.TorusGeometry(.1,.018,6,12,Math.PI*.8)),dot=keep(new T.SphereGeometry(.05,10,8)),tan=keep(new T.MeshStandardMaterial({color:0xc89b62,roughness:.9})),glow=keep(new T.MeshBasicMaterial({color:0xffd23f}))
-  const rigs=bombs.filter(b=>board.get(b.square)).map(b=>{
+  const rigs=bombs.map(b=>{
    const hot=b.fuse<2,skin=keep(new T.MeshStandardMaterial({color:hot?0x8a1a1a:0x211c33,roughness:.28,metalness:.35,emissive:hot?0xff2a12:0x000000,emissiveIntensity:.4})),rig=new T.Group(),lid=new T.Mesh(cap,skin),rope=new T.Mesh(cord,tan),spark=new T.Mesh(dot,glow)
    lid.position.y=.23;rope.position.set(.1,.27,0);spark.position.set(.17,.35,0);rig.add(new T.Mesh(ball,skin),lid,rope,spark);state.scene.add(rig)
    return {b,hot,rig,spark,skin}
   })
-  const place=now=>{for(const {b,hot,rig,spark,skin} of rigs){const f=state.figures.children.find(v=>v.name===b.square);if(f)rig.position.set(f.position.x,f.position.y+1.42+Math.sin(now/420)*.04,f.position.z);rig.rotation.y=now/900;spark.scale.setScalar(1+Math.sin(now/(hot?38:80))*.45);if(hot){skin.emissiveIntensity=.7+Math.sin(now/110)*.6;rig.scale.setScalar(1.12+Math.sin(now/110)*.1)}}}
+  const place=now=>{for(const {b,hot,rig,spark,skin} of rigs){const f=state.figures.children.find(v=>v.name===b.square);if(!f){const [gx,gz]=coords(b.square);rig.position.set(gx,.24,gz)}else rig.position.set(f.position.x,f.position.y+1.42+Math.sin(now/420)*.04,f.position.z);rig.rotation.y=now/900;spark.scale.setScalar(1+Math.sin(now/(hot?38:80))*.45);if(hot){skin.emissiveIntensity=.7+Math.sin(now/110)*.6;rig.scale.setScalar(1.12+Math.sin(now/110)*.1)}}}
   place(performance.now());state.spin.add(place);state.kick()
   return ()=>{state.spin.delete(place);for(const {rig} of rigs)state.scene.remove(rig);trash.forEach(t=>t.dispose());state.kick()}
  },[board,fuses,flipped])
+ // Which of his own men are hollow, and which three the wheel picked.
+ useEffect(()=>{
+  const state=sceneRef.current;if(!state||!fakes&&!picks)return
+  const trash=[],group=new T.Group()
+  for(const s of fakes?fakes.split(','):[]){const f=state.figures.children.find(v=>v.name===s);f?.traverse(m=>{if(m.isMesh){m.material=m.material.clone();Object.assign(m.material,{transparent:true,opacity:.6});m.material.emissive.set(0xffc23a);m.material.emissiveIntensity=.4;trash.push(m.material)}})}
+  for(const s of picks?picks.split(','):[]){const [x,z]=coords(s),geo=new T.TorusGeometry(.42,.035,10,44),mat=new T.MeshBasicMaterial({color:0xffd23f}),m=new T.Mesh(geo,mat);m.rotation.x=-Math.PI/2;m.position.set(x,.03,z);trash.push(geo,mat);group.add(m)}
+  state.scene.add(group);state.kick();return ()=>{state.scene.remove(group);trash.forEach(t=>t.dispose());state.kick()}
+ },[board,fakes,picks,flipped])
  useEffect(()=>{
   const state=sceneRef.current,pawn=state?.figures.children.find(f=>f.name===ghost)
   if(!pawn)return

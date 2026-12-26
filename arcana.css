@@ -421,3 +421,13 @@ button.aSeal .photo{border-radius:50%}
 .aStage.zoomed{cursor:grab;overflow:clip;-webkit-mask:linear-gradient(#0000,#000 22px,#000 calc(100% - 22px),#0000);mask:linear-gradient(#0000,#000 22px,#000 calc(100% - 22px),#0000)}.aStage{touch-action:none}
 .mixer .speedRow{margin-top:12px}
 .stillness *,.stillness *::before,.stillness *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
+.scope{position:fixed;z-index:70;pointer-events:none;border-radius:50%;box-shadow:0 0 0 200vmax #0a061055}.scope svg{width:100%;height:100%}.scope i{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#ff2036;box-shadow:0 0 14px 4px #ff2036}
+.kicked{position:fixed;z-index:72;pointer-events:none}.kicked .piece{width:100%;height:100%}
+.t-dropkick .hero{animation-name:tdKick}@keyframes tdKick{0%,20%{transform:none}38%{transform:translate(52%,-34%) rotate(-96deg)}46%{transform:translate(70%,-10%) rotate(-88deg)}62%,100%{transform:translateX(100%)}}.t-dropkick .foe{animation-name:tdFling}
+.aBoard .aLand.t-dropkick{animation:aKick .62s var(--lead) both}@keyframes aKick{0%{transform:translate(var(--dx),var(--dy))}45%{transform:translate(calc(var(--dx)*.45),calc(var(--dy)*.45 - 40%)) rotate(-100deg) scale(1.15)}68%{transform:translate(calc(var(--dx)*.12),calc(var(--dy)*.12 - 8%)) rotate(-88deg)}100%{transform:none}}
+.aFallen.f-dropkick{animation:aGoneNow .1s calc(var(--lead) + .4s) both}@keyframes aGoneNow{to{opacity:0}}
+.aBoard .aLand.yeeted{animation:aYeet .62s var(--lead) both!important;z-index:9}@keyframes aYeet{0%{transform:translate(var(--dx),var(--dy))}50%{transform:translate(calc(var(--dx)*.5),calc(var(--dy)*.5 - 60%)) rotate(400deg) scale(1.7)}100%{transform:rotate(720deg)}}
+.flatBoard .aPick,.triFlat .pick{box-shadow:inset 0 0 0 4px #ffd23f,inset 0 0 18px #ffd23f88}.flatBoard .aFake .piece,.triFlat .fake .piece{opacity:.6;filter:sepia(1) saturate(2.4) drop-shadow(0 0 6px #ffcf5a)}
+.triFlat .aBomb{position:absolute}
+.demo i.boom{background:#ff8a3d!important;box-shadow:0 0 14px #ff5a2c}.demo i .bombArt{width:86%;height:86%;display:block;margin:7%;position:relative;z-index:3}.demo b.tiny .piece{animation:pop .3s}
+@media(min-width:1001px){.tFoe .aLost{flex-wrap:wrap;height:auto;row-gap:1px;max-width:var(--seat)}}

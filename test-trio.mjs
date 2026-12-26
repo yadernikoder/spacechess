@@ -32,7 +32,7 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
  assert(to(T({f5:'rn'}),[4,3]).includes('f5f9'));assert(!to(T({f5:'rr',g7:'bk'}),[2]).includes('f5g7'))
  let a=T({f5:'rr',g7:'bn'},{r:[2,BOOMERANG]});ok(go(a,'f5','g7',[0,1]));assert.equal(a.board.f5,'rr');assert(!a.board.g7)
  a=T({f5:'rr',f9:'bn',j5:'gn'},{r:[DOUBLE,BOOMERANG]});ok(go(a,'f5','f9',[0,1]));assert.equal(a.turn,'r');assert(a.encore);assert(go(a,'h1','h2'));ok(go(a,'f5','j5'));assert.equal(a.board.f5,'rr');assert.equal(a.turn,'b');assert(!a.board.f9&&!a.board.j5)
- assert.deepEqual(to(T({d2:'rp'}),[DOUBLE,DOUBLE]),['d2d6']);assert.deepEqual(to(T({b5:'bp'},{},'b'),[DOUBLE]),['b5d5'])
+ assert.deepEqual(to(T({d2:'rp'}),[DOUBLE,DOUBLE]),['d2d6']);assert.deepEqual(to(T({b5:'bp'},{},'b'),[DOUBLE]),['b5e5'])
  // Slipstream takes a pawn standing beside, from any side
  a=T({e5:'rp',f5:'bp',d5:'gp'},{r:[1]});assert.deepEqual(to(a,[1]),['e5d6','e5f6']);ok(go(a,'e5','f6',[0]));assert(!a.board.f5)
  a=T({e6:'bp',e5:'rp'},{b:[1]},'b');assert.deepEqual(to(a,[1]),['e6f5'])
@@ -102,6 +102,8 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
     const i=any(spells),id=h[i],b={use:i};seen[id]=(seen[id]||0)+1
     if(id===PORTAL){const x=any(aims(v,side,id));b.squares=[x,any(aims(v,side,id,x))]}else if(aimed(id))b.square=any(aims(v,side,id))
     if(chooses(id)){const f=any(a.alive.filter(c=>c!==side&&a.hands[c].length));b.pick={side:f,slot:0}}
+    // Some cards are only good as one half of a pair right now.
+    if(aimed(id)&&!b.square&&!b.squares?.[0])continue
     ok(play(a,side,b),deck[id][0]);continue
    }
    let slots=[],l=plain(v,side);const chains=[];const walk=s=>{for(const i of extensions(h,s)){if(isSpell(h[i]))continue;const k=[...s,i],m=moves(v,side,k.map(j=>h[j]));if(m.length)chains.push([k,m]);if(k.length<3)walk(k)}};if(Math.random()<.3&&!a.encore)walk([])
@@ -112,6 +114,59 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
   if(a.end)a.end.winner?ends++:draws++
  }
  for(const [i,c] of deck.entries())if(![10,NOPE].includes(i))assert(seen[i],'never played '+c[0]);console.log('Random games passed',{ends,draws,outs,longest,...tally,ms:Date.now()-at})
+}
+{// The new pack: cards, pairs and rules
+ const C=await import('./src/cards.mjs'),TR=await import('./src/trio.mjs'),{SNIPER,SHRINK,DECOY,YEET,BOMB,GHOST,COPY,WHEEL,POTATO,BLIND,OPENED,TIMER}=C
+ const cast=(a,ids,more,side=a.turn)=>{const h=a.hands[side].map(C.look),sl=[];for(const id of [ids].flat())sl.push(h.findIndex((v,i)=>v===id&&!sl.includes(i)));return play(a,side,{use:sl[0],...(sl.length>1?{boost:sl.slice(1)}:{}),...more})}
+ const calm=a=>{for(const c of SIDES)a.hands[c]=[];delete a.full}
+ let a=T({f5:'rb',h7:'gn'},{r:[SNIPER]});ok(go(a,'f5','h7',[0]));assert.equal(a.board.f5,'rb');assert(!a.board.h7);assert(a.last.snipe)
+ a=T({f5:'rr'},{r:[YEET]});ok(go(a,'f5','i8',[0]));assert.equal(a.board.i8,'rr');a=T({f5:'rr',g6:'bp',h7:'gn'},{r:[YEET,BOOMERANG]});ok(go(a,'f5','h7',[0,1]));assert.equal(a.board.f5,'rr');assert(!a.board.h7)
+ a=T({d2:'rp'},{r:[DOUBLE]});assert.deepEqual(to(a,[DOUBLE]),['d2d5']);a=T({d3:'rp'},{r:[DOUBLE]});assert.deepEqual(to(a,[DOUBLE]),['d3d5'])
+ a=T({e9:'bq'},{r:[SHRINK]});ok(cast(a,SHRINK,{square:'e9'}));assert.equal(a.board.e9,'br')
+ a=T({e9:'br',e2:'rp'},{r:[DECOY]});ok(cast(a,DECOY,{square:'e4'}));assert.equal(view(a,'b').cast.id,-1);assert(!to(a).includes('e4e9'));ok(go(a,'h1','h2'));calm(a);assert.deepEqual(view(a,'b').duds,['e4']);ok(go(a,'e9','e4'));assert(a.last.decoy);assert.equal(a.decoys.length,0)
+ a=T({e9:'br',e2:'rp'},{r:[DECOY,BOMB]});ok(cast(a,[DECOY,BOMB],{square:'e4'}));ok(go(a,'h1','h2'));calm(a);ok(go(a,'e9','e4'));assert(!a.board.e4,'trap')
+ a=T({e6:'rq'},{r:[DECOY,GHOST]});ok(cast(a,[DECOY,GHOST],{square:'e5'}));for(const c of ['b','g']){assert.equal(view(a,c).board.e6,'rq');assert(!view(a,c).board.e5)}
+ a=T({e9:'bn',f9:'gn',f8:'rp'},{r:[BOMB]});ok(cast(a,BOMB,{square:'e9'}));for(let i=0;i<3;i++){assert.equal(a.bombs[0].fuse,3-i);ok(go(a,...(i%2?['h2','h1']:['h1','h2'])));calm(a);ok(go(a,...(i%2?['a8','a7']:['a7','a8'])));calm(a);if(i<2){ok(go(a,...(i%2?['n9','n8']:['n8','n9'])));calm(a)}}assert(!a.board.e9&&!a.board.f9&&!a.board.f8)
+ a=T({e5:'rp',e7:'bp',f7:'gp'},{r:[BOMB,YEET]});ok(cast(a,[BOMB,YEET],{square:'e7'}));assert(!a.board.e7&&!a.board.f7);assert.equal(a.board.e5,'rp')
+ a=T({},{r:[YOINK,FAKE],b:[1,2]});ok(cast(a,[YOINK,FAKE],{pick:{side:'b',slot:0}}));assert.deepEqual(a.hands.b,[101,2]);assert.equal(view(a,'b').cast.id,-1);assert.equal(view(a,'g').cast.foe,undefined)
+ a=T({},{r:[COIN,COIN,DOUBLE]});ok(cast(a,[COIN,COIN,DOUBLE]));for(const m of [['h1','h2'],['h2','h3'],['h3','h2']]){assert.equal(a.turn,'r');ok(go(a,...m))}assert.equal(a.turn,'b')
+ for(let k=0,n=0;k<80&&n<3;k++){a=T({},{r:[COIN,COIN]});ok(cast(a,[COIN,COIN]));if(a.cast.coins)continue;n++;calm(a);ok(go(a,'a7','a8'));calm(a);ok(go(a,'n8','n9'));assert.equal(a.turn,'b','red sleeps')}
+ a=T({f8:'rn'},{r:[HOLE,HOLE]});ok(cast(a,[HOLE,HOLE],{square:'e5'}));assert.equal(a.holes.length,4)
+ a=T({d2:'rr',d4:'rn'},{r:[FRIENDLY,REBORN]});ok(go(a,'d2','d4',[0,1]));assert.equal(a.board.d4,'rr');assert.equal(a.board.d2,'rn')
+ a=T({c7:'bn'},{},'r',{rule:{b:{id:COPY,left:5}}});ok(go(a,'h1','h2'));assert(moves(a,'b').every(m=>a.board[m.from]==='bk'))
+ a=T({f5:'rr'},{},'g',{rule:{r:{id:WHEEL,left:5}},hands:{r:[],b:[],g:[]}});ok(go(a,'n8','n9'));assert(a.rule.r.picks.length);assert(moves(a,'r').every(m=>a.rule.r.picks.includes(m.from)))
+ // Blind: he sees the table as he left it, and stumbles into the truth
+ a=initial();a.rule={r:{id:BLIND,left:5}};ok(go(a,'h2','h4'));ok(go(a,'b7','d7'));ok(go(a,'m8','k8'));assert.equal(view(a,'r').board.b7,'bp');assert(!view(a,'r').board.d7);assert.equal(view(a,'r').last,null);ok(go(a,'h4','h5'));assert.equal(view(a,'r').board.d7,'bp')
+ a=initial();a.offer={r:{id:OPENED}};ok(play(a,'r',{rule:true}));assert(view(a,'b').leak.r.id!=null);assert(!view(a,'r').leak.r)
+ a=initial();a.offer={r:{id:POTATO,square:'d1',piece:'r'}};ok(play(a,'r',{rule:true}));assert.equal(view(a,'r').bombs.length,1);assert.equal(view(a,'b').bombs.length,0)
+ // Whatever a client would allow, the server takes
+ const any=l=>l[Math.floor(Math.random()*l.length)],seen={};let ends=0;const pack=[SNIPER,SHRINK,DECOY,YEET,BOMB,BOMB,DECOY,GHOST,FAKE,YOINK,COIN,COIN,DOUBLE,REBORN,PORTAL,HOLE,HOLE,SWAP,FRIENDLY,PRESIDENT,TIMER,ARMOR,BOOMERANG]
+ for(let g=0;g<Number(process.env.PACK||40);g++){
+  const a=initial(true);let n=0
+  while(!a.end&&n++<260){
+   const c=a.turn;if(a.market){expire(a,a.market.ends+900);continue}
+   for(const x of a.alive)if(a.hands[x].length<4&&Math.random()<.5)a.hands[x].push(any(pack))
+   if(a.drawn?.[c]!=null){ok(play(a,c,{place:-1}));continue}
+   if(a.offer?.[c]){seen['r'+a.offer[c].id]=1;ok(play(a,c,{rule:true}));continue}
+   const v=JSON.parse(JSON.stringify(view(a,c)));for(const x of SIDES)view(a,x);assert(a.alive.every(x=>kingOf(a.board,x)))
+   const sets=[],walk=l=>{for(const i of extensions(v.hand,l)){const k=[...l,i];if(k.length>3)continue;if(canPlay(v,c,v.hand,k))sets.push(k);walk(k)}};if(!v.encore)walk([])
+   const pick=any(sets),ids=pick?.map(i=>v.hand[i]);let e,label='move'
+   if(pick&&Math.random()<.6){
+    const d=C.duo(ids),main=d?pick.find(i=>v.hand[i]===d[0]):pick[0];label=ids.map(i=>deck[i][0]).sort().join('+')
+    if(d||ids.length===1&&isSpell(ids[0])){
+     if(!TR.castable(v,c,ids))continue
+     const id=v.hand[main],rest=pick.filter(i=>i!==main),order=[id,...rest.map(i=>v.hand[i])],b={use:main,...(rest.length?{boost:rest}:{})};if(id===NOPE)continue
+     if(id===PORTAL){const x=any(aims(v,c,id));if(!x)continue;b.squares=[x,any(aims(v,c,id,x))]}else if(aimed(id)){const l=TR.targets(v,c,order);if(!l.length)continue;b.square=any(l)}
+     if(chooses(id)){const f=any(a.alive.filter(x=>x!==c&&a.hands[x].length>(label==='Fake Card+Fake Card'?1:0)));if(!f)continue;b.pick={side:f,slot:0}}
+     e=play(a,c,b)
+    }else{const l=moves(v,c,ids);if(!l.length)continue;const m=any(l);e=play(a,c,{slots:pick,move:{from:m.from,to:m.to,promotion:m.promotion}})}
+   }else{const l=plain(v,c);if(!l.length)break;const m=any(l);e=play(a,c,{slots:[],move:{from:m.from,to:m.to,promotion:m.promotion}})}
+   assert(e===undefined||(a.ghosts||[]).length,label+' refused: '+e+' '+JSON.stringify([ids,v.board,v.duds,a.rule?.[c]]));seen[label]=(seen[label]||0)+1
+   for(const d of a.decoys||[])assert.equal(a.board[d.square],d.side+'q',label+' lost a decoy')
+  }
+  if(a.end)ends++
+ }
+ console.log('New pack passed',{ends,rules:Object.keys(seen).filter(k=>/^r\d/.test(k)).length,missing:[...C.DUOS,...C.MOVES].map(d=>d.map(i=>deck[i][0]).sort().join('+')).filter(k=>!seen[k])})
 }
 {// Three computers play each other to the end
  let ends=0,shops=0

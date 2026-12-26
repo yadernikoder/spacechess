@@ -19,13 +19,13 @@ export const deck=[
  ['Equals','k','q','Your king moves like a queen.'],
  ['Yoink!','*',null,'Steal a card from your enemy. You pick which one.'],
  ['Sabotage','*',null,'Burn a card in your enemy’s hand. You pick which one.'],
- ['Double','p','p','A pawn moves 2 squares ahead.'],
+ ['Double','p','p','A pawn moves 2 squares ahead, or 3 if it hasn’t moved yet.'],
  ['Mirror Mirror','*',null,'Turns into the last card your enemy played.'],
  ['Frozen','*',null,'Freeze an enemy piece. It can’t move on his next turn.'],
  ['Boomerang','&',null,'Capture with a piece. It flies back to where it started.'],
  ['Swap!','&',null,'Two of your pieces trade places.'],
  ['Fake Card','*',null,'A random card in your enemy’s hand becomes a fake. It burns when he plays it.'],
- ['Ghost Pawn','*',null,'Your enemy can’t see one of your pawns for 3 of his turns.'],
+ ['Ghost Piece','*',null,'Your enemy can’t see one of your pieces for 3 of his turns.'],
  ['Nope!','*',null,'Cancels the last card your enemy played. Works on his turn too.'],
  ['Get Down, Mr. President!','&',null,'When checked, your king swaps with a piece right next to him.'],
  ['Portal','*',null,'Connect two empty squares in a straight line, with no piece between them, for 3 turns. Anyone who lands on one comes out of the other.'],
@@ -34,17 +34,23 @@ export const deck=[
  ['Black Hole','*',null,'Nothing can enter or slide past an empty square for 3 turns.'],
  ['Plot Armor','*',null,'One of your pieces can’t be captured on your enemy’s next turn.'],
  ['Take a Peek','*',null,'Look at a hidden card in your enemy’s hand. You pick which one. He sees which one you looked at.'],
- ['Reincarnate','*',null,'Your last captured piece comes back as a pawn, right where it fell. Whoever stands there is captured.']
+ ['Reincarnate','*',null,'Your last captured piece comes back as a pawn, right where it fell. Whoever stands there is captured.'],
+ ['Sniper','&',null,'Your bishop shoots a piece on its diagonal without moving.'],
+ ['Shrink Ray','*',null,'An enemy piece drops one rank: queen, rook, bishop, knight, pawn.'],
+ ['Decoy','*',null,'Put a fake queen on your half. It moves, but can’t capture or give check.'],
+ ['Yeet','&',null,'Throw one of your pieces 2 or 3 squares, over anything.'],
+ ['Time Bomb','*',null,'Stick a bomb on an enemy piece. After 3 of his moves it blows up everything around it.'],
 ]
 export const REDO=7,PASS=8,TIMER=9,FISH=10,CASTLE=11,GOLDEN=12,COIN=13,EQUALS=14,YOINK=15,SABOTAGE=16,DOUBLE=17
 export const MIRROR=18,FROZEN=19,BOOMERANG=20,SWAP=21,FAKE=22,GHOST=23,NOPE=24
 export const PRESIDENT=25,PORTAL=26,FRIENDLY=27,COPYCAT=28,HOLE=29,ARMOR=30,PEEK=31,REBORN=32
+export const SNIPER=33,SHRINK=34,DECOY=35,YEET=36,BOMB=37
 // A fake is stored as 100 plus the card it pretends to be. Players are only ever told the pretence.
 export const look=v=>v%100,isFake=v=>v>=100
 export const disguise=()=>{const l=[0,2,3,4,5,6,14,15,16];return 100+l[Math.floor(Math.random()*l.length)]}
 // Played face down: the enemy sees that something happened, not what.
-export const secret=id=>id===FAKE||id===GHOST
-export const aimed=id=>[FROZEN,GHOST,PORTAL,HOLE,ARMOR,REBORN].includes(id)
+export const secret=id=>id===FAKE||id===GHOST||id===DECOY
+export const aimed=id=>[FROZEN,GHOST,PORTAL,HOLE,ARMOR,REBORN,SHRINK,DECOY,BOMB].includes(id)
 // These two reach into the enemy's hand.
 export const grabs=id=>id===YOINK||id===SABOTAGE
 // Cards played on one of the enemy's cards.
@@ -52,7 +58,7 @@ export const reaches=id=>grabs(id)||id===PEEK
 // How long the coin is in the air. Clocks wait for it.
 export const TOSS=2900
 export const isSpell=id=>deck[id]?.[1]==='*'
-export const load=(fen,walls)=>{const board=new Chess(fen,{skipValidation:true});if(walls?.length)board.wall(walls);return board}
+export const load=(fen,walls)=>{const board=new Chess(fen,{skipValidation:true});if(walls?.length||walls?.duds?.length)board.wall(walls);return board}
 const solid=(board,s)=>!!board.get(s)||!!board.walls?.includes(s)
 const edge=s=>s[1]==='1'||s[1]==='8'
 const royal=(board,color)=>board.board().flat().find(p=>p?.type==='k'&&p.color===color)?.square
@@ -65,13 +71,26 @@ export function draw(hand,discard,timed,open){
  if(next.length<5)next.push(pool[Math.floor(Math.random()*pool.length)])
  return next
 }
-// Double on top of a coin makes it a loaded coin.
-export const loaded=ids=>ids.length===2&&ids.includes(COIN)&&ids.includes(DOUBLE)
+// Spells that are raised together and cast as one. The first of each is the one that gives the orders.
+export const DUOS=[[COIN,DOUBLE],[COIN,COIN],[COIN,COIN,DOUBLE],[YOINK,FAKE],[FAKE,FAKE],[HOLE,HOLE],[REBORN,DOUBLE],[REBORN,PORTAL],[PORTAL,BOMB],[GHOST,BOMB],[DECOY,GHOST],[DECOY,BOMB],[DECOY,SWAP],[DECOY,DECOY],[BOMB,YEET]]
+// Cards that are raised together and make one move.
+export const MOVES=[[PRESIDENT,DECOY],[FRIENDLY,REBORN],[YEET,BOOMERANG]]
+const bag=ids=>[...ids].sort((a,b)=>a-b).join()
+export const duo=ids=>ids.length>1?DUOS.find(d=>bag(d)===bag(ids)):undefined
+const pairing=ids=>ids.length===2?MOVES.find(d=>bag(d)===bag(ids)):undefined
+export const isDuo=(ids,x,y)=>bag(ids)===bag([x,y])
+const within=(few,many)=>{const rest=[...many];return few.every(v=>{const i=rest.indexOf(v);if(i<0)return false;rest.splice(i,1);return true})}
+const grows=ids=>[...DUOS,...MOVES].some(d=>d.length>=ids.length&&within(ids,d))
+export const loaded=ids=>!!duo(ids)
 // Double and Boomerang together: a throw, then another one.
 export const volley=ids=>ids.length===2&&ids.includes(BOOMERANG)&&ids.includes(DOUBLE)
 // A card that lends a piece the steps of another can go with a Boomerang.
 const lends=id=>!!deck[id][2]&&id!==DOUBLE
 export function extensions(hand,slots){
+ const base=chainsOf(hand,slots),ids=slots.map(i=>hand[i])
+ return slots.length?[...new Set([...base,...hand.flatMap((id,i)=>!slots.includes(i)&&grows([...ids,id])?[i]:[])])].sort((a,b)=>a-b):base
+}
+function chainsOf(hand,slots){
  const at=slots.findIndex(i=>hand[i]===BOOMERANG)
  if(at===0&&slots.length===1)return hand.flatMap((id,i)=>i!==slots[0]&&(id===DOUBLE||lends(id))?[i]:[])
  if(at>0||at===0&&hand[slots[1]]===DOUBLE)return []
@@ -81,17 +100,17 @@ export function extensions(hand,slots){
  return hand.flatMap((id,i)=>!slots.includes(i)&&(!slots.length||only===COIN&&id===DOUBLE||only===DOUBLE&&id===COIN||tail&&deck[id][1]===tail&&(tail!=='p'||id===DOUBLE)||wraps&&id===BOOMERANG)?[i]:[])
 }
 // Which cards in the hand make a combo with the ones already picked (or with the single one being looked at).
-export const TWINS=[[PORTAL,HOLE],[FROZEN,ARMOR],[GOLDEN,PRESIDENT]]
+export const TWINS=[[PORTAL,HOLE],[FROZEN,ARMOR],[GOLDEN,PRESIDENT],[SHRINK,YOINK],[TIMER,GHOST],[ARMOR,SWAP]]
 export function partners(hand,base){
  if(!base.length)return []
  const leads=slots=>{
   const ids=slots.map(i=>hand[i])
-  if(loaded(ids)||volley(ids)||ids.every(id=>id===DOUBLE))return true
+  if(loaded(ids)||pairing(ids)||volley(ids)||ids.every(id=>id===DOUBLE))return true
   if(ids.includes(BOOMERANG)){const rest=ids.filter(id=>id!==BOOMERANG);return rest.length>0&&deck[rest[0]][1]!==deck[rest.at(-1)][2]||extensions(hand,slots).some(i=>leads([...slots,i]))}
-  if(ids.includes(COIN)||deck[ids[0]][1]==='&')return false
+  if(isSpell(ids[0])||deck[ids[0]][1]==='&')return extensions(hand,slots).some(i=>leads([...slots,i]))
   return deck[ids[0]][1]!==deck[ids.at(-1)][2]||extensions(hand,slots).some(i=>leads([...slots,i]))
  }
- const out=new Set(loaded(base.map(i=>hand[i]))?[]:extensions(hand,base).filter(i=>leads([...base,i])))
+ const out=new Set(extensions(hand,base).filter(i=>leads([...base,i])))
  if(base.length===1)hand.forEach((id,k)=>{
   if(k===base[0])return
   if(extensions(hand,[k]).includes(base[0])&&leads([k,base[0]])||TWINS.some(t=>t.includes(id)&&t.includes(hand[base[0]])&&id!==hand[base[0]]))out.add(k)
@@ -119,12 +138,74 @@ export function aims(board,id,ctx={},from){
  if(id===HOLE)return SQUARES.filter(s=>!solid(board,s)&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
  if(id===REBORN){
   const s=ctx.grave,p=s&&board.get(s)
-  if(!s||s[1]===(color==='w'?'8':'1')||board.walls?.includes(s)||p&&(p.color===color||p.type==='k'||s===ctx.shell||ctx.law?.pacifist))return []
+  if(!s||s[1]===(color==='w'?'8':'1')||board.walls?.includes(s)||p&&(p.color===color||p.type==='k'||clad(ctx,s)||ctx.law?.pacifist))return []
   const after=rebirth(board,s),king=royal(after,color==='w'?'b':'w')
   return king&&!after.isAttacked(king,color)?[s]:[]
  }
  if(id===ARMOR)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k').map(p=>p.square)
- return board.board().flat().filter(p=>p&&(id===GHOST?p.type==='p'&&p.color===color:p.type!=='k'&&p.color!==color)).map(p=>p.square)
+ const duds=board.walls?.duds||[],foe=color==='w'?'b':'w'
+ if(id===GHOST)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k'&&!duds.includes(p.square)).map(p=>p.square)
+ // A knight on the first or the last row cannot become a pawn there.
+ if(id===SHRINK)return board.board().flat().filter(p=>p?.color===foe&&!'kp'.includes(p.type)&&!(p.type==='n'&&edge(p.square)&&!duds.includes(p.square))).map(p=>p.square)
+ if(id===BOMB)return board.board().flat().filter(p=>p?.color===foe&&p.type!=='k'&&!ctx.lit?.includes(p.square)).map(p=>p.square)
+ if(id===DECOY)return ctx.decoys?.length?[]:SQUARES.filter(s=>!solid(board,s)&&(color==='w'?s[1]<'5':s[1]>'4')&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
+ return board.board().flat().filter(p=>p&&p.type!=='k'&&p.color!==color).map(p=>p.square)
+}
+// The board after one edit by hand. The side to move stays.
+export function edit(board,f){
+ const next=load(board.fen(),board.walls);f(next)
+ const v=next.fen().split(' ');v[3]='-'
+ return load(v.join(' '),board.walls)
+}
+// May the side to move take the enemy's king right now? Nothing done by a spell may leave it so.
+const exposed=board=>{const foe=board.turn()==='w'?'b':'w',king=royal(board,foe);return !king||board.isAttacked(king,board.turn())}
+// Everything an explosion takes: whoever stands on the square or next to it. Kings and armor hold, and bombs set each other off.
+export function blast(board,squares,ctx={}){
+ const next=load(board.fen(),board.walls),seen=new Set(),queue=[...squares],gone=[]
+ while(queue.length){
+  const q=queue.pop();if(seen.has(q))continue;seen.add(q)
+  for(const s of [q,...around.map(([x,y])=>step(q,x,y))]){
+   const p=s&&next.get(s);if(s&&ctx.fuses?.includes(s))queue.push(s)
+   if(!p||p.type==='k'||clad(ctx,s))continue
+   next.remove(s);gone.push({square:s,piece:{type:p.type,color:p.color}})
+  }
+ }
+ const v=next.fen().split(' ');v[3]='-'
+ const walls=board.walls&&Object.assign([...board.walls],{duds:(board.walls.duds||[]).filter(s=>!gone.some(g=>g.square===s))})
+ return {board:load(v.join(' '),walls),gone,burst:[...seen]}
+}
+const clad=(ctx,s)=>!!s&&(ctx.armor===s||ctx.armor2===s||ctx.shell===s||ctx.shell2===s)
+const block=s=>[s,step(s,1,0),step(s,0,1),step(s,1,1)]
+export const quad=block
+export const queenOf=(board,duds=board.walls?.duds||[])=>board.board().flat().find(p=>p?.type==='q'&&p.color===board.turn()&&!duds.includes(p.square))?.square
+// Squares for two spells cast as one.
+export function targets(board,ids,ctx={},from){
+ if(ids.length<2)return aims(board,ids[0],ctx,from)
+ const color=board.turn(),is=(x,y)=>isDuo(ids,x,y),half=s=>color==='w'?s[1]<'5':s[1]>'4'
+ if(is(HOLE,HOLE)){const free=aims(board,HOLE,ctx);return free.filter(s=>block(s).every(q=>free.includes(q)))}
+ if(is(REBORN,DOUBLE)){const s=ctx.grave,p=s&&board.get(s);if(!s||board.walls?.includes(s)||p&&(p.color===color||p.type==='k'||clad(ctx,s)||ctx.law?.pacifist))return [];return exposed(edit(board,b=>{b.remove(s);b.put({type:'r',color},s)}))?[]:[s]}
+ if(is(REBORN,PORTAL))return ctx.grave?SQUARES.filter(s=>!solid(board,s)&&half(s)&&!edge(s)&&!ctx.gates?.some(g=>g.squares.includes(s))&&!exposed(edit(board,b=>b.put({type:'p',color},s)))):[]
+ if(ids[0]===DECOY||is(DECOY,GHOST)||is(DECOY,SWAP)){
+  if(ctx.decoys?.length)return []
+  const queen=queenOf(board)
+  if(is(DECOY,GHOST))return queen&&!ctx.haunts?around.map(([x,y])=>step(queen,x,y)).filter(s=>s&&!solid(board,s)):[]
+  if(is(DECOY,SWAP))return queen?aims(board,DECOY,ctx).filter(s=>!exposed(edit(board,b=>{b.remove(queen);b.put({type:'q',color},s)}))):[]
+  return aims(board,DECOY,ctx)
+ }
+ if(is(BOMB,YEET)){
+  const own=board.board().flat().filter(p=>p?.color===color).map(p=>p.square),far=(a,b)=>Math.max(Math.abs(a.charCodeAt(0)-b.charCodeAt(0)),Math.abs(a[1]-b[1]))
+  return SQUARES.filter(s=>!board.walls?.includes(s)&&own.some(o=>far(o,s)<4)).filter(s=>{const r=blast(board,[s],ctx);return r.gone.some(g=>g.piece.color!==color)&&!exposed(r.board)})
+ }
+ return aims(board,ids[0]===BOMB?ids[1]:ids[0],ctx,from)
+}
+// Whether two spells can be cast as one.
+function usablePair(board,ids,ctx){
+ const [id]=duo(ids)
+ if(id===COIN)return !ctx.extra&&!ctx.bonus
+ if(id===FAKE)return ctx.rival>1
+ if(id===YOINK)return ctx.rival>0
+ if(id===HOLE&&ctx.dug||id===PORTAL&&ctx.linked||id===GHOST&&ctx.haunts)return false
+ return targets(board,ids,ctx).length>0
 }
 function usable(board,id,ctx){
  if(id===NOPE)return !!ctx.nope
@@ -132,6 +213,7 @@ function usable(board,id,ctx){
  if(id===FAKE)return ctx.rival>0
  if(id===FROZEN)return !ctx.chilled&&aims(board,id).length>0
  if(id===GHOST)return !ctx.haunts&&aims(board,id).length>0
+ if([SHRINK,DECOY,BOMB].includes(id))return aims(board,id,ctx).length>0
  if(id===REBORN)return aims(board,id,ctx).length>0
  if(id===HOLE)return !ctx.dug
  if(id===PORTAL)return !ctx.linked&&aims(board,id,ctx).length>0
@@ -147,12 +229,14 @@ function usable(board,id,ctx){
 // portal (pairs of joined squares), linked (his own pair is open), armor (a square that may not be captured), echo (what the enemy last moved),
 // ice (a square whose piece is stuck), nope, copy (the enemy's last card),
 // extra (a second move is coming) and bonus (this is that move, which may not eat a king).
+// Whether exactly these raised spells can be cast now, without adding another card.
+export const castable=(board,ids,ctx)=>!ctx.encore&&(loaded(ids)?usablePair(board,ids,ctx):ids.length===1&&isSpell(ids[0])&&usable(board,ids[0],ctx))
 export function canPlay(board,hand,slots=[],ctx={},rescue=false){
  if(ctx.encore)return false
  const ids=slots.map(i=>hand[i])
- if(loaded(ids))return usable(board,COIN,ctx)&&!rescue
- if(ids.length&&isSpell(ids[0]))return ids.length===1&&usable(board,ids[0],ctx)&&!(rescue&&![REDO,GOLDEN,NOPE].includes(ids[0]))
- if(ids.length&&options(board,ids,ctx).length)return true
+ if(loaded(ids)&&usablePair(board,ids,ctx)&&!rescue)return true
+ if(ids.length===1&&isSpell(ids[0])&&usable(board,ids[0],ctx)&&!(rescue&&![REDO,GOLDEN,NOPE].includes(ids[0])))return true
+ if(ids.length&&!(ids.length===1&&isSpell(ids[0]))&&options(board,ids,ctx).length)return true
  return extensions(hand,slots).some(i=>canPlay(board,hand,[...slots,i],ctx,rescue))
 }
 // A trapped king gets one free move before he can be eaten, even if a card could save him. A golden one moves freely too.
@@ -213,7 +297,7 @@ function rush(board,far){
   const p=board.get(from)
   if(p?.type!=='p'||p.color!==color)continue
   let to=from
-  for(let i=0;i<far&&to;i++){to=step(to,0,up);if(to&&solid(board,to))to=null}
+  for(let i=0,n=far===2&&from[1]===(color==='w'?'2':'7')?3:far;i<n&&to;i++){to=step(to,0,up);if(to&&solid(board,to))to=null}
   if(!to)continue
   for(const promotion of '18'.includes(to[1])?['q','r','b','n']:[undefined])list.push({from,to,promotion,bold:true})
  }
@@ -228,6 +312,10 @@ function tricks(board,id){
    const victim=m.captured&&!board.get(m.to)?m.to[0]+m.from[1]:undefined
    if(!m.captured||m.captured==='k'||seen.has(m.from+m.to))continue
    seen.add(m.from+m.to);list.push({from:m.from,to:m.to,victim,captured:m.captured,bounce:true,bold:true})
+  }
+ }else if(id===YEET){
+  for(const {square:from,type} of board.board().flat().filter(p=>p?.color===color&&p.type!=='k'))for(const [x,y] of around)for(const n of [2,3]){
+   const to=step(from,x*n,y*n);if(to&&!solid(board,to)&&!(type==='p'&&edge(to)))list.push({from,to,yeet:true,bold:true})
   }
  }else if(id===PRESIDENT){
   if(!home||!board.inCheck())return []
@@ -263,7 +351,7 @@ function mimic(board,mask){
   else{
    const trial=load(board.fen(),board.walls)
    trial.remove(from);trial.put({type:mask,color},from)
-   for(const m of trial._moves({square:from,legal:false})){const to=name(m.to);if(!m.captured||board.get(to))reach.add(to)}
+   for(const m of trial._moves({square:from,legal:false})){const to=name(m.to);if(SQUARES.includes(to)&&(!m.captured||board.get(to)))reach.add(to)}
   }
   for(const to of reach){
    if(board.get(to)?.type==='k'||p.type==='p'&&to[1]===(color==='w'?'1':'8'))continue
@@ -282,7 +370,7 @@ function warp(board,list,id,ctx){
   const out=twin.get(m.to)
   if(!out||out===m.from||m.swap||m.bounce||m.crown||board.walls?.includes(out))return [m]
   const there=board.get(out),trip={...m,exit:out}
-  if(there&&(there.color===color||there.type==='k'||out===ctx.armor))trip.push=true
+  if(there&&(there.color===color||there.type==='k'||clad(ctx,out)))trip.push=true
   // A pawn that comes out on the last row has made it.
   if(board.get(m.from).type==='p'&&!m.promotion&&out[1]===(color==='w'?'8':'1'))return ['q','r','b','n'].map(promotion=>({...trip,promotion}))
   return [trip]
@@ -299,8 +387,8 @@ function warp(board,list,id,ctx){
  })
 }
 // Game rules, offered to each player after every five of his own turns.
-export const BAN=0,MUDDLE=1,CHESS=2,BULLET=3,PACIFIST=4,ONWARD=5,OPENED=6,TINY=7,HUNGRY=8,TIRED=9,DRUNK=10,POTATO=11,BLIND=12,PEACE=13,SOLO=14,GUARDS=15,BUTTER=16,FLIP=17,RENT=18,FEE=20,RATE=10
-export const HURRY=15000,PAY=[200,35,100,250,110,120,70,90,120,90,180,200,180,130,100,100,110,60,160],GIFT=[2,1,0,3,0,1,1,0,2,0,2,0,1,0,1,1,0,1,0],SPAN=5,CASH=10,MELT=25
+export const BAN=0,MUDDLE=1,CHESS=2,BULLET=3,PACIFIST=4,ONWARD=5,OPENED=6,TINY=7,HUNGRY=8,TIRED=9,DRUNK=10,POTATO=11,BLIND=12,PEACE=13,SOLO=14,GUARDS=15,BUTTER=16,FLIP=17,RENT=18,COPY=19,WHEEL=20,FEE=20,RATE=10
+export const HURRY=15000,PAY=[200,35,100,250,110,120,70,90,120,90,180,200,180,130,100,100,110,60,160,110,180],GIFT=[2,1,0,3,0,1,1,0,2,0,2,0,1,0,1,1,0,1,0,0,1],SPAN=5,CASH=10,MELT=25
 // Double trouble hangs a second rule on the first. Both run for the same moves, and the bishoops are doubled.
 export const parts=rule=>rule?[rule,...(rule.also?[rule.also]:[])]:[]
 export const under=(rule,id)=>parts(rule).find(r=>r.id===id)
@@ -309,7 +397,7 @@ export const giftOf=deal=>parts(deal).reduce((n,r)=>n+GIFT[r.id],0)
 // The squares a move takes something from.
 export function eats(board,m){
  if(m.swap)return []
- const slant=board.get(m.from)?.type==='p'&&m.from[0]!==m.to[0]&&!m.drunk?m.to[0]+m.from[1]:null
+ const slant=board.get(m.from)?.type==='p'&&m.from[0]!==m.to[0]&&!m.drunk&&!m.yeet&&!m.mask?m.to[0]+m.from[1]:null
  const list=[m.victim||(board.get(m.to)?m.to:slant&&board.get(slant)?slant:null)]
  if(m.exit&&!m.push&&board.get(m.exit))list.push(m.exit)
  return list.filter(Boolean)
@@ -319,7 +407,7 @@ function obey(board,id,list,ctx){
  const law=ctx.law,color=board.turn(),up=color==='w'?1:-1
  const fine=m=>{
   if(m.crown)return true
-  if(m.from===law.tired||law.pacifist&&eats(board,m).some(s=>s!==law.avenge))return false
+  if(law.picks&&!law.picks.includes(m.from)||m.from===law.tired||law.pacifist&&eats(board,m).some(s=>s!==law.avenge))return false
   if(law.peace){const after=resolve(board,m),king=royal(after,color==='w'?'b':'w');if(king&&after.isAttacked(king,color))return false}
   if(m.swap||m.bounce)return true
   const rise=m.to[1]-m.from[1],side=m.to.charCodeAt(0)-m.from.charCodeAt(0)
@@ -329,6 +417,9 @@ function obey(board,id,list,ctx){
  let kept=list.filter(fine)
  // Nobody thinks of food while his king is trapped.
  if(law.hungry&&!ctx.trapped&&(id==null?kept:options(board,null,{...ctx,law:{...law,hungry:false}})).some(bites))kept=kept.filter(bites)
+ // The same kind of piece as the enemy just moved, as long as one of them can.
+ const alike=m=>board.get(m.from).type===law.same
+ if(law.same&&!ctx.trapped&&(id==null?kept:options(board,null,{...ctx,law:{...law,same:undefined}})).some(alike))kept=kept.filter(alike)
  return id==null&&!kept.length?list:kept
 }
 // What a turn costs him: a king that stands in the wrong company, and men on foreign ground.
@@ -339,10 +430,10 @@ export function dues(board,color,rule){
 // One square off, onto anything but a king. Never into check.
 export function stumble(board,m,ctx={}){
  const p=board.get(m.from)
- if(m.swap||m.bounce||m.crown||m.rook||m.exit||m.promotion||m.friendly||castles({...m,piece:p.type}))return null
+ if(m.swap||m.bounce||m.yeet||m.crown||m.rook||m.exit||m.promotion||m.friendly||castles({...m,piece:p.type}))return null
  const list=around.flatMap(([x,y])=>{
   const to=(x||y)&&step(m.to,x,y),there=to&&board.get(to)
-  if(!to||to===m.from||there?.type==='k'||board.walls?.includes(to)||to===ctx.armor||ctx.gates?.some(g=>g.squares.includes(to))||p.type==='p'&&edge(to))return []
+  if(!to||to===m.from||there?.type==='k'||board.walls?.includes(to)||clad(ctx,to)||ctx.gates?.some(g=>g.squares.includes(to))||p.type==='p'&&edge(to))return []
   const next={from:m.from,to,mask:m.mask,captured:there?.type,bold:true,drunk:m.to},after=resolve(board,next)
   return after.isAttacked(royal(after,p.color),p.color==='w'?'b':'w')?[]:[next]
  })
@@ -350,7 +441,7 @@ export function stumble(board,m,ctx={}){
 }
 export const rollPrice=rolls=>20*((rolls||0)+1)
 // How good each card is, by its number. The computer plans with it and the dealer prices with it.
-export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66,46,74]
+export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66,46,74,82,84,52,54,80]
 export const askPrice=id=>Math.round((WORTH[id]*.95-22)/5)*5
 // The dealer calls every ten moves. Everything stops for half a minute while both players shop. Bets run for two of one's own moves.
 export const LOTS=1/3,GAVEL=3800,RAISE=2000,VISIT=10,HAGGLE=30000,ARRIVE=1800,RUN=2,STAKES=[5,10,25,50,75,100]
@@ -369,11 +460,23 @@ const castles=m=>m.piece==='k'&&!m.bold&&Math.abs(m.from.charCodeAt(0)-m.to.char
 // A frozen piece takes no part in any move, castling included. Nor does a kind its owner agreed not to use.
 export function options(board,id,ctx={}){
  let list=warp(board,choices(board,id,ctx),id,ctx)
- if(ctx.armor)list=list.filter(m=>m.to!==ctx.armor&&m.victim!==ctx.armor&&!(m.captured&&!board.get(m.to)&&m.to[0]+m.from[1]===ctx.armor))
+ if(ctx.armor)list=list.filter(m=>!clad({armor:ctx.armor,armor2:ctx.armor2},m.to)&&!clad({armor:ctx.armor,armor2:ctx.armor2},m.victim)&&!(m.captured&&!board.get(m.to)&&clad({armor:ctx.armor,armor2:ctx.armor2},m.to[0]+m.from[1])))
  const ice=ctx.ice,ban=ctx.ban
  if(ban)list=list.filter(m=>board.get(m.from).type!==ban&&!(m.swap&&board.get(m.to).type===ban)&&!(ban==='r'&&(m.rook||castles(m))))
  if(ice)list=list.filter(m=>m.from!==ice&&m.rook?.from!==ice&&!(m.swap&&m.to===ice)&&!(castles(m)&&ice===(m.to[0]==='g'?'h':'a')+m.from[1]))
  return ctx.law?obey(board,id,list,ctx):list
+}
+ // Two cards, one move.
+function paired(board,id,ctx){
+ const color=board.turn(),foe=color==='w'?'b':'w',home=royal(board,color),safe=(m,king=home)=>!resolve(board,m).isAttacked(king,foe)
+ if(id===PRESIDENT)return home&&board.inCheck()?(ctx.decoys||[]).map(s=>({from:home,to:s,swap:true,bold:true})).filter(m=>safe(m,m.to)):[]
+ // He takes his own man, and the man stands up again where the taker came from.
+ if(id===FRIENDLY){const seen=new Set();return betrayals(board).filter(m=>!m.promotion&&!seen.has(m.from+m.to)&&seen.add(m.from+m.to)&&!(board.get(m.to).type==='p'&&edge(m.from))).map(m=>({from:m.from,to:m.to,swap:true,friendly:true,bold:true})).filter(m=>safe(m,m.from===home?m.to:home))}
+ const list=[],duds=board.walls?.duds||[]
+ for(const {square:from} of board.board().flat().filter(p=>p?.color===color&&p.type!=='k'&&!duds.includes(p.square)))for(const [x,y] of around)for(const n of [1,2,3]){
+  const to=step(from,x*n,y*n),p=to&&board.get(to);if(p?.color===foe&&p.type!=='k')list.push({from,to,captured:p.type,bounce:true,yeet:true,bold:true})
+ }
+ return list.filter(m=>safe(m))
 }
 function choices(board,id,ctx){
  // The second throw of a pair is nothing but that.
@@ -385,12 +488,14 @@ function choices(board,id,ctx){
   if(ctx.free)list.push(...wild.filter(m=>!prey(m)&&!list.some(l=>l.from===m.from&&l.to===m.to&&l.promotion===m.promotion)))
   return list
  }
- const ids=Array.isArray(id)?id:[id]
+ const ids=Array.isArray(id)?id:[id],match=pairing(ids)
+ if(match)return paired(board,match[0],ctx)
  if(ids.length>1&&ids.every(v=>deck[v])&&(ids[0]===BOOMERANG||ids.at(-1)===BOOMERANG)){
   const rest=ids[0]===BOOMERANG?ids.slice(1):ids.slice(0,-1)
   return volley(ids)?tricks(board,BOOMERANG):rest.every((v,i)=>lends(v)&&(!i||deck[rest[i-1]][2]===deck[v][1]))?hurl(board,rest):[]
  }
  if(ids.some((v,i)=>!deck[v]||(i&&deck[ids[i-1]][2]!==deck[v][1]))||isSpell(ids[0]))return []
+ if(ids[0]===SNIPER)return ids.length>1?[]:tricks(board,BOOMERANG).filter(m=>board.get(m.from).type==='b').map(m=>({...m,snipe:true}))
  if(deck[ids[0]][1]==='&')return ids.length>1?[]:ids[0]===FRIENDLY?betrayals(board):ids[0]===COPYCAT?mimic(board,ctx.echo):tricks(board,ids[0])
  if(ids.includes(DOUBLE))return ids.every(v=>v===DOUBLE)?rush(board,ids.length*2):[]
  if(ids[0]===PASS||ids[0]===CASTLE)return kingWalk(board,ids[0])
@@ -434,8 +539,8 @@ function place(board,m){
   return passed(next,true)
  }
  const next=load(board.fen(),board.walls),piece=next.get(m.from),color=piece.color
- const taken=next.get(m.to)||(piece.type==='p'&&!m.drunk&&m.from[0]!==m.to[0]&&next.get(m.to[0]+m.from[1]))
- if(piece.type==='p'&&!m.drunk&&m.from[0]!==m.to[0]&&!next.get(m.to))next.remove(m.to[0]+m.from[1])
+ const taken=next.get(m.to)||(piece.type==='p'&&!m.drunk&&!m.yeet&&!m.mask&&m.from[0]!==m.to[0]&&next.get(m.to[0]+m.from[1]))
+ if(piece.type==='p'&&!m.drunk&&!m.yeet&&!m.mask&&m.from[0]!==m.to[0]&&!next.get(m.to))next.remove(m.to[0]+m.from[1])
  next.remove(m.from);next.remove(m.to)
  if(m.rook){next.remove(m.rook.from);next.put({type:'r',color},m.rook.to)}
  next.put({color,type:m.promotion||piece.type},m.to)
@@ -448,7 +553,14 @@ export function passed(board,reset){
  if(reset)f[4]=-1
  return load([f[0],f[1]==='w'?'b':'w',f[2],'-',Number(f[4])+1,Number(f[5])+(f[1]==='b')].join(' '),board.walls)
 }
+// The hollow pieces go along with every move, or are taken like any other.
 export function resolve(board,m){
+ const next=carried(board,m),duds=board.walls?.duds
+ if(!duds?.length)return next
+ const end=m.exit||m.to,kept=duds.flatMap(s=>m.swap?[s===m.from?m.to:s===m.to?m.from:s]:m.bounce?s===(m.victim||m.to)?[]:[s]:s===m.from?[end]:m.push&&s===m.exit?[m.to]:s===m.to||s===m.victim||s===m.exit?[]:[s])
+ return load(next.fen(),Object.assign([...board.walls],{duds:kept}))
+}
+function carried(board,m){
  const next=settle(board,m)
  if(!m.exit)return next
  const walker=next.remove(m.to),other=next.remove(m.exit)
