@@ -9,7 +9,7 @@ const T={p:1,n:2,b:3,r:4,q:5,k:6},other=c=>c==='w'?'b':'w'
 const board=a=>{tie(a.mod,a.holes?.some(h=>h.edge)?a.edge:0);return load(a.fen,Object.assign((a.holes||[]).map(h=>h.square),{duds:(a.decoys||[]).map(d=>d.square)}))}
 // A card kept is worth something too, but in a full hand less: the next one has no room.
 // The strong ones wait for something better than a pawn.
-const POWER={[LIGHTNING]:250,[SHRINK]:170,[SNIPER]:130,[REBORN]:110,[COIN]:120,[BOOMERANG]:100,[GOLDEN]:90}
+const POWER={[LIGHTNING]:250,[SHRINK]:130,[SNIPER]:130,[REBORN]:110,[COIN]:120,[BOOMERANG]:100,[GOLDEN]:90}
 const hold=(id,n)=>(POWER[id]||cardWorth(id)*.6)*(n>4?.35:n>3?.65:.85)
 // The cards that lend a piece another step are played inside the calculation, up to four moves deep.
 const loans=(hand,used=[])=>hand.flatMap((id,i)=>used.includes(i)||!T[deck[id]?.[1]]||!T[deck[id][2]]||id===DOUBLE?[]:[{a:T[deck[id][1]],b:T[deck[id][2]],cost:Math.round(hold(id,hand.length))}])
@@ -94,10 +94,27 @@ export function plan(arc,side,{ms=500,deepest=30,spells=true,margin=0,must}={}){
  // Nobody who stands better walks in circles.
  for(const p of list)if(p.seen)p.base-=14*p.seen
  const left=Math.max(40,ms-(performance.now()-began)),r=compare(list,me,{ms:left,deepest,margin})
+ // Next to a strong card the plain moves are only known not to be better. What the best of them is really worth has to be measured.
+ if(!r.list[0].plain){
+  const few=r.list.filter(p=>p.plain).slice(0,3)
+  if(few.length){const kept=r.list.find(p=>p.must&&!few.includes(p));compare(few,me,{ms:Math.max(12,ms*.15),deepest:Math.max(1,r.depth)});const top=Math.max(...few.map(p=>p.v));for(const p of r.list)if(p.plain&&!few.includes(p)&&p!==kept)p.v=Math.min(p.v,top);r.list.sort((x,y)=>y.v-x.v)}
+ }
  const still=r.list.find(p=>p.plain)?.v??r.list[0].v
  // What only helps on the side is free: the move comes after it.
  const free=extras.filter(e=>e.base>0||e.must).map(e=>({...e,v:still+e.base}))
  return {list:[...r.list,...free].sort((x,y)=>y.v-x.v),depth:r.depth,nodes:r.nodes,plans:list.length}
+}
+// A card that stays in the hand can still be played next turn. Here is what it will bring then, once the other side has answered:
+// a strike that waits loses nothing, one that has to happen now does.
+function later(arc,side,ms){
+ const foe=other(side);if(arc.bare||!arc.hands[side].some(id=>isSpell(look(id))))return 0
+ // He does not know what is coming, so any of his good answers may be the one. With open hands he picks the best against it.
+ const all=plan({...arc,hands:{...arc.hands,[foe]:[]}},foe,{ms:Math.max(25,ms*.3),deepest:6,spells:false,margin:30}).list.filter(p=>p.m&&Math.abs(p.v)<20000),replies=all.filter(p=>p.v>=all[0].v-30).slice(0,3);if(!replies.length)return 0
+ const gains=replies.map(({m,after})=>{
+  const list=plan({...ride(arc,m),fen:after.fen(),extra:false},side,{ms:Math.max(60,ms*.7/replies.length),deepest:5}).list,still=list.find(p=>p.plain),best=list.find(p=>p.spell!=null)
+  return still&&best&&Math.abs(best.v)<20000&&Math.abs(still.v)<20000?Math.max(0,best.v-still.v):0
+ })
+ return arc.open?Math.min(...gains):gains.reduce((n,v)=>n+v,0)/gains.length
 }
 const LIMIT=()=>typeof document==='undefined'?150:60
 // Was it a good idea to do this now, next to everything else he could have done? A coin is judged before anybody knows how it lands.
@@ -107,6 +124,10 @@ export function judge(arc,side,body,elo,all=LIMIT()){
  const me=side==='w'?1:-1,close=[mine,...r.list.filter(p=>p!==mine&&p.at&&!p.coin).slice(0,2)].filter(p=>p.at&&!p.coin),before=mine.v
  for(const p of close)p.v=sum((p.next===me?1:-1)*worth(p.at,p.next,30,Infinity,all*.4/close.length),p.base,p.next===me?0:1)
  if(!close.includes(mine))mine.v=before
+ // Whoever moves and keeps a strong spell still has it.
+ const calm=Math.max(-30000,...r.list.filter(p=>p.plain).map(p=>p.v)),burst=Math.max(-30000,...r.list.filter(p=>p.spell!=null).map(p=>p.v))
+ if(burst>calm+40&&burst<20000&&mine.m&&mine.next!==me&&Math.abs(mine.v)<20000){const used=mine.body.slots,p=mine;p.v+=Math.min(burst-calm,later({...ride(arc,p.m),fen:p.after.fen(),extra:false,hands:{...arc.hands,[side]:arc.hands[side].filter((_,i)=>!used.includes(i))}},side,all*.45))}
+ board(arc)
  for(const p of r.list)if(!close.includes(p)&&p!==mine)p.v=Math.min(p.v,Math.max(...close.filter(q=>q!==mine).map(q=>q.v),mine.v))
  const plain=r.list.filter(p=>p.plain),top=r.list.reduce((x,p)=>p.v>x.v?p:x,mine),best=top.v,weight=body.move?1:.7
  if(!body.move&&!plain.length)return {score:100,grade:mine.v>-20000||mine.v>=best?'Best':'Blunder',weight}
@@ -138,6 +159,8 @@ export function balance(arc,viewer,ms=LIMIT()){
   if(free)v=sum(v,free*me)
   for(const p of best){const w=sum((p.next===me?1:-1)*worth(p.at,p.next,30,Infinity,ms*.1),p.base,p.next===me?0:1)*me;if((w-v)*me>0)v=w}
  }
+ // It is the other one's turn: what we hold will be there when he has moved.
+ else if(known(other(side))&&hands[other(side)].length&&!mute(other(side))&&Math.abs(v)<20000){const n=later(arc,other(side),ms*.6);board(arc);v-=n*me}
  if(Math.abs(v)>20000){board(arc);return forced(v)}
  for(const c of ['w','b']){
   const bet=arc.bets?.[c]?.active;let own=cards(c)+moneyWorth(arc.coins?.[c]||0)-toll(arc,c,b);if(bet&&known(c))own+=moneyWorth(bet.stake*(bet.pays||2))*.3

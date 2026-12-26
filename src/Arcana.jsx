@@ -285,7 +285,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   if(!jump||!last)return
   const lift=calm()?0:lead,down=lift+(flat?430:TRAVEL)*(last.back?2:1)
   if(arc&&last.color===room.side&&played.length)tally(played)
-  note(l=>[...l.slice(-40),{...last,ids:played,ply}])
+  note(l=>[...l.slice(-40),{...last,ids:played,ply,man:last.promotion?'p':board.get(last.back?last.from:last.exit||last.to)?.type}])
   const own=launch.current.cards;launch.current={}
   if(played.length&&!calm()){
    const to=spot(last.from,.6)
@@ -1036,7 +1036,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  <div className="aSide aTale">{(!arc||room.ready)&&<Moves n={position.round} hot={!!(position.crack||position.edge)}/>}{(!arc||room.ready)&&<ModTag mod={position.mod}/>}<h2 aria-live="polite">{title}</h2>
  {message&&<p role="status">{message}</p>}
  {arc&&!room.ready&&<button className="primary" onClick={invite}>Copy invite link</button>}{arc&&!room.ready&&party}
- <ol>{log.slice(-6).reverse().map(m=><li key={m.ply} className={m.color}><Piece p={{type:'p',color:m.color}}/><div>{m.ids.length>0&&<b>{m.ids.map((id,i)=><i key={i} style={{color:hues[id]}}>{i>0&&' + '}{deck[id][0]}</i>)}</b>}<span>{m.say||m.late?m.say||'Too slow':m.unseen?'Moved unseen':m.hidden?'Hidden card':m.place?m.place:m.spell?m.coin?(m.coin==='heads'?'Two moves':'Turn skipped'):m.card!=null?deck[m.card][0]:names[m.color]:m.from+' → '+(m.exit||m.to)}{m.promotion?' = '+pieces[m.promotion]:''}</span></div>{(graded[m.ply]||m.grade&&(room||game).ratings)?<em className="graded" style={{color:tints[graded[m.ply]||m.grade]}}><Mark grade={graded[m.ply]||m.grade} marks={marks}/>{graded[m.ply]||m.grade}</em>:m.grade&&!(room||game).ratings&&<em>{m.grade}</em>}</li>)}</ol></div>
+ <ol>{log.slice(-6).reverse().map(m=><li key={m.ply} className={m.color}><Piece p={{type:m.man||'p',color:m.color}}/><div>{m.ids.length>0&&<b>{m.ids.map((id,i)=><i key={i} style={{color:hues[id]}}>{i>0&&' + '}{deck[id][0]}</i>)}</b>}<span>{m.say||m.late?m.say||'Too slow':m.unseen?'Moved unseen':m.hidden?'Hidden card':m.place?m.place:m.spell?m.coin?(m.coin==='heads'?'Two moves':'Turn skipped'):m.card!=null?deck[m.card][0]:names[m.color]:m.from+' → '+(m.exit||m.to)}{m.promotion?' = '+pieces[m.promotion]:''}</span></div>{(graded[m.ply]||m.grade&&(room||game).ratings)?<em className="graded" style={{color:tints[graded[m.ply]||m.grade]}}><Mark grade={graded[m.ply]||m.grade} marks={marks}/>{graded[m.ply]||m.grade}</em>:m.grade&&!(room||game).ratings&&<em>{m.grade}</em>}</li>)}</ol></div>
  </div>
  <div className={'aHand'+(phase==='wait'||end?' resting':'')}>
  <div className="aFan" key={owner}>{!end&&cards.map((c,i)=>{

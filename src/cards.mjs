@@ -36,7 +36,7 @@ export const deck=[
  ['Take a Peek','*',null,'Look at a hidden card in your enemy’s hand. You pick which one. He sees which one you looked at.'],
  ['Reincarnate','*',null,'Your last captured piece comes back as a pawn, right where it fell. Whoever stands there is captured.'],
  ['Sniper','&',null,'Your bishop shoots a piece on its diagonal without moving.'],
- ['Shrink Ray','*',null,'An enemy piece drops one rank: queen, rook, bishop, knight, pawn.'],
+ ['Shrink Ray','*',null,'The first enemy piece in a column drops one rank: queen, rook, bishop, knight, pawn.'],
  ['Decoy','*',null,'Put a fake queen on your half. It moves, but can’t capture or give check.'],
  ['Yeet','&',null,'Throw one of your pieces 2 or 3 squares, over anything.'],
  ['Time Bomb','*',null,'Stick a bomb on an enemy pawn. After 3 of his moves it blows up everything around it.'],
@@ -157,12 +157,14 @@ export function rebirth(board,s){
  return load(f.join(' '),board.walls)
 }
 // Squares an aimed spell may be cast on. A portal sees its other end from the first one.
+// The enemies who stand open: in every file the first one seen from his own side.
+const front=(board,color)=>{const men=board.board().flat().filter(p=>p&&p.color!==color),near=p=>color==='w'?Number(p.square[1]):9-p.square[1];return men.filter(p=>!men.some(q=>q.square[0]===p.square[0]&&near(q)<near(p)))}
 export function aims(board,id,ctx={},from){
  const color=board.turn()
  if(id===PORTAL){const free=aims(board,HOLE,ctx);return free.filter(s=>from?joins(board,from,s):free.some(o=>joins(board,s,o)))}
  if(id===WALL){const free=aims(board,HOLE,ctx),next=s=>[step(s,1,0),step(s,-1,0),step(s,0,1),step(s,0,-1)].filter(q=>free.includes(q));return from?next(from):free.filter(s=>next(s).length)}
  // It flies up a file from his own side and stops at the first enemy it meets, so whoever stands behind is safe.
- if(id===LIGHTNING){const men=board.board().flat().filter(p=>p&&p.color!==color),near=p=>color==='w'?Number(p.square[1]):9-p.square[1];return men.filter(p=>!men.some(q=>q.square[0]===p.square[0]&&near(q)<near(p))&&!(p.type==='k'||p.type==='q')&&!clad(ctx,p.square)).map(p=>p.square)}
+ if(id===LIGHTNING)return front(board,color).filter(p=>!(p.type==='k'||p.type==='q')&&!clad(ctx,p.square)).map(p=>p.square)
  if(id===ZOMBIE)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k'&&!board.walls?.duds?.includes(p.square)&&!ctx.zombies?.includes(p.square)&&ctx.ghost?.square!==p.square).map(p=>p.square)
  if(id===HOLE)return SQUARES.filter(s=>!solid(board,s)&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
  if(id===REBORN){
@@ -175,7 +177,7 @@ export function aims(board,id,ctx={},from){
  const duds=board.walls?.duds||[],foe=color==='w'?'b':'w'
  if(id===GHOST)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k'&&!duds.includes(p.square)&&!ctx.zombies?.includes(p.square)).map(p=>p.square)
  // A knight on the first or the last row cannot become a pawn there.
- if(id===SHRINK)return board.board().flat().filter(p=>p?.color===foe&&!'kp'.includes(p.type)&&!(p.type==='n'&&edge(p.square)&&!duds.includes(p.square))).map(p=>p.square)
+ if(id===SHRINK)return front(board,color).filter(p=>!'kp'.includes(p.type)&&!(p.type==='n'&&edge(p.square)&&!duds.includes(p.square))).map(p=>p.square)
  if(id===BOMB)return board.board().flat().filter(p=>p?.color===foe&&p.type==='p'&&!ctx.lit?.includes(p.square)).map(p=>p.square)
  if(id===DECOY)return ctx.decoys?.length?[]:SQUARES.filter(s=>!solid(board,s)&&(color==='w'?s[1]<'5':s[1]>'4')&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
  return board.board().flat().filter(p=>p&&p.type!=='k'&&p.color!==color).map(p=>p.square)

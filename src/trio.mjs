@@ -307,7 +307,8 @@ export function aims(a,side,id,from){
  if(id===HOLE)return ALL.filter(s=>!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s)))
  if(id===WALL){const free=aims(a,side,HOLE),next=s=>straight.map(([x,y])=>step(s,x,y)).filter(q=>free.includes(q));return from?next(from):free.filter(s=>next(s).length)}
  // It flies away from his own side and stops at the first enemy it meets, so whoever stands behind is safe.
- if(id===LIGHTNING){const men=Object.keys(bd).filter(s=>!kin(bd[s][0],side)),lane=s=>xy(s)[FWD[side][0]?1:0];return men.filter(s=>!men.some(q=>lane(q)===lane(s)&&depth(side,q)<depth(side,s))&&!'kq'.includes(bd[s][1])&&!c.armored.has(s))}
+ const front=()=>{const men=Object.keys(bd).filter(s=>!kin(bd[s][0],side)),lane=s=>xy(s)[FWD[side][0]?1:0];return men.filter(s=>!men.some(q=>lane(q)===lane(s)&&depth(side,q)<depth(side,s)))}
+ if(id===LIGHTNING)return front().filter(s=>!'kq'.includes(bd[s][1])&&!c.armored.has(s))
  if(id===ZOMBIE)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!c.walls.duds.has(s)&&!c.dead.has(s)&&!(a.ghosts||[]).some(g=>g.square===s))
  if(id===PORTAL){const open=aims(a,side,HOLE),joins=(x,y)=>between(x,y)?.every(s=>!bd[s]);return open.filter(s=>from?joins(from,s):open.some(o=>joins(s,o)))}
  if(id===REBORN){
@@ -318,7 +319,7 @@ export function aims(a,side,id,from){
  }
  if(id===ARMOR)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!(a.armor||[]).some(v=>v.square===s))
  if(id===GHOST)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!c.walls.duds.has(s)&&!c.dead.has(s))
- if(id===SHRINK)return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&!'kp'.includes(bd[s][1])&&(bd[s][1]!=='n'||c.walls.duds.has(s)||depth(bd[s][0],s)>1&&!made(bd[s][0],s)))
+ if(id===SHRINK)return front().filter(s=>!'kp'.includes(bd[s][1])&&(bd[s][1]!=='n'||c.walls.duds.has(s)||depth(bd[s][0],s)>1&&!made(bd[s][0],s)))
  if(id===BOMB)return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&bd[s][1]==='p'&&!(a.bombs||[]).some(b=>b.square===s&&!b.potato&&!b.hidden))
  if(id===DECOY)return mineFakes(a,side).length?[]:ALL.filter(s=>depth(side,s)<5&&!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s)))
  return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&bd[s][1]!=='k'&&!(a.ice||[]).some(v=>v.square===s))
