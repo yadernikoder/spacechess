@@ -12,6 +12,11 @@ const tick=k=>seen[k]=(seen[k]||0)+1
  assert.equal(go('4k3/8/8/8/R7/8/8/4K3 w - - 0 1','a4'),'a6,b6,c6,d6,e6,f6,g6,h6');assert.equal(go('4k3/8/3p4/8/R7/8/8/4K3 w - - 0 1','a4'),'a6,b6,c6,d6');assert.equal(go('4k3/8/8/8/8/6N1/8/4K3 w - - 0 1','g3'),'')
  assert.equal(go('4k3/8/8/6N1/8/8/6N1/4K3 w - - 0 1','g2'),'a7');assert.equal(go('4k3/8/8/8/R7/8/8/4K2 w - - 0 1','a4').length>0,true)
 }
+{// Lightning reaches the man in front of the king. That is check, and the turn is over.
+ const s={arc:initial(false),moves:[]},a=s.arc;a.fen='4k3/8/4n3/8/8/8/8/K3R3 w - - 0 1';a.hands={w:[C.LIGHTNING],b:[]}
+ assert.equal(playArc(s,'w',{use:0,square:'e6'}),undefined);const b=C.load(a.fen);assert.equal(b.turn(),'b');assert(b.inCheck());assert(!s.end);assert.equal(s.moves.length%2,1);assert.equal(playArc(s,'b',{slots:[],move:{from:'e8',to:'d8'}}),undefined)
+ const q={arc:initial(false),moves:[]};q.arc.fen='6k1/5ppp/8/8/8/8/8/K3R3 w - - 0 1'.replace('6k1','4n1k1');q.arc.hands={w:[C.LIGHTNING],b:[]};assert.equal(playArc(q,'w',{use:0,square:'e8'}),undefined);assert.equal(C.load(q.arc.fen).turn(),'w','no check, still his move')
+}
 for(let g=0;g<N;g++){
  const s={arc:initial(true,g%2===0,g%5===0),moves:[]},a=s.arc;a.coins={w:300,b:300}
  if(g%3===0)a.mod={n:1,id:g/3%3|0};let still=0

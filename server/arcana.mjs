@@ -487,12 +487,17 @@ function handOver(s,side,next){
  if(s.end)delete a.market
 }
 const LOST='Something moved'
+// A blind player's try that was fine as far as he could see, whatever else is going on at the table.
+function looksRight(a,side,{slots,move}){
+ if(slots?.length)return true
+ const b=load(glimpse(a,side),Object.assign((a.holes||[]).map(h=>h.square),{duds:(a.prior?.decoys||[]).map(d=>d.square)}));return typeof move?.from==='string'&&b.get(move.from)?.color===side&&b._moves({legal:false,square:move.from}).some(m=>'abcdefgh'[m.to&15]+(8-(m.to>>4))===move.to)
+}
 export function playArc(s,side,body){
  tidy(s.arc)
  const a=s.arc,was=actor(a)+s.moves.length,rules=a.rule
  let error=act(s,side,body)
  // What he tried cannot be done any more, and now he sees why.
- if(error&&dim(a,side)&&(error===LOST||body.use!=null)){a.clear={side,n:(a.stare=(a.stare||0)+1)};error=undefined}
+ if(error&&dim(a,side)&&(error===LOST||error==='Invalid move'&&looksRight(a,side,body)||body.use!=null)){a.clear={side,n:(a.stare=(a.stare||0)+1)};error=undefined}
  if(error)return error
  a.rev=(a.rev||0)+1
  expose(a)
@@ -662,7 +667,15 @@ function act(s,side,body){
    const q=body.square,p=board.get(q),decoy=a.decoys?.some(d=>d.square===q)
    a.fen=edit(board,b=>b.remove(q)).fen();Object.assign(a.cast,{square:q,was:p})
    if(decoy)a.decoys=a.decoys.filter(d=>d.square!==q);else swept(a,[{square:q,piece:p}])
-   a.bombs=(a.bombs||[]).filter(b=>b.square!==q||b.ground);finish(s,at(a))
+   a.bombs=(a.bombs||[]).filter(b=>b.square!==q||b.ground)
+   // Whoever stood in front of the king may be struck too. That is a check, and it ends the turn, so the king can answer it.
+   const open=at(a),king=open.board().flat().find(v=>v?.type==='k'&&v.color!==side)
+   if(!open.isAttacked(king.square,side))finish(s,open)
+   else{
+    deed(a,side,'check');deed(a,side,'twice')
+    if(a.mod?.id===CHECKS){bonus(a,side);bonus(a,side);a.boon={n:(a.boon?.n||0)+1,side,cards:2}}
+    a.history=[...a.history,{fen:a.fen,decoys:structuredClone(a.decoys),zombies:structuredClone(a.zombies)}].slice(-16);a.last=null;s.moves.push('--');handOver(s,side,passed(open));return
+   }
   }
   if(id===WALL){a.holes=[...(a.holes||[]),...body.squares.map(square=>({square,side,left:3,wall:true}))];Object.assign(a.cast,{square:body.squares[0],squares:[...body.squares]});finish(s,at(a))}
   if(id===ZOMBIE){a.zombies=[...(a.zombies||[]),{square:body.square,side}];a.cast.square=body.square;finish(s,at(a))}
@@ -712,6 +725,8 @@ function act(s,side,body){
     handOver(s,side,passed(board))
    }
   }
+  // The card may have been the last thing he could still do.
+  if(!s.end&&turnOf(a)===side)finish(s,at(a))
   return
  }
  const {slot,move}=body

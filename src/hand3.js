@@ -14,6 +14,8 @@ const X=[1,0,0],Y=[0,1,0],Z=[0,0,1]
 let model=null,gl,program,state='idle'
 const waiting=new Set()
 export const real=()=>state==='ready'
+// Still on its way. Nobody sees the drawn one in the meantime.
+export const coming=()=>state==='idle'||state==='busy'
 export const whenReal=f=>{load();if(real()){f();return ()=>{}}waiting.add(f);return ()=>waiting.delete(f)}
 // Every joint of a pose: 16 transforms, the first is the hand itself.
 export function bones(p){
@@ -78,3 +80,4 @@ export function draw3(g,p,skin,W,H,ox,oy,turned){
  gl.drawElements(gl.TRIANGLES,t,gl.UNSIGNED_SHORT,0);g.drawImage(canvas,0,0,W,H)
  return all
 }
+load()

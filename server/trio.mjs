@@ -461,6 +461,12 @@ function cast(a,side,body,held,hand,acted){
   const p=a.board[square],decoy=(a.decoys||[]).some(d=>d.square===square);a.board={...a.board};delete a.board[square];Object.assign(a.cast,{square,was:p});a.home=a.home.filter(s=>s!==square)
   if(decoy)a.decoys=a.decoys.filter(d=>d.square!==square);else perish(a,square,p)
   a.bombs=(a.bombs||[]).filter(b=>b.ground||b.square!==square)
+  // Whoever stood in front of a king may be struck too. That is a check, and it ends the turn, so the king can answer it.
+  const was={...a.board,[square]:p},open=bd=>a.alive.some(f=>{const k=!kin(f,side)&&kingOf(bd,f);return k&&attacked(bd,table(a,side).walls,k,[side])})
+  if(open(a.board)&&!open(was)){
+   deed(a,side,'check');deed(a,side,'twice');if(a.mod?.id===CHECKS){draw(a,side);draw(a,side);a.boon={n:++a.n,side,cards:2}}
+   a.last=null;pass(a,side);return
+  }
  }
  if(id===SHRINK){
   const p=a.board[square],decoy=(a.decoys||[]).some(d=>d.square===square),less={q:'r',r:'b',b:'n',n:'p'}[p[1]];a.board={...a.board,[square]:p[0]+less}

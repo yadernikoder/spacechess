@@ -291,7 +291,7 @@ export function aims(a,side,id,from){
  const bd=a.board,c=table(a,side)
  if(id===HOLE)return ALL.filter(s=>!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s)))
  if(id===WALL){const free=aims(a,side,HOLE),next=s=>straight.map(([x,y])=>step(s,x,y)).filter(q=>free.includes(q));return from?next(from):free.filter(s=>next(s).length)}
- if(id===LIGHTNING)return Object.keys(bd).filter(s=>{if(kin(bd[s][0],side)||'kq'.includes(bd[s][1])||c.armored.has(s))return false;const next={...bd};delete next[s];return !c.foes.some(f=>{const k=kingOf(next,f);return k&&attacked(next,c.walls,k,[side])})})
+ if(id===LIGHTNING)return Object.keys(bd).filter(s=>!kin(bd[s][0],side)&&!'kq'.includes(bd[s][1])&&!c.armored.has(s))
  if(id===ZOMBIE)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!c.walls.duds.has(s)&&!c.dead.has(s)&&!(a.ghosts||[]).some(g=>g.square===s))
  if(id===PORTAL){const open=aims(a,side,HOLE),joins=(x,y)=>between(x,y)?.every(s=>!bd[s]);return open.filter(s=>from?joins(from,s):open.some(o=>joins(s,o)))}
  if(id===REBORN){

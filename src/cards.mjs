@@ -146,7 +146,7 @@ export function aims(board,id,ctx={},from){
  const color=board.turn()
  if(id===PORTAL){const free=aims(board,HOLE,ctx);return free.filter(s=>from?joins(board,from,s):free.some(o=>joins(board,s,o)))}
  if(id===WALL){const free=aims(board,HOLE,ctx),next=s=>[step(s,1,0),step(s,-1,0),step(s,0,1),step(s,0,-1)].filter(q=>free.includes(q));return from?next(from):free.filter(s=>next(s).length)}
- if(id===LIGHTNING)return board.board().flat().filter(p=>p&&p.color!==color&&!(p.type==='k'||p.type==='q')&&!clad(ctx,p.square)&&!exposed(edit(board,b=>b.remove(p.square)))).map(p=>p.square)
+ if(id===LIGHTNING)return board.board().flat().filter(p=>p&&p.color!==color&&!(p.type==='k'||p.type==='q')&&!clad(ctx,p.square)).map(p=>p.square)
  if(id===ZOMBIE)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k'&&!board.walls?.duds?.includes(p.square)&&!ctx.zombies?.includes(p.square)&&ctx.ghost?.square!==p.square).map(p=>p.square)
  if(id===HOLE)return SQUARES.filter(s=>!solid(board,s)&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
  if(id===REBORN){

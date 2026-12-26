@@ -1,5 +1,5 @@
 import {lite,sharp} from './lite'
-import {blend3,draw3,real,spot as spot3,whenReal} from './hand3'
+import {blend3,coming,draw3,real,spot as spot3,whenReal} from './hand3'
 import {useLayoutEffect,useRef} from 'react'
 import {calm} from './spells'
 import {GLOVES} from './looks'
@@ -209,7 +209,7 @@ export default function Hands({api,skins}){
     // The picture is made again only when the fingers have moved. Carrying the hand around costs nothing.
     const n=lite()?7:24,step=a.pose===b.pose?0:Math.round(k*n)/n,key=[a.pose,b.pose,step,a.prop,skin].join()
     if(key!==s.drawn){s.drawn=key;paint3(s.g,blend3(P,Q,step),a.prop,skin,s.turned)}
-   }else paint(s.g,shape,a.prop,skin)
+   }else if(coming())s.g.clearRect(0,0,W,H);else paint(s.g,shape,a.prop,skin)
    s.el.style.visibility='visible'
    s.el.style.transform=`translate(${spot.x-(gx*c-gy*n)}px,${spot.y-(gx*n+gy*c)}px) rotate(${turn}rad) scale(${size*(turning&&!three?Math.max(.08,Math.abs(Math.cos(k*Math.PI))):1)},${size}) translate(${-OX}px,${-OY}px)`
    return true
@@ -232,6 +232,6 @@ export default function Hands({api,skins}){
 // A small picture of a gesture, for buttons.
 export function Glove({name,turn=0,skin}){
  const ref=useRef()
- useLayoutEffect(()=>{const g=ref.current.getContext('2d'),show=()=>real()?paint3(g,deep[name],null,skin,Math.abs(turn)>100):paint(g,poses[name],null,skin);if(!real())show();return whenReal(show)},[name,skin])
+ useLayoutEffect(()=>{const g=ref.current.getContext('2d'),show=()=>real()?paint3(g,deep[name],null,skin,Math.abs(turn)>100):paint(g,poses[name],null,skin);if(!real()&&!coming())show();const off=whenReal(show);const late=setTimeout(()=>{if(!real())show()},4000);return ()=>{off();clearTimeout(late)}},[name,skin])
  return <span className="glove"><canvas ref={ref} width={W} height={H} style={{'--turn':turn+'deg'}}/></span>
 }
