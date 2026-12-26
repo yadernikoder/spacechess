@@ -121,7 +121,7 @@ function Player({visit,name,color,ms,active,pic,mood,feel,emotes,cool,blind,hush
  <div className="aName">{visit?<button className="aWho" translate="no" onClick={visit}>{name}</button>:<strong>{name}</strong>}{coins!=null&&<Money n={coins}/>}{rule&&<RuleTag rule={rule}/>}{twice>0&&<span className="aTwice" aria-label={twice+' moves left'}>{Array.from({length:twice},(_,i)=><i key={i}/>)}</span>}{hush>0&&<span className="aHush" aria-label={'Clock hidden for '+hush+' moves'}>⏳ {hush}</span>}<Lost men={lost} color={color}/></div>
  {blind?<span className="veil" aria-label="Clock hidden">?:??</span>:<span className={ms!=null&&ms<=10000?'low':''}>{format(ms)}</span>}{children}</div>
 }
-export default function Arcana({profileOf,room,busy,message,send,invite,clocks,audio,toggleAudio,peek,emote}){
+export default function Arcana({party,profileOf,room,busy,message,send,invite,clocks,audio,toggleAudio,peek,emote}){
  const arc=room?.arc,plank=useWear().board,[guest,meet]=useState(null),[mixer,mix]=useState(false),visiting=c=>profileOf&&room?.players?.[c]?()=>meet(c):undefined
  const [game,set]=useState(()=>{
   if(arc)return null
@@ -971,7 +971,7 @@ export default function Arcana({profileOf,room,busy,message,send,invite,clocks,a
  </div>
  <div className="aSide aTale"><h2 aria-live="polite">{title}</h2>
  {message&&<p role="status">{message}</p>}
- {arc&&!room.ready&&<button className="primary" onClick={invite}>Copy invite link</button>}
+ {arc&&!room.ready&&<button className="primary" onClick={invite}>Copy invite link</button>}{arc&&!room.ready&&party}
  <ol>{log.slice(-6).reverse().map(m=><li key={m.ply} className={m.color}><Piece p={{type:'p',color:m.color}}/><div>{m.ids.length>0&&<b>{m.ids.map((id,i)=><i key={i} style={{color:hues[id]}}>{i>0&&' + '}{deck[id][0]}</i>)}</b>}<span>{m.say||m.late?m.say||'Too slow':m.unseen?'Moved unseen':m.hidden?'Hidden card':m.place?m.place:m.spell?m.coin?(m.coin==='heads'?'Two moves':'Turn skipped'):m.card!=null?deck[m.card][0]:names[m.color]:m.from+' → '+(m.exit||m.to)}{m.promotion?' = '+pieces[m.promotion]:''}</span></div>{graded[m.ply]?<em className="graded" style={{color:tints[graded[m.ply]]}}><Mark grade={graded[m.ply]} marks={marks}/>{graded[m.ply]}</em>:m.grade&&!(room||game).ratings&&<em>{m.grade}</em>}</li>)}</ol></div>
  </div>
  <div className={'aHand'+(phase==='wait'||end?' resting':'')}>

@@ -9,6 +9,7 @@ import {lang,setLang} from './lang'
 import {keepOwn,keepWear} from './looks'
 import {Package} from 'lucide-react'
 import Guard from './Guard'
+import Social,{Calls,Doors,Party,useSocial} from './Social'
 import {DrawButton,DrawOffer,Rematch,Speed,lastSeat,leaveSeat,useCall,useSeat} from './comfort'
 import Arcana from './Arcana'
 import Stats from './Stats'
@@ -192,6 +193,12 @@ export default function Game({account,elo,username,signOut,send,trio}){
  const [hot,heat]=state(false)
  effect(()=>{if(Math.floor((room.emote||0)%1e5/1000)!==5)return;heat(true);const t=setTimeout(()=>heat(false),6000);return()=>clearTimeout(t)},[room.emote])
  const over=!!room.end||gameOver
+ const social=useSocial(send,!!three||online&&ready&&!over),[corner,turnTo]=state(''),caller=useRef(null),party=code=><Party social={social} send={send} code={code}/>
+ const ring=(who,code)=>send({action:'call',who,code}).then(r=>{if(r.error)toastMsg(r.error)}).catch(()=>{})
+ // One click: a lobby like the last one, and the friend is on his way.
+ effect(()=>{if(caller.current&&room.code&&!ready){ring(caller.current,room.code);caller.current=null}},[room.code])
+ function inviteFriend(f){turnTo('');let last={arcana:true};try{last={...last,...JSON.parse(localStorage.getItem('spacechess.host'))}}catch{};if(last.trio)host3(last,f.user);else{caller.current=f.user;request('create',last)}}
+ const answer=code=>code[0]==='T'?open3({code}):request('join',{},code)
  effect(()=>{if(online&&over){let t=setInterval(()=>{if(!document.hidden&&!pending.current)request('poll',{},current.current.next||undefined)},1800);return()=>clearInterval(t)}},[room,cursor,over])
  effect(()=>{if(room.next)request('poll',{},room.next)},[room.next])
  useCall(online&&ready&&!over&&!room.arc&&live.turn()===side);useSeat(account,room.code,online&&ready&&!over)
@@ -324,14 +331,16 @@ export default function Game({account,elo,username,signOut,send,trio}){
  const flipSound=()=>{localStorage.sound=audio?'off':'on';if(!audio)clip('move','board');else{stopClip();stopClip('board');stopClip('blast')}mute(!audio)}
  // Three players have a table and a server of their own.
  function open3(t){show('');history.replaceState(null,'',location.pathname+'#'+t.code);enter(t)}
- async function host3(settings){block(true);try{const start=await trio({action:'create',seconds:settings.seconds,profile});if(start.error)toastMsg(start.error);else open3({code:start.code,start})}catch{toastMsg('Connection failed. Try again.')}finally{block(false)}}
- if(three)return <Guard key={three.code}><Trio {...three} who={account} again={code=>open3({code})} send={trio} profile={profile} audio={audio} toggleAudio={flipSound} leave={()=>{history.replaceState(null,'',location.pathname);location.reload()}}/></Guard>
- if(room.arc)return <Guard key={room.code}><Arcana room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={what=>{send({action:'emote',code:room.code,...what}).catch(()=>{})}} invite={()=>copy(true)} profileOf={side=>send({action:'card',code:room.code,side})} clocks={time?{w:left('w'),b:left('b')}:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/></Guard>
+ async function host3(settings,guest){block(true);try{const start=await trio({action:'create',seconds:settings.seconds,profile});if(start.error)toastMsg(start.error);else{if(guest)ring(guest,start.code);open3({code:start.code,start})}}catch{toastMsg('Connection failed. Try again.')}finally{block(false)}}
+ if(three)return <Guard key={three.code}><Trio {...three} party={party(three.code)} who={account} again={code=>open3({code})} send={trio} profile={profile} audio={audio} toggleAudio={flipSound} leave={()=>{history.replaceState(null,'',location.pathname);location.reload()}}/></Guard>
+ if(room.arc)return <Guard key={room.code}><Arcana room={room} busy={busy||expired} message={offline?'Reconnecting…':msg} send={request} peek={peek} emote={what=>{send({action:'emote',code:room.code,...what}).catch(()=>{})}} invite={()=>copy(true)} party={!ready&&party(room.code)} profileOf={side=>send({action:'card',code:room.code,side})} clocks={time?{w:left('w'),b:left('b')}:null} audio={audio} toggleAudio={()=>{localStorage.sound=audio?'off':'on';if(audio){stopClip();stopClip('board')}mute(!audio)}}/></Guard>
  return <><Background/><Aurora/><div className="stars">{Array.from({length:24},(_,i)=><i key={i} style={{left:(i*71%100)+'%',top:(i*47%100)+'%',animationDelay:-i*.6+'s'}}/>)}</div>
  <header><div className="brand"><MoonStar size={32} fill="#cbb2ff"/>SpaceChess</div><button title="Sound" aria-pressed={audio} onClick={flipSound}>{audio?<Volume2/>:<VolumeX/>}</button><button title="Card stats" onClick={()=>show('stats')}><ChartColumn/></button><button title="Settings" onClick={()=>openHub('style')}><Settings/></button></header>
  {lastGame&&!online&&<button className="primary comeBack" onClick={()=>/^[A-F0-9]{8}$/.test(lastGame)?request('poll',{},lastGame):open3({code:lastGame})}><Swords/>Back to your game</button>}
  {online&&!over&&room.draw&&room.draw!==side&&<DrawOffer name={pair[room.draw]?.name} busy={busy} answer={yes=>request('draw',{yes})}/>}
- {!online&&<div className="setup"><button onClick={()=>openHub('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>{setShelf('board');show('locker')}}><Package/>Locker</button></div>}
+ {!online&&<div className="setup"><button onClick={()=>openHub('profile')}><Face pic={profile.pic}/>{profile.name}</button><button onClick={()=>{setShelf('board');show('locker')}}><Package/>Locker</button><Doors social={social} open={turnTo}/></div>}
+ {!online&&<Calls social={social} send={send} join={answer}/>}
+ {corner&&<Social key={corner} tab={corner} open={turnTo} social={social} send={send} invite={inviteFriend}/>}
  <main className={(withBar?'':'plain')+(online?'':' lounge')}><section>{online&&player(!black)}
  <div className="wrap">{withBar&&<Evaluation chess={chess} black={black}/>}
  {boardTiles}
@@ -339,7 +348,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  {analyze&&scene?.grade&&previous&&cursor===null&&!result&&<Reaction key={scene.id} move={previous} black={black} scene={scene} marks={marks}/>}
  {burst&&<KingBurst square={burst.square} color={burst.color} black={black}/>}</div>{online&&player(black)}</section>
  <aside><article className="lobby"><Castle/><div className="intro"><small><Swords size={16}/> {online?'NORMAL LOBBY':'MULTIPLAYER'}</small><h1>{online?'Lobby '+room.code:'Play with friends'}</h1></div>
- {online?<><button className="primary" onClick={()=>copy(true)}><Link2/>Copy invite link</button><button onClick={()=>copy(false)}><Copy/>Copy code</button></>:<><button className="primary" onClick={()=>show('create')} disabled={busy}><Plus/>Create lobby</button><button onClick={()=>show('join')}><Users/>Join lobby</button></>}</article>
+ {online?<><button className="primary" onClick={()=>copy(true)}><Link2/>Copy invite link</button><button onClick={()=>copy(false)}><Copy/>Copy code</button>{!ready&&party(room.code)}</>:<><button className="primary" onClick={()=>show('create')} disabled={busy}><Plus/>Create lobby</button><button onClick={()=>show('join')}><Users/>Join lobby</button></>}</article>
  {online&&<article className="history"><h2><History/>Move history<button title="Move ratings" onClick={()=>show('ratings')}><Info/></button></h2>
  <div ref={log} className="log">{!n?<div className="blank"><Swords size={37}/><b>{online&&!ready?'Waiting for a friend':'No moves yet'}</b><span>{online&&!ready?'Share your invite link to start.':'White makes the first move.'}</span></div>:Array.from({length:Math.ceil(n/2)},(_,i)=><div className="row" key={i}>{i+1}.{[2*i,2*i+1].map(j=>{let g=grades[j]?.grade;return moves[j]&&<button key={j} title={grades[j]?.detail} className={j===pos-1?'current':''} onClick={()=>visit(j+1)}>{moves[j]} {withRatings&&<small className="rated" style={{color:colors[g]}}>{g&&<Mark grade={g} marks={marks}/> } {grades[j]?.missed?'Missed Chance · '+grades[j].missed:g||'…'}</small>}{withRatings&&grades[j]?.extra?.filter(v=>v!=='Best'||['Bad','Terrible','Slight Inaccuracy','Blunder','Worst'].includes(g)).map(v=><small key={v} style={{color:colors[v]}}>{v==='Best'&&<Mark grade={v} marks={marks}/>}{v}</small>)}</button>})}</div>)}</div>
  <nav>{[ChevronsLeft,ChevronLeft,ChevronRight,ChevronsRight].map((I,i)=><button key={i} title={['Start','Previous','Next','Latest'][i]} disabled={i<2?!pos:pos===n} onClick={()=>visit([0,pos-1,pos+1,n][i])}><I/></button>)}</nav></article>}
@@ -358,7 +367,7 @@ export default function Game({account,elo,username,signOut,send,trio}){
  {modal==='locker'&&<Locker start={shelf} close={()=>show('')} bank={bank}/>}
  {modal&&modal!=='stats'&&modal!=='locker'&&<div className="overlay" onClick={()=>show('')}><article onClick={e=>e.stopPropagation()}><button title="Close" className="close" onClick={()=>show('')}><X/></button>
  <h2>{{cinema:'Cutscene theater',ratings:'Move ratings',join:'Join lobby',promotion:'Promote pawn',resign:'Resign game?',leave:'Leave lobby?',create:'Create lobby'}[modal]}</h2>
- {modal==='create'?<Lobby local={startBot} seconds={seconds} busy={busy} error={msg} create={settings=>settings.trio?host3(settings):request('create',settings)}/>:
+ {modal==='create'?<Lobby local={startBot} seconds={seconds} busy={busy} error={msg} create={settings=>{try{localStorage.setItem('spacechess.host',JSON.stringify(settings))}catch{};return settings.trio?host3(settings):request('create',settings)}}/>:
  modal==='join'?<form onSubmit={e=>{e.preventDefault();const id=code.trim().split(/#|[?&]lobby=/).at(-1).toUpperCase();if(/^T[A-F0-9]{7}$/.test(id))open3({code:id});else request('join',{},id)}}><p>Enter a lobby code or invite link.</p><input autoFocus placeholder="Lobby code" value={code} onChange={e=>input(e.target.value)}/><button className="primary" disabled={busy||!code.trim()}>Join lobby</button></form>:
  modal==='ratings'?<><p>Enable move ratings in Create lobby to see feedback after each move. Stockfish 19 Lite compares all legal moves in a short search. The deeper evaluation bar can disagree. Positive bar scores favor White. A missed mate or a dropped piece takes priority over Worst. Hover over a move for its engine rank.</p><a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener" style={{color:'#cbb2ff'}}>Stockfish source · GPL v3</a>{Object.keys(colors).map((g,i)=><p key={g}><b style={{color:colors[g]}}><Mark grade={g} marks={marks}/> {g}</b> · {guide[g][2]}</p>)}</>:
  modal==='cinema'?<><button onClick={()=>finale('b')}>RESIGNATION</button><button onClick={()=>finale(null)}>STALEMATE</button>{[['MISSED CHANCE!','k','Missed Chance'],['THAT HURT.','p','Terrible'],['WHAT A MOVE!','p','Great'],['SAC THE BISHOP!','b','Brilliant'],['SAC THE ROOK!','r','Brilliant'],['SAC THE QUEEN!','q','Brilliant'],['SAC THE KNIGHT!','n','Brilliant'],['OH NO. MY PIECE!','b','Blunder'],['WONDERFUL!','q','Wonderful'],['DOUBLE TROUBLE!','n','Fork'],['WORST MOVE!','p','Worst'],['CHECKMATE!','k','Checkmate']].map(([text,type,tag])=><button key={text} onClick={()=>cine(text,{type,color:'w'},colors[tag]||'#ffdb89',tag+' '+(marks[tag]||''))}>{text}</button>)}</>:modal==='promotion'?<nav>{['q','r','b','n'].map(t=><button key={t} title={names[t]} onClick={()=>move(promotion.from,promotion.to,t)}><Piece p={{type:t,color:turn}}/></button>)}</nav>:

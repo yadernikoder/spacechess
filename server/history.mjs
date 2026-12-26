@@ -6,7 +6,7 @@ export function film(s){
  const a=s.arc,f=s.film??={at:[0,0],n:[[START,'','','','']]},moves=s.moves.length,cast=a.cast?.n||0
  const moved=moves>f.at[0]&&a.last&&s.moves.at(-1)!=='--',spell=cast>f.at[1]&&a.cast.id>=0
  const place=a.fen.split(' ')[0]
- if(f.n.length<600&&(moved||spell||place!==f.n.at(-1)[0]))f.n.push([place,moved?a.last.from+(a.last.exit||a.last.to):'',moved?(a.last.ids||[]).join():'',spell?a.cast.id:'',moved?a.last.color:spell?a.cast.color:''])
+ if(f.n.length<600&&(moved||spell||place!==f.n.at(-1)[0]))f.n.push([place,moved?a.last.from+(a.last.exit||a.last.to):'',moved?(a.last.ids||[]).join():'',spell?a.cast.id:'',moved?a.last.color:spell?a.cast.color:'',...(spell&&a.cast.with?.length?[a.cast.with.length]:[])])
  f.at=[moves,cast]
 }
 export function record(db,s,code,rev,delta,score){

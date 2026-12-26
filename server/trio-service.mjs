@@ -4,9 +4,16 @@ import {act,shop} from './trio-bot.mjs'
 import {SIDES,plain} from '../src/trio.mjs'
 import {COIN,TOSS} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
+import {reward} from './social.mjs'
 const enc=new TextEncoder()
 const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(text))),n=>n.toString(16).padStart(2,'0')).join('')
 const fail=(error,status=400)=>Response.json({error},{status}),error=text=>Response.json({error:text})
+// What he has done in this game, for the quests.
+function note(s,side,[moved,cast]){
+ const a=s.a,l=a.last,c=a.cast,d=(s.deeds??={})[side]??={card:0,combo:0,eat:0,queen:0}
+ if(l&&l.n!==moved&&l.color===side){const k=l.ids?.length||0;d.card+=k;if(k>1)d.combo++;if(l.defender&&l.defender[0]!==side){d.eat++;if(l.defender[1]==='q')d.queen++}d.man=(a.board[l.exit||l.to]||'')[1]}
+ if(c&&c.n!==cast&&c.color===side&&c.id>=0){d.card+=1+(c.with?.length||0);if(c.with?.length)d.combo++}
+}
 export async function serve(db,req){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return fail('JSON POST required')
  if(Number(req.headers.get('content-length'))>36000)return fail('Request too large',413)
@@ -98,7 +105,8 @@ export async function serve(db,req){
     // Shopping, rerolling and Nope! may come at any time. Everything else belongs to the turn it was meant for.
     const loose=body.late||body.reroll||body.place!=null||body.market!=null
     if(!loose&&body.ply!==a.ply)return error('Game changed. Try again.')
-    const problem=play(a,side,body);if(problem)return error(problem)
+    const was=[a.last?.n,a.cast?.n],problem=play(a,side,body);if(problem)return error(problem)
+    note(s,side,was)
    }
    spend(c,ply);if(body.use!=null&&a.cast?.id===COIN&&action==='move'){if(t?.start)t.start+=TOSS;if(a.due)a.due+=TOSS}
    changed=true
@@ -129,6 +137,7 @@ export async function serve(db,req){
   const r=await sql('update games set state=?,rev=rev+1 where code=? and rev=?',JSON.stringify(s),code,row.rev).run()
   if(!r.meta.changes)return error('Game changed. Try again.')
   for(const c in prize)if(prize[c])await sql('insert into lockers(player,brooks) values(?,?) on conflict(player) do update set brooks=lockers.brooks+excluded.brooks',s.ids[c],prize[c]).run()
+  if(a?.end&&!over)for(const c of SIDES)if(s.ids[c]&&s.ids[c]!=='bot'){const {man,...d}=s.deeds?.[c]||{},won=a.end.winner===c,long=a.ply>=10;await reward(db,s.ids[c],{...d,play:+long,win:+(won&&long),pawn:+(won&&long&&man==='p'&&a.last?.color===c&&a.last.defender?.[1]==='k'),rich:+((a.coins?.[c]||0)>=100)})}
  }
  const others={gaze:{},mood:{},aim:{}}
  if(a&&!a.end){

@@ -1,6 +1,7 @@
 import {handleGame} from './game.mjs'
 import {handleLocker} from './locker.mjs'
 import {handleHistory} from './history.mjs'
+import {handleSocial} from './social.mjs'
 const enc=new TextEncoder()
 // Whoever keeps coming back stays logged in.
 const STAY=90*86400000
@@ -63,6 +64,7 @@ export async function serve(db,req,ip){
  if(action==='me'){await sql('update sessions set expires=? where digest=?',now+STAY,digest).run();return Response.json(await info(person.id,person.display_name))}
  if(['locker','open','wear'].includes(action))return handleLocker(db,person.id,body)
  if(['history','replay','card','edit'].includes(action))return handleHistory(db,person.id,body)
+ if(['home','claim','leaders','befriend','unfriend','hangup','call'].includes(action))return handleSocial(db,person.id,body)
  if(!['move','poll','join','resign','create','peek','emote','draw','rematch'].includes(action))return fail('Invalid action')
  return handleGame(db,person.id,body)
 }

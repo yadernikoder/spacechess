@@ -3,6 +3,7 @@ import {initial,publicArc,playArc,expire,actor} from './arcana.mjs'
 import {COIN,TOSS,GAVEL} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
 import {film,record} from './history.mjs'
+import {deeds,reward} from './social.mjs'
 export async function handleGame(db,id,body){
  const {action,code,ply,move,cheats,casual,profile,seconds}=body
  const error=(error)=>Response.json({error})
@@ -125,6 +126,7 @@ export async function handleGame(db,id,body){
  const over=open&&(s.arc?s.end:delta!==undefined)&&s.ids?.w&&s.ids.b&&s.ids.w!==s.ids.b
  const r=(await db.batch([...['w','b'].filter(c=>prize?.[c]).map(bank),...(delta===undefined?[]:[adjust(s.ids.w,delta),adjust(s.ids.b,-delta)]),...(over?[record(db,s,code,row.rev,delta,actual)]:[]),update])).at(-1)
  if(!r.meta.changes)return error('Game changed. Try again.')
+ if(over)for(const c of ['w','b'])await reward(db,s.ids[c],deeds(s,c))
  }
  const gaze=s.arc&&!s.end?await db.prepare('select attempts from limits where bucket=? and expires>?').bind(gazeKey(side==='w'?'b':'w'),now).first('attempts')??-1:undefined
  const emote=s.arc?await db.prepare('select attempts from limits where bucket=? and expires>?').bind('emote:'+code+':'+(side==='w'?'b':'w'),now).first('attempts')??0:undefined
