@@ -6,6 +6,7 @@ const locate=(sq,black)=>{
 }
 export function Mark({grade,marks}){
  if(grade==='Best')return <span className="bestStar">★</span>
+ if(grade==='Forced')return <svg className="arrowMark" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H12V3.500L22.500 12L12 20.500V15H2Z" fill="currentColor"/></svg>
  return grade==='Brilliant'?<img className="brilliantMark" alt="!!" src="./brilliant.png"/>:marks[grade]
 }
 export function Trail({move,black}){

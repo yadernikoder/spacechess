@@ -6,7 +6,7 @@ import {Mark} from './motion'
 import {calm} from './spells'
 import {shoutOut,hushVoice} from './sfx'
 // What Cardsman calls things, next to the names of the classic game.
-const ranks={Excellent:['#a9efad','✓✓'],Inaccuracy:['#ffe790','?!'],Mistake:['#ffb063','?'],Tricky:['#e6a5ff','!?'],Miss:['#ff9a8a','✗'],Forced:['#b9b3d6','□']}
+const ranks={Excellent:['#a9efad','✓✓'],Inaccuracy:['#ffe790','?!'],Mistake:['#ffb063','?'],Tricky:['#e6a5ff','!?'],Miss:['#ff9a8a','✗'],Forced:['#b9b3d6','→']}
 export const tints=Object.fromEntries(Object.entries({...guide,...ranks}).map(([k,v])=>[k,v[0]]))
 export const marks=Object.fromEntries(Object.entries({...guide,...ranks}).map(([k,v])=>[k,v[1]]))
 const names={r:'ROOK',q:'QUEEN',n:'KNIGHT',b:'BISHOP',k:'KING',p:'PAWN'}
