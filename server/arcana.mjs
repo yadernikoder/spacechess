@@ -3,7 +3,7 @@ import {balance,judge,TOP} from '../src/plan.mjs'
 import {accuracy,book,cardWorth,deals,mark} from '../src/cardsman.mjs'
 import {ROT} from '../src/cards.mjs'
 import {rounds as snake,lay as spread,take as draftCard,hurry} from '../src/draft.mjs'
-import {REINFORCE,recruit,dealt,has,held,goal,sinks,cracks,rim,volley,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,extensions,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,spans,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,MELT,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,SHRINK,DECOY,BOMB,YEET,COPY,WHEEL,duo,castable,targets,edit,blast,quad,queenOf,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,GAVEL,RAISE,LIGHTNING,WALL,ZOMBIE,agenda,MODS,CHECKS,MONEY,INFINITE,SPINNING,tie,seam,BOUNTY,allowed,prowl,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
+import {FEINT,FEIGN,MEDIC,INSURE,cover,homeOf,berth,REINFORCE,recruit,dealt,has,held,goal,sinks,cracks,rim,volley,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,extensions,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,spans,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,MELT,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,SHRINK,DECOY,BOMB,YEET,COPY,WHEEL,duo,castable,targets,edit,blast,quad,queenOf,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,GAVEL,RAISE,LIGHTNING,WALL,ZOMBIE,agenda,MODS,CHECKS,MONEY,INFINITE,SPINNING,tie,seam,BOUNTY,allowed,prowl,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
 // With preget every card is drawn at the end of one's own turn instead, in the open, so both start with three.
@@ -62,6 +62,31 @@ function follow(a,side,m,land,lost,next){
   if(r.id===POTATO&&(r.gone||next.get(r.square)?.color!==c))drop(a,c,POTATO)
  }
 }
+// Somebody was captured. His insurance pays, and whoever only pretends to be dead gets up later.
+function bury(a,square,{type,color}){
+ const p=a.policies?.find(v=>v.square===square&&v.side===color)
+ if(p){const coins=cover(type,p.age,p.times);a.policies=a.policies.filter(v=>v!==p);earn(a,color,coins);a.boon={n:(a.boon?.n||0)+1,side:color,coins}}
+ if(a.spare?.[color]&&type!=='k')a.dead=[...(a.dead||[]),{square,type,color}]
+}
+const enter=(a,square,piece,why)=>{a.fen=edit(at(a),b=>b.put(piece,square)).fen();a.comeback={n:(a.comeback?.n||0)+1,square,piece,why}}
+const gates=a=>({gates:a.portals?.length?a.portals:undefined})
+// The dead who were not dead get up, and a copy fades once the real one is seen again.
+function rise(a){
+ let changed=false
+ for(const d of a.dead||[])if(a.spare?.[d.color]>0){const s=homeOf(at(a),d.type,d.color,d.square,gates(a));if(s){a.spare[d.color]--;enter(a,s,{type:d.type,color:d.color},'death');changed=true}}
+ delete a.dead
+ const gone=(a.decoys||[]).find(d=>d.feint&&a.ghost?.side!==d.side)
+ if(gone){const next=edit(at(a),b=>b.remove(gone.square)),turn=next.turn(),king=next.board().flat().find(p=>p?.type==='k'&&p.color!==turn);if(!king||!next.isAttacked(king.square,turn)){a.fen=next.fen();a.decoys=a.decoys.filter(d=>d!==gone);changed=true}}
+ return changed
+}
+// After three of his own moves the medic is there.
+function heal(a,side){
+ for(const m of (a.medics||[]).filter(m=>m.side===side)){
+  if(--m.left>0)continue
+  const s=berth(at(a),m.type,side,m.square,gates(a));if(!s)continue
+  enter(a,s,{type:m.type,color:side},'medic');a.medics=a.medics.filter(v=>v!==m)
+ }
+}
 // Things that ride on a piece go where it goes, and are lost with it. What is left are those that were taken.
 function haul(list,m,land,prey){
  const taken=[],left=(list||[]).filter(v=>{
@@ -81,6 +106,7 @@ function explode(a,squares){
  a.fen=r.board.fen()
  const [first,...more]=[...r.gone].sort((x,y)=>squares.includes(y.square)-squares.includes(x.square)),hit=s=>r.gone.some(g=>g.square===s)
  a.boom={n:(a.boom?.n||0)+1,square:squares[0],piece:first?.square===squares[0]?first.piece:undefined,more:first?.square===squares[0]?more:r.gone}
+ for(const g of r.gone)if(!a.decoys?.some(d=>d.square===g.square))bury(a,g.square,g.piece)
  a.bombs=(a.bombs||[]).filter(b=>!r.burst.includes(b.square)&&!hit(b.square));a.decoys=(a.decoys||[]).filter(d=>!hit(d.square))
  swept(a,r.gone,r.burst)
  return true
@@ -198,9 +224,17 @@ export function glimpse(a,side){
  const f=board.fen().split(' ');f[3]='-'
  return f.join(' ')
 }
+// Copies hide where the insured piece really is.
+const shown=(a,v,side)=>a.ghost&&a.ghost.side!==side&&v.square===a.ghost.square?a.decoys?.find(d=>d.feint&&d.side===v.side)?.square:v.square
+const aid=(a,side)=>{
+ const place=bareFen(a),b=load(a.fen),short=lost(place)[side]
+ const policies=(a.policies||[]).map(p=>({square:shown(a,p,side),side:p.side,worth:cover(b.get(p.square)?.type,p.age,p.times)})).filter(p=>p.square)
+ return {missing:short,spared:!!a.spare?.[side],healing:!!a.medics?.some(m=>m.side===side),covered:!!a.policies?.some(p=>p.side===side),medics:a.medics?.length?a.medics:undefined,policies:policies.length?policies:undefined}
+}
+const bareFen=a=>{if(!a.decoys?.length)return a.fen.split(' ')[0];const b=load(a.fen);for(const d of a.decoys)b.remove(d.square);return b.fen().split(' ')[0]}
 export const context=(a,side=a.fen.split(' ')[1])=>({rival:a.hands[foeOf(side)].length,open:!!a.open,shield:a.shield,past:rewind(a)?2:0,extra:Number(a.extra)||0,decoys:(a.decoys||[]).filter(d=>d.side===side).map(d=>d.square),lit:(a.bombs||[]).filter(b=>!b.hidden).map(b=>b.square),armor2:a.armor&&a.armor.side!==turnOf(a)?a.armor.twin:undefined,shell2:a.armor?.twin,bonus:!!a.bonus,encore:!!a.encore,timed:!!a.timed,veil:a.veil,
  portal:a.portals?.some(p=>!p.own||p.side===turnOf(a))?a.portals.filter(p=>!p.own||p.side===turnOf(a)).map(p=>p.squares):undefined,linked:!!a.portals?.some(p=>p.side===side),gates:a.portals?.length?a.portals:undefined,pits:a.holes?.length?a.holes.map(h=>h.square):undefined,grave:a.fallen?.[side],dug:!!a.holes?.some(h=>h.side===side&&!h.wall),walled:!!a.holes?.some(h=>h.side===side&&h.wall),bricks:a.holes?.some(h=>h.wall)?a.holes.filter(h=>h.wall).map(h=>h.square):undefined,undead:!!a.zombies?.some(z=>z.side===side),zombies:a.zombies?.some(z=>z.side===turnOf(a))?a.zombies.filter(z=>z.side===turnOf(a)).map(z=>z.square):undefined,armor:a.armor&&a.armor.side!==turnOf(a)?a.armor.square:undefined,shell:a.armor?.square,echo:a.trace?.[foeOf(side)],
- ice:a.ice?.side===a.fen.split(' ')[1]?a.ice.square:undefined,frost:a.ice?.square,chilled:!!a.ice,haunts:a.ghost?.side===side,ghost:a.ghost?.side===side?a.ghost:undefined,
+ ice:a.ice?.side===a.fen.split(' ')[1]?a.ice.square:undefined,frost:a.ice?.square,chilled:!!a.ice,...aid(a,side),haunts:a.ghost?.side===side,ghost:a.ghost?.side===side?a.ghost:undefined,
  ban:turnOf(a)===side?under(a.rule?.[side],BAN)?.piece:undefined,law:turnOf(a)===side?law(a,side):undefined,bombs:['w','b'].flatMap(c=>{const r=(c===side||a.open)&&under(a.rule?.[c],POTATO);return r?[{square:r.square,fuse:r.fuse,side:c}]:[]}).concat((a.bombs||[]).filter(b=>!(b.hidden&&b.by!==side&&a.ghost?.square===b.square)).map(b=>({square:b.square,fuse:Math.max(0,b.fuse),side:b.by}))),nope:!!a.undo&&a.undo.color!==side,copy:a.played?.[foeOf(side)]})
 // Games that were under way when players could not yet have a pair each.
 const tidy=a=>{if(a.drawn?.side)a.drawn={[a.drawn.side]:a.drawn.id};if(a.market&&!a.market.ends)delete a.market;if(a.portal){a.portals=[a.portal];delete a.portal}if(a.portals?.some(p=>p.inf))a.portals=a.portals.filter(p=>!p.inf);joinSides(a)}
@@ -209,10 +243,10 @@ const lost=place=>Object.fromEntries([['w',c=>c.toUpperCase()],['b',c=>c]].map((
 export function publicArc(s,side){
  tidy(s.arc)
  if(s.end)delete s.arc.prior
- const a=s.arc,foe=a.hands[foeOf(side)],dark=dim(a,side),{last,discard,cast}=a,hidden=cast&&cast.color!==side&&(secret(cast.id)||cast.quiet)&&!cast.bump&&!cast.fizz
+ const a=s.arc,foe=a.hands[foeOf(side)],dark=dim(a,side),{last,discard}=a,cast=a.cast?.silent&&a.cast.color!==side?a.cast.before:a.cast,hidden=cast&&cast.color!==side&&(secret(cast.id)||cast.quiet)&&!cast.bump&&!cast.fizz
  // The enemy's cards leave the server only when the host chose open hands. Secrets never do.
  const mine=a.rule?.[side],his=a.rule?.[foeOf(side)],bare=under(mine,OPENED),open=a.open?null:under(his,OPENED),plain=r=>r&&{...r,card:undefined}
- return {...context(a,side),lost:lost(a.fen.split(' ')[0]),duds:((dark?a.prior.decoys:a.decoys)||[]).map(d=>d.square),rev:a.rev||0,marks:a.marks,bare:a.bare,bar:s.evaluation?a.bar?.[side]:undefined,acc:s.end?{w:accuracy(a.acc?.w),b:accuracy(a.acc?.b)}:undefined,mod:a.mod,mods:a.mods,lurch:a.lurch,dust:a.dust,boon:a.boon,rot:a.zombies?.map(z=>z.square).filter(s=>s!==(a.ghost?.side!==side?a.ghost?.square:null)),coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine&&{...plain(mine),also:plain(mine.also)},bareSlot:bare?a.hands[side].indexOf(bare.card):undefined,leak:open&&foe.includes(open.card)?{slot:foe.indexOf(open.card),id:look(open.card)}:undefined,boom:a.boom,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.spins?.[side]),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),dim:dark||undefined,clear:a.clear?.side===side?a.clear.n:undefined,slip:a.slip&&{...a.slip,card:a.open||a.slip.side===side?look(a.slip.card):undefined},toll:a.toll&&(a.open||a.toll.side===side)?a.toll:undefined,last:dark||last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
+ return {...context(a,side),lost:lost(bareFen(a)),comeback:a.comeback,duds:((dark?a.prior.decoys:a.decoys)||[]).map(d=>d.square),rev:a.rev||0,marks:a.marks,bare:a.bare,bar:s.evaluation?a.bar?.[side]:undefined,acc:s.end?{w:accuracy(a.acc?.w),b:accuracy(a.acc?.b)}:undefined,mod:a.mod,mods:a.mods,lurch:a.lurch,dust:a.dust,boon:a.boon,rot:a.zombies?.map(z=>z.square).filter(s=>s!==(a.ghost?.side!==side?a.ghost?.square:null)),coins:a.coins?.[side]||0,foeCoins:a.open?a.coins?.[foeOf(side)]||0:undefined,rule:mine&&{...plain(mine),also:plain(mine.also)},bareSlot:bare?a.hands[side].indexOf(bare.card):undefined,leak:open&&foe.includes(open.card)?{slot:foe.indexOf(open.card),id:look(open.card)}:undefined,boom:a.boom,foeRule:a.open?his:undefined,offer:a.fen.split(' ')[1]===side?a.offer?.[side]:undefined,price:rollPrice(a.spins?.[side]),skipPrice:rollPrice(a.skips?.[side]),preget:a.preget,burner:a.burner,rolls:mayRoll(a,side),dueIn:a.due&&(actor(a)===side||a.open)?Math.max(0,a.due-Date.now()):undefined,fen:glimpse(a,side),dim:dark||undefined,clear:a.clear?.side===side?a.clear.n:undefined,slip:a.slip&&{...a.slip,card:a.open||a.slip.side===side?look(a.slip.card):undefined},toll:a.toll&&(a.open||a.toll.side===side)?a.toll:undefined,last:dark||last?.veiled&&a.ghost&&last.color!==side?null:last,open:!!a.open,seen:a.open?foe.map(look):undefined,hand:a.hands[side].map(look),
   sold:a.sold,stir:a.stir,market:a.market&&{...a.market,cards:a.market.cards.map(c=>c.mystery&&c.sold!==side?{...c,id:-1}:c),...(a.market.bids?{times:{w:0,b:0,...a.market.times}}:{}),ends:undefined,endsIn:Math.max(0,a.market.ends-Date.now())},peek:a.peek&&{...a.peek,card:a.peek.side===side?a.peek.card:undefined},bets:a.bets?.[side],foeBet:a.open?a.bets?.[foeOf(side)]?.active:undefined,news:a.news?.[side],drawn:a.market?undefined:a.drawn?.[side],
   round:Math.min(a.moved?.w||0,a.moved?.b||0),edge:a.holes?.some(h=>h.edge)?a.edge:0,fall:a.fall,crack:cracks(Math.min(a.moved?.w||0,a.moved?.b||0)),rival:foe.length,discard,cast:hidden?{n:cast.n,id:-1,color:cast.color,grade:cast.grade}:cast,ply:s.moves.length}
 }
@@ -226,7 +260,9 @@ export function casts(a,side,hand,board,now,skip=[]){
   const doubles=hand.flatMap((v,k)=>v===DOUBLE?[k]:[]);for(const more of [[],...hand.map((_,k)=>[k]).filter(([k])=>k!==i),...(id===REINFORCE&&doubles.length>1?[doubles.slice(0,2)]:[])]){
    const ids=[id,...more.map(k=>hand[k])];if(more.length&&duo(ids)?.[0]!==id||!castable(board,ids,now))continue
    const base={use:i,...(more.length?{boost:more}:{})}
-   if(spans(id))for(const x of aims(board,id,now))for(const y of aims(board,id,now,x))list.push({...base,squares:[x,y]})
+   if(id===FEINT){const x=aims(board,id,now),q=x[Math.floor(Math.random()*x.length)],y=aims(board,id,now,q);list.push({...base,squares:[q,y[Math.floor(Math.random()*y.length)]]})}
+   else if(id===MEDIC)for(const square of targets(board,ids,now).slice(0,3))list.push({...base,square,piece:now.missing[0]})
+   else if(spans(id))for(const x of aims(board,id,now))for(const y of aims(board,id,now,x))list.push({...base,squares:[x,y]})
    else if(aimed(id))for(const square of targets(board,ids,now))list.push({...base,square})
    else list.push(base)
   }
@@ -266,11 +302,12 @@ const lonely=a=>{if(!house.strip)return false;const men=at(a).board().flat().fil
 function strip(s){
  const a=s.arc
  if((a.decoys||[]).length)a.fen=edit(at(a),b=>a.decoys.forEach(d=>b.remove(d.square))).fen()
- for(const k of ['mod','ice','armor','ghost','portals','shield','veil','rule','offer','market','drawn','undo','due','burner','extra','bonus','encore','gift','run','owed','shrunk','clear','prior'])delete a[k]
+ for(const k of ['mod','ice','armor','ghost','portals','shield','veil','rule','offer','market','drawn','undo','due','burner','extra','bonus','encore','gift','run','owed','shrunk','clear','prior','spare','medics','policies','dead'])delete a[k]
  a.holes=(a.holes||[]).filter(h=>h.edge);a.decoys=[];a.bombs=[];a.zombies=[];a.hands={w:[],b:[]};a.discard=false;a.bets={};a.bare=true;joinSides(a);finish(s,at(a))
 }
 function finish(s,board){
  if(s.probe)return
+ if(rise(s.arc))board=at(s.arc)
  const side=board.turn(),hand=s.arc.hands[side].map(look)
  if(board.isInsufficientMaterial()||board.isDrawByFiftyMoves()){s.end='Draw';return}
  if(s.arc.discard&&!s.arc.burner)return
@@ -500,7 +537,7 @@ function take(a,side,discard){
  }
  return draw(hand,discard,a.timed,a.open)
 }
-const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','encore','played','plant','discard','coins','rule','offer','spins','moved','offered','holes','portals','armor','trace','skips','drawn','run','burner','bets','fallen','prior','clear','decoys','bombs','shrunk','gift','zombies']
+const kept=['fen','hands','last','history','shield','ice','ghost','veil','extra','bonus','encore','played','plant','discard','coins','rule','offer','spins','moved','offered','holes','portals','armor','trace','skips','drawn','run','burner','bets','fallen','prior','clear','decoys','bombs','shrunk','gift','zombies','spare','medics','policies','dead']
 const snap=a=>structuredClone(Object.fromEntries(kept.map(k=>[k,a[k]])))
 // Nope: back to the moment before the enemy's card. His card is spent, and it is his turn again.
 function nope(s,side,slot){
@@ -547,7 +584,8 @@ function handOver(s,side,next){
  // Turns are counted per player: promises run out, prices reset, and every fifth turn brings an offer.
  a.spins={...a.spins,[side]:0}
  a.moved={w:0,b:0,...a.moved};a.moved[side]++
- crumble(a)
+ for(const p of a.policies||[])if(p.side===side)p.age++
+ crumble(a);heal(a,side)
  settleSides(a);wheel(a)
  visit(a)
  a.offer={...a.offer,[side]:undefined}
@@ -723,17 +761,19 @@ function act(s,side,body){
   if(new Set(all).size!==all.length||all.some(k=>!Number.isInteger(k)||hand[k]===undefined)||!isSpell(id)||twin&&duo(ids)?.[0]!==id)return twin?'Invalid cards':'Invalid card'
   if(!castable(board,ids,now)){
    // As far as he could see it was fine: somebody unseen stands in between.
-   if(a.ghost&&a.ghost.side!==side&&!spans(id)){const seems=at(a,glimpse(a,side));if(castable(seems,ids,now)&&(!aimed(id)||targets(seems,ids,now).includes(body.square)))return spooked()}
+   if(a.ghost&&a.ghost.side!==side){const seems=at(a,glimpse(a,side));if(castable(seems,ids,now)&&(!aimed(id)||spans(id)||targets(seems,ids,now).includes(body.square)))return spooked()}
    return twin?'Invalid cards':'Invalid card'
   }
   if(aimed(id)){
-   const spots=id===PORTAL?aims(board,HOLE,now):targets(board,ids,now),want=spans(id)?body.squares:[body.square]
+   const spots=id===PORTAL?aims(board,HOLE,now):id===FEINT?[...aims(board,FEINT,now),...aims(board,FEINT,now,body.squares?.[0])]:targets(board,ids,now),want=spans(id)?body.squares:[body.square]
    if(!Array.isArray(want)||want.length!==(spans(id)?2:1)||want[0]===want[1])return 'Choose a square'
    if(want.some(q=>!spots.includes(q))){
     // The square only looked empty.
-    if(a.ghost&&a.ghost.side!==side&&(want.includes(a.ghost.square)||want.every(q=>targets(at(a,glimpse(a,side)),ids,now).includes(q))))return spooked()
+    if(a.ghost&&a.ghost.side!==side&&(want.includes(a.ghost.square)||id===FEINT&&aims(at(a,glimpse(a,side)),FEINT,now,want[0]).includes(want[1])||want.every(q=>targets(at(a,glimpse(a,side)),ids,now).includes(q))))return spooked()
     return 'Choose a square'
    }
+   if(id===FEINT&&!aims(board,FEINT,now,want[0]).includes(want[1]))return a.ghost&&a.ghost.side!==side&&aims(at(a,glimpse(a,side)),FEINT,now,want[0]).includes(want[1])?spooked():'Invalid move'
+   if(id===MEDIC&&!now.missing.includes(body.piece||'-'))return 'Choose a piece'
    if(id===WALL&&!aims(board,WALL,now,want[0]).includes(want[1]))return 'Choose a square in line'
    if(id===PORTAL){
     const way=between(...want)?.filter(q=>board.get(q))
@@ -746,6 +786,7 @@ function act(s,side,body){
   const foe=a.hands[side==='w'?'b':'w'],pick=!reaches(id)?null:a.open||body.pick!=null?body.pick:Math.floor(Math.random()*foe.length)
   if(reaches(id)&&(!Number.isInteger(pick)||foe[pick]===undefined))return 'Choose a card'
   acted()
+  const seenLast=a.cast?.silent?a.cast.color===side?a.cast.before:{...a.cast,before:undefined}:a.cast
   a.undo={color:side,id,quiet:is(YOINK,FAKE)||is(GHOST,BOMB)||undefined,slots:all,arc:snap(a)}
   a.hands[side]=held.filter((_,k)=>!all.includes(k))
   event(id,{with:twin?ids.slice(1):undefined,quiet:a.undo.quiet})
@@ -789,6 +830,7 @@ function act(s,side,body){
    const q=body.square,p=board.get(q),foe=foeOf(side)
    a.fen=is(REBORN,DOUBLE)?edit(board,b=>{b.remove(q);b.put({type:'r',color:side},q)}).fen():rebirth(board,q).fen();a.decoys=(a.decoys||[]).filter(d=>d.square!==q);a.bombs=(a.bombs||[]).filter(b=>b.square!==q);a.zombies=(a.zombies||[]).filter(z=>z.square!==q);delete a.fallen[side];Object.assign(a.cast,{square:q,felled:p&&!(a.ghost?.square===q)?p:undefined})
    if(p){
+    bury(a,q,p)
     a.fallen[foe]=q
     for(const k of ['ghost','ice'])if(a[k]?.square===q)delete a[k]
     if(under(a.rule?.[foe],POTATO)?.square===q)drop(a,foe,POTATO)
@@ -800,7 +842,7 @@ function act(s,side,body){
   if(id===LIGHTNING){
    const q=body.square,p=board.get(q),decoy=a.decoys?.some(d=>d.square===q)
    a.fen=edit(board,b=>b.remove(q)).fen();Object.assign(a.cast,{square:q,was:p})
-   if(decoy)a.decoys=a.decoys.filter(d=>d.square!==q);else swept(a,[{square:q,piece:p}])
+   if(decoy)a.decoys=a.decoys.filter(d=>d.square!==q);else{bury(a,q,p);swept(a,[{square:q,piece:p}])}
    a.bombs=(a.bombs||[]).filter(b=>b.square!==q||b.ground)
    // Whoever stood in front of the king may be struck too. That is a check, and it ends the turn, so the king can answer it.
    const open=at(a),king=open.board().flat().find(v=>v?.type==='k'&&v.color!==side)
@@ -813,6 +855,21 @@ function act(s,side,body){
   }
   if(id===WALL){a.holes=[...(a.holes||[]),...body.squares.map(square=>({square,side,left:3,wall:true}))];Object.assign(a.cast,{square:body.squares[0],squares:[...body.squares]});finish(s,at(a))}
   if(id===ZOMBIE){a.zombies=[...(a.zombies||[]),{square:body.square,side,left:ROT}];a.cast.square=body.square;finish(s,at(a))}
+  if(id===FEINT){
+   // Everybody sees a move. Only he knows that the piece never left. Nobody is told that a card was played.
+   const [from,to]=body.squares,p=board.get(from);delete a.undo;Object.assign(a.cast,{silent:true,before:seenLast,square:from,squares:[from,to]})
+   if(!a.bonus||a.prior?.side!==side)a.prior={side,fen:a.fen,decoys:structuredClone(a.decoys),ghost:undefined}
+   a.history=[...a.history,{fen:a.fen,from,to,decoys:structuredClone(a.decoys),zombies:structuredClone(a.zombies)}].slice(-16)
+   a.fen=edit(board,b=>b.put({type:p.type,color:side},to)).fen();a.decoys=[...(a.decoys||[]),{square:to,side,feint:true}];a.ghost={square:from,side,left:3}
+   a.last={from,to,color:side,id:null,ids:[]};a.trace={...a.trace,[side]:p.type};s.moves.push(from+to);handOver(s,side,passed(at(a)));return
+  }
+  if(id===FEIGN)a.spare={...a.spare,[side]:is(FEIGN,DOUBLE)?2:1}
+  if(id===INSURE){a.policies=[...(a.policies||[]),{square:body.square,side,age:0,times:is(INSURE,DOUBLE)?2:1}];a.cast.square=body.square}
+  if(id===MEDIC){
+   a.cast.square=body.square;a.cast.now=body.piece
+   if(is(MEDIC,REINFORCE)){enter(a,body.square,{type:body.piece,color:side},'medic');finish(s,at(a))}
+   else a.medics=[...(a.medics||[]),{square:body.square,side,type:body.piece,left:3}]
+  }
   if(id===REINFORCE){const type=recruit(ids);a.fen=edit(board,b=>b.put({type,color:side},body.square)).fen();Object.assign(a.cast,{square:body.square,now:type});finish(s,at(a))}
   if(id===ARMOR){a.armor={square:body.square,side};a.cast.square=body.square}
   if(id===HOLE){a.holes=[...(a.holes||[]),...(is(HOLE,HOLE)?quad(body.square):[body.square]).map(square=>({square,side,left:3}))];a.cast.square=body.square;finish(s,at(a))}
@@ -831,7 +888,7 @@ function act(s,side,body){
    const {list,undone}=rewind(a)
    a.cast.undone=undone.filter(u=>u.from).map(({from,to})=>({from,to}))
    a.fen=undone.at(-1).fen;a.history=list;a.last=null
-   delete a.shield;delete a.extra;delete a.ice;delete a.ghost;delete a.holes;delete a.portals;delete a.armor;delete a.bombs;a.decoys=undone.at(-1).decoys;a.zombies=undone.at(-1).zombies;settleSides(a);delete a.prior;delete a.fallen
+   delete a.shield;delete a.extra;delete a.ice;delete a.ghost;delete a.holes;delete a.portals;delete a.armor;delete a.bombs;a.decoys=undone.at(-1).decoys;a.zombies=undone.at(-1).zombies;a.policies=(a.policies||[]).filter(p=>at(a).get(p.square)?.color===p.side);settleSides(a);delete a.prior;delete a.fallen
    // The rules go back with their pieces.
    for(const c of ['w','b'])for(const r of parts(a.rule?.[c])){
     delete r.avenge
@@ -897,6 +954,7 @@ function act(s,side,body){
 
  if(!a.bonus||a.prior?.side!==side)a.prior={side,fen:a.fen,decoys:structuredClone(a.decoys),ghost:a.ghost&&{...a.ghost}}
  for(const q of prey)a.fallen={...a.fallen,[board.get(q).color]:q}
+ for(const q of prey)if(board.get(q).color!==side&&!bluff(q))bury(a,q,board.get(q))
  a.hands[side]=held.filter((_,i)=>!slots.includes(i))
  if(under(a.rule?.[side],BUTTER)&&lost.includes(foeOf(side))&&a.hands[side].length){
   const slot=Math.floor(Math.random()*a.hands[side].length);a.slip={n:(a.slip?.n||0)+1,side,slot,card:a.hands[side].splice(slot,1)[0]}
@@ -927,6 +985,8 @@ function act(s,side,body){
  {
   let taken;[a.decoys,taken]=haul(a.decoys,m,land,prey);const caught=taken.filter(d=>d.trap)
   a.bombs=haul(a.bombs,m,land,prey)[0];a.zombies=haul(a.zombies,m,land,prey)[0]
+  a.policies=haul(a.policies,m,land,prey)[0]
+  {const k=board.get(m.from),hop=m.rook||k.type==='k'&&!m.swap&&!m.bold&&Math.abs(m.from.charCodeAt(0)-m.to.charCodeAt(0))===2&&{from:(m.to[0]==='g'?'h':'a')+m.from[1],to:(m.to[0]==='g'?'f':'d')+m.from[1]};if(hop)for(const p of a.policies)if(p.square===hop.from)p.square=hop.to}
   if(m.bounce)a.zombies=a.zombies.filter(z=>!prey.includes(z.square))
   // The fake queen was a trap: she goes off in the taker's face.
   for(const d of caught)a.bombs.push({square:m.bounce?d.square:land,fuse:0,by:d.side,ground:true})

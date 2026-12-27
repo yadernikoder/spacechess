@@ -1,6 +1,6 @@
 // What the computer could do with his turn: every move, every card, every spell on every target. Each is played out on a copy of the
 // table, and Cardsman follows what comes of it move by move. The cards both sides can still use are part of the calculation.
-import {has,parts,payOf,dues,cracks,rim,deck,options,extensions,situation,resolve,load,isSpell,look,under,volley,tie,eats,BOUNTY,MONEY,CHECKS,BOMB,COIN,YOINK,SABOTAGE,PEEK,FAKE,TIMER,MIRROR,GHOST,ZOMBIE,NOPE,DECOY,FRIENDLY,DOUBLE,FROZEN,ARMOR,LIGHTNING,SHRINK,SNIPER,REBORN,BOOMERANG,GOLDEN,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,RENT,COPY,WHEEL,CHESS,OPENED,MUDDLE,BULLET,CASH} from './cards.mjs'
+import {FEIGN,MEDIC,INSURE,has,parts,payOf,dues,cracks,rim,deck,options,extensions,situation,resolve,load,isSpell,look,under,volley,tie,eats,BOUNTY,MONEY,CHECKS,BOMB,COIN,YOINK,SABOTAGE,PEEK,FAKE,TIMER,MIRROR,GHOST,ZOMBIE,NOPE,DECOY,FRIENDLY,DOUBLE,FROZEN,ARMOR,LIGHTNING,SHRINK,SNIPER,REBORN,BOOMERANG,GOLDEN,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,RENT,COPY,WHEEL,CHESS,OPENED,MUDDLE,BULLET,CASH} from './cards.mjs'
 import {casts,context,trial} from '../server/arcana.mjs'
 import {call,cardWorth,deals,mark,stakes,moneyWorth} from './cardsman.mjs'
 import {compare,dangers,index,spot,worth,TYPE,VALUE} from './deep.mjs'
@@ -77,6 +77,7 @@ export function plan(arc,side,{ms=500,deepest=30,spells=true,margin=0,must}={}){
    if([YOINK,SABOTAGE,PEEK,FAKE,TIMER].includes(id)){extras.push({body,must:chosen,base:id===YOINK?70-pay*.3:id===SABOTAGE?34-pay*.3:id===FAKE?26-pay*.3:id===PEEK?4:8});continue}
    const t=trial(arc,side,body,hand);if(!t)continue
    const c=t.arc,nb=board(c),turn=nb.turn()===side;let base=-pay
+   if(id===FEIGN||id===MEDIC||id===INSURE){extras.push({body,must:chosen,base:(id===FEIGN?55:id===MEDIC?({q:300,r:180,b:110,n:110,p:40})[body.piece]||0:25)-pay*.5});continue}
    if(id===MIRROR){extras.push({body,must:chosen,base:hold(c.hands[side].at(-1),n)-pay});continue}
    if(id===BOMB&&ids.length<2){const s=body.square;let sum=0;for(let y=-1;y<2;y++)for(let x=-1;x<2;x++){const q=String.fromCharCode(s.charCodeAt(0)+x)+(Number(s[1])+y),p=/^[a-h][1-8]$/.test(q)&&b.get(q);if(p&&p.type!=='k')sum+=value(b,q)*(p.color===foe?1:-1)}extras.push({body,must:chosen,base:sum*.3-pay});continue}
    if(id===GHOST&&ids.length<2){extras.push({body,must:chosen,base:14+value(b,body.square)*.03-pay*.4});continue}

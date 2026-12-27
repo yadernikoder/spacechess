@@ -1,8 +1,8 @@
 // The computer at a table of three. It is shown only what a player in its chair would see.
 import {cardWorth} from '../src/cardsman.mjs'
 import {view,play,wrath,WRATH,rescue} from './trio.mjs'
-import {kin,plain,moves,resolve,eaten,attacked,table,castable,usable,aims,trapped,inCheck,kingOf,depth,xy} from '../src/trio.mjs'
-import {askPrice,deck,extensions,isSpell,GOLDEN,COIN,YOINK,SABOTAGE,PEEK,FAKE,MIRROR,FROZEN,GHOST,ARMOR,REBORN,HOLE,PORTAL,TIMER,NOPE,SHRINK,DECOY,BOMB,LIGHTNING,WALL,ZOMBIE,REINFORCE} from '../src/cards.mjs'
+import {kin,plain,moves,resolve,eaten,attacked,table,castable,usable,aims,trapped,inCheck,kingOf,depth,xy,missing} from '../src/trio.mjs'
+import {askPrice,deck,extensions,isSpell,GOLDEN,COIN,YOINK,SABOTAGE,PEEK,FAKE,MIRROR,FROZEN,GHOST,ARMOR,REBORN,HOLE,PORTAL,TIMER,NOPE,SHRINK,DECOY,BOMB,LIGHTNING,WALL,ZOMBIE,REINFORCE,FEIGN,MEDIC,INSURE} from '../src/cards.mjs'
 const worth={p:1,n:3,b:3.2,r:5,q:9,k:40},any=l=>l[Math.floor(Math.random()*l.length)]
 // What he stands to win with a move, and what he leaves hanging.
 export function judge(v,side,m,c,sure){
@@ -30,6 +30,9 @@ function spell(v,side,hand){
  for(const id of [YOINK,SABOTAGE,PEEK,FAKE])if(has(id)>=0)return {use:has(id),pick:mark()}
  if(has(FROZEN)>=0)return {use:has(FROZEN),square:aims(v,side,FROZEN).sort((x,y)=>price(y)-price(x))[0]}
  if(has(GHOST)>=0)return {use:has(GHOST),square:aims(v,side,GHOST).sort((x,y)=>depth(side,y)-depth(side,x))[0]}
+ if(has(MEDIC)>=0){const l=missing(v,side);return {use:has(MEDIC),square:any(aims(v,side,MEDIC)),piece:l[0]}}
+ if(has(FEIGN)>=0)return {use:has(FEIGN)}
+ if(has(INSURE)>=0)return {use:has(INSURE),square:aims(v,side,INSURE).sort((x,y)=>price(y)-price(x))[0]}
  if(has(REINFORCE)>=0)return {use:has(REINFORCE),square:any(aims(v,side,REINFORCE))}
  if(has(REBORN)>=0)return {use:has(REBORN),square:aims(v,side,REBORN)[0]}
  if(has(ZOMBIE)>=0&&Math.random()<.6)return {use:has(ZOMBIE),square:aims(v,side,ZOMBIE).sort((x,y)=>price(x)-price(y)||Math.random()-.5)[0]}

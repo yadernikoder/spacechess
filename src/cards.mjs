@@ -44,21 +44,25 @@ export const deck=[
  ['Wall','*',null,'Two empty squares side by side are walled up for 3 turns. Only knights jump over.'],
  ['Zombie','*',null,'One of your pieces rots. It walks on its own after your moves, and every enemy it eats rises as yours. It eats your men too. After 3 moves it falls apart.'],
  ['Reinforcement','*',null,'A new pawn joins you on an empty square of your back row. You choose where.'],
+ ['Fake Move','*',null,'It looks like your piece moves, but only a copy goes there. The real one stays where it was, hidden for 3 turns. This is your move.'],
+ ['Fake Death','*',null,'The next piece you lose comes back to the square it started on. Your enemy doesn’t know.'],
+ ['Medic','*',null,'Pick a square on your back row and a piece you’ve lost. It comes back there after 3 of your moves. Your enemy sees it coming.'],
+ ['Insurance','*',null,'If this piece is captured, you get bishoops for what it was worth. The longer it lives, the more you get.'],
 ]
 export const REDO=7,PASS=8,TIMER=9,FISH=10,CASTLE=11,GOLDEN=12,COIN=13,EQUALS=14,YOINK=15,SABOTAGE=16,DOUBLE=17
 export const MIRROR=18,FROZEN=19,BOOMERANG=20,SWAP=21,FAKE=22,GHOST=23,NOPE=24
 export const PRESIDENT=25,PORTAL=26,FRIENDLY=27,COPYCAT=28,HOLE=29,ARMOR=30,PEEK=31,REBORN=32
-export const SNIPER=33,SHRINK=34,DECOY=35,YEET=36,BOMB=37,LIGHTNING=38,WALL=39,ZOMBIE=40,REINFORCE=41,ROT=3
+export const SNIPER=33,SHRINK=34,DECOY=35,YEET=36,BOMB=37,LIGHTNING=38,WALL=39,ZOMBIE=40,REINFORCE=41,FEINT=42,FEIGN=43,MEDIC=44,INSURE=45,ROT=3
 // Cards that are no longer dealt, sold or shown. They keep their numbers, so old games and replays still work.
 export const retired=id=>id===FISH||id===ZOMBIE
 // A fake is stored as 100 plus the card it pretends to be. Players are only ever told the pretence.
 export const look=v=>v%100,isFake=v=>v>=100
 export const disguise=()=>{const l=[0,2,3,4,5,6,14,15,16];return 100+l[Math.floor(Math.random()*l.length)]}
 // Played face down: the enemy sees that something happened, not what.
-export const secret=id=>id===FAKE||id===GHOST||id===DECOY
-export const aimed=id=>[FROZEN,GHOST,PORTAL,HOLE,ARMOR,REBORN,SHRINK,DECOY,BOMB,LIGHTNING,WALL,ZOMBIE,REINFORCE].includes(id)
+export const secret=id=>id===FAKE||id===GHOST||id===DECOY||id===FEIGN
+export const aimed=id=>[FROZEN,GHOST,PORTAL,HOLE,ARMOR,REBORN,SHRINK,DECOY,BOMB,LIGHTNING,WALL,ZOMBIE,REINFORCE,FEINT,MEDIC,INSURE].includes(id)
 // Cards that want two squares.
-export const spans=id=>id===PORTAL||id===WALL
+export const spans=id=>id===PORTAL||id===WALL||id===FEINT
 // These two reach into the enemy's hand.
 export const grabs=id=>id===YOINK||id===SABOTAGE
 // Cards played on one of the enemy's cards.
@@ -101,7 +105,7 @@ export function draw(hand,discard,timed,open){
  return next
 }
 // Spells that are raised together and cast as one. The first of each is the one that gives the orders.
-export const DUOS=[[COIN,DOUBLE],[COIN,COIN],[COIN,COIN,DOUBLE],[YOINK,FAKE],[FAKE,FAKE],[HOLE,HOLE],[REBORN,DOUBLE],[REBORN,PORTAL],[PORTAL,BOMB],[GHOST,BOMB],[DECOY,GHOST],[DECOY,BOMB],[DECOY,SWAP],[DECOY,DECOY],[BOMB,YEET],[REINFORCE,DOUBLE],[REINFORCE,DOUBLE,DOUBLE]]
+export const DUOS=[[COIN,DOUBLE],[COIN,COIN],[COIN,COIN,DOUBLE],[YOINK,FAKE],[FAKE,FAKE],[HOLE,HOLE],[REBORN,DOUBLE],[REBORN,PORTAL],[PORTAL,BOMB],[GHOST,BOMB],[DECOY,GHOST],[DECOY,BOMB],[DECOY,SWAP],[DECOY,DECOY],[BOMB,YEET],[REINFORCE,DOUBLE],[REINFORCE,DOUBLE,DOUBLE],[MEDIC,REINFORCE],[FEIGN,DOUBLE],[INSURE,DOUBLE]]
 // What comes to help: a pawn, with one Double a rook, with two a queen.
 export const recruit=ids=>'prq'[ids.filter(id=>id===DOUBLE).length]
 // Cards that are raised together and make one move.
@@ -171,11 +175,30 @@ export function rebirth(board,s){
 }
 // Squares an aimed spell may be cast on. A portal sees its other end from the first one.
 const reinforce=(board,ctx,type)=>{const color=board.turn(),row=String(color==='w'?1+sunken:8-sunken);return SQUARES.filter(s=>s[1]===row&&!solid(board,s)&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s))&&!exposed(edit(board,b=>b.put({type,color},s))))}
+// What an insured piece brings when it is taken: its worth, and five more for every move it stood through.
+export const cover=(type,age=0,times=1)=>({p:10,n:20,b:20,r:30,q:50}[type]||0)*times+Math.min(60,5*age)*times
+const empties=(board,ctx,row)=>SQUARES.filter(s=>s[1]===String(row)&&!solid(board,s)&&!(ctx.gates?.map(g=>g.squares)||ctx.portal)?.some(p=>p.includes(s)))
+const backRow=color=>color==='w'?1+sunken:8-sunken
+// The free square nearest to where a piece began. Nobody's king may stand open to whoever plays next.
+export function homeOf(board,type,color,near,ctx={}){
+ const files={q:'d',r:'ah',b:'cf',n:'bg',p:near[0]}[type],row=backRow(color)+(type==='p'?color==='w'?1:-1:0),far=s=>Math.min(...[...files].map(f=>Math.abs(f.charCodeAt(0)-s.charCodeAt(0))))*10+Math.abs(near.charCodeAt(0)-s.charCodeAt(0))
+ return empties(board,ctx,row).sort((x,y)=>far(x)-far(y)).find(s=>!exposed(edit(board,b=>b.put({type,color},s))))
+}
+// The same for somebody the medic brings: his own square, or the next one that is free.
+export const berth=(board,type,color,near,ctx={})=>empties(board,ctx,backRow(color)).sort((x,y)=>Math.abs(x.charCodeAt(0)-near.charCodeAt(0))-Math.abs(y.charCodeAt(0)-near.charCodeAt(0))).find(s=>!exposed(edit(board,b=>b.put({type,color},s))))
+// Quiet moves that somebody could pretend to make. One that would give check gives itself away.
+const feints=(board,ctx)=>{
+ const color=board.turn(),foe=royal(board,color==='w'?'b':'w'),busy=[ctx.shell,ctx.shell2,ctx.ice,ctx.frost,...(ctx.zombies||[]),...(ctx.lit||[])]
+ return options(board,null,ctx).filter(m=>{const p=board.get(m.from);return p&&p.type!=='k'&&!m.swap&&!m.rook&&!m.exit&&!m.push&&!m.promotion&&!m.victim&&!board.get(m.to)&&!(p.type==='p'&&m.from[0]!==m.to[0])&&!busy.includes(m.from)&&!resolve(board,m).isAttacked(foe,color)})
+}
 // The enemies who stand open: in every file the first one seen from his own side.
 const front=(board,color)=>{const men=board.board().flat().filter(p=>p&&p.color!==color),near=p=>color==='w'?Number(p.square[1]):9-p.square[1];return men.filter(p=>!men.some(q=>q.square[0]===p.square[0]&&near(q)<near(p)))}
 export function aims(board,id,ctx={},from){
  const color=board.turn()
  if(id===REINFORCE)return reinforce(board,ctx,'p')
+ if(id===FEINT){const l=feints(board,ctx);return [...new Set(l.filter(m=>!from||m.from===from).map(m=>from?m.to:m.from))]}
+ if(id===MEDIC)return ctx.missing?empties(board,ctx,backRow(color)).filter(s=>!ctx.medics?.some(m=>m.square===s)):[]
+ if(id===INSURE)return board.board().flat().filter(p=>p?.color===color&&p.type!=='k'&&!board.walls?.duds?.includes(p.square)).map(p=>p.square)
  if(id===PORTAL){const free=aims(board,HOLE,ctx);return free.filter(s=>from?joins(board,from,s):free.some(o=>joins(board,s,o)))}
  if(id===WALL){const free=aims(board,HOLE,ctx),next=s=>[step(s,1,0),step(s,-1,0),step(s,0,1),step(s,0,-1)].filter(q=>free.includes(q));return from?next(from):free.filter(s=>next(s).length)}
  // It flies up a file from his own side and stops at the first enemy it meets, so whoever stands behind is safe.
@@ -228,6 +251,7 @@ export const queenOf=(board,duds=board.walls?.duds||[])=>board.board().flat().fi
 export function targets(board,ids,ctx={},from){
  if(ids.length<2)return aims(board,ids[0],ctx,from)
  const color=board.turn(),is=(x,y)=>isDuo(ids,x,y),half=s=>color==='w'?s[1]<'5':s[1]>'4'
+ if(is(MEDIC,REINFORCE))return ctx.missing?[...new Set(ctx.missing)].map(t=>reinforce(board,ctx,t)).reduce((a,b)=>a.filter(s=>b.includes(s))):[]
  if(ids.includes(REINFORCE))return reinforce(board,ctx,recruit(ids))
  if(is(HOLE,HOLE)){const free=aims(board,HOLE,ctx);return free.filter(s=>block(s).every(q=>free.includes(q)))}
  if(is(REBORN,DOUBLE)){const s=ctx.grave,p=s&&board.get(s);if(!s||board.walls?.includes(s)||p&&(p.color===color||p.type==='k'||clad(ctx,s)||ctx.law?.pacifist))return [];return exposed(edit(board,b=>{b.remove(s);b.put({type:'r',color},s)}))?[]:[s]}
@@ -250,6 +274,8 @@ function usablePair(board,ids,ctx){
  const [id]=duo(ids)
  if(id===COIN)return !ctx.extra&&!ctx.bonus&&!board.inCheck()
  if(id===FAKE)return ctx.rival>1
+ if(id===FEIGN)return !ctx.spared
+ if(id===INSURE&&ctx.covered)return false
  if(id===YOINK)return ctx.rival>0
  if(id===HOLE&&ctx.dug||id===PORTAL&&ctx.linked||id===GHOST&&ctx.haunts)return false
  return targets(board,ids,ctx).length>0
@@ -257,6 +283,10 @@ function usablePair(board,ids,ctx){
 function usable(board,id,ctx){
  if(id===NOPE)return !!ctx.nope
  if(id===MIRROR)return ctx.copy!=null
+ if(id===FEINT)return !ctx.haunts&&!ctx.decoys?.length&&!ctx.extra&&!ctx.bonus&&!board.inCheck()&&aims(board,id,ctx).length>0
+ if(id===FEIGN)return !ctx.spared
+ if(id===MEDIC)return !ctx.healing&&aims(board,id,ctx).length>0
+ if(id===INSURE)return !ctx.covered&&aims(board,id,ctx).length>0
  if(id===FAKE)return ctx.rival>0
  if(id===LIGHTNING)return aims(board,id,ctx).length>0
  if(id===WALL)return !ctx.walled&&aims(board,id,ctx).length>0
@@ -506,7 +536,7 @@ export function stumble(board,m,ctx={}){
 }
 export const rollPrice=rolls=>20*((rolls||0)+1)
 // How good each card is, by its number. The computer plans with it and the dealer prices with it.
-export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66,46,74,82,84,52,54,80,86,56,72,74]
+export const WORTH=[60,40,80,75,55,70,85,90,45,65,35,60,95,50,65,90,75,45,70,72,68,50,64,58,88,63,63,40,68,63,66,46,74,82,84,52,54,80,86,56,72,74,66,70,84,50]
 // After so many moves the edge of the board falls away, and ten moves later the next row does.
 export const SUDDEN=40
 export const sinks=n=>n>=SUDDEN+10?2:n>=SUDDEN?1:0

@@ -42,7 +42,7 @@ for(let g=0;g<N;g++){
   const board=C.load(a.fen,Object.assign((a.holes||[]).map(h=>h.square),{duds:(a.decoys||[]).map(d=>d.square)})),now=C.situation(board,hand,context(a)),tries=[]
   hand.forEach((id,k)=>{
    if(C.isSpell(id)&&C.castable(board,[id],now)&&id!==C.REDO){
-    if(C.aimed(id)){const l=C.aims(board,id,now);if(l.length){const q=any(l);tries.push(C.spans(id)?{use:k,squares:[q,any(C.aims(board,id,now,q))]}:{use:k,square:q})}}
+    if(C.aimed(id)){const l=C.aims(board,id,now);if(l.length){const q=any(l);tries.push(C.spans(id)?{use:k,squares:[q,any(C.aims(board,id,now,q))]}:{use:k,square:q,piece:(now.missing||'')[0]})}}
     else tries.push({use:k,pick:0})
    }else if(!C.isSpell(id))for(const m of C.options(board,[id],now).slice(0,4))tries.push({slots:[k],move:m})
   })

@@ -1,5 +1,5 @@
 // Arcana for three on a T: a bar of 14 by 8 with a stem of 8 by 3. Red sits at the foot, Blue on the left, Green on the right.
-import {REINFORCE,recruit,has,under,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,PEACE,SOLO,GUARDS,RENT,FEE,RATE,deck,volley,loaded,extensions,isSpell,grabs,look,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,SNIPER,SHRINK,DECOY,YEET,BOMB,COPY,WHEEL,MOVES,LIGHTNING,WALL,ZOMBIE,duo,isDuo} from './cards.mjs'
+import {FEINT,FEIGN,MEDIC,INSURE,REINFORCE,recruit,has,under,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,PEACE,SOLO,GUARDS,RENT,FEE,RATE,deck,volley,loaded,extensions,isSpell,grabs,look,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,SNIPER,SHRINK,DECOY,YEET,BOMB,COPY,WHEEL,MOVES,LIGHTNING,WALL,ZOMBIE,duo,isDuo} from './cards.mjs'
 // Four sit round a plus in two teams, Red with Gold and Blue with Green. The boss sits alone at the foot of the T.
 export const FULL=5,LAST=11
 export let SIDES=['r','b','g'],ALL=[],HOME=[]
@@ -303,13 +303,26 @@ export function between(x,y){
 }
 export function rebirth(bd,s,side){return {...bd,[s]:side+'p'}}
 // Where help may arrive: the squares his officers started on, or where the pawns did once those are gone.
+const starts=t=>Object.entries(setup()).filter(([,p])=>p===t).map(([s])=>s)
+const rows=(a,side)=>{const c=table(a,side),at=Object.entries(setup());return [at.filter(([,p])=>p[0]===side&&p[1]!=='p'),at.filter(([,p])=>p===side+'p')].map(l=>l.map(([s])=>s).filter(s=>!c.walls.has(s))).find(l=>l.length)||[]}
+const empty=(a,s)=>!a.board[s]&&!table(a,'r').walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s))
+// Whether whoever plays next could take a king because of somebody new on the board.
+const opens=(a,s,p,next)=>{const bd={...a.board,[s]:p};return a.alive.some(f=>{const k=!kin(f,next)&&kingOf(bd,f);return k&&attacked(bd,table(a,next).walls,k,[next])})}
+const span=(x,y)=>{const [a,b]=xy(x),[c,d]=xy(y);return Math.max(Math.abs(a-c),Math.abs(b-d))}
+export const homeOf=(a,p,near,next)=>{const at=starts(p),l=(p[1]==='p'?at:rows(a,p[0])).filter(s=>empty(a,s)&&!opens(a,s,p,next)),far=s=>p[1]==='p'?span(s,near):Math.min(...at.map(q=>span(q,s)))*20+span(s,near);return l.sort((x,y)=>far(x)-far(y))[0]}
+export const berth=(a,p,near,next)=>rows(a,p[0]).filter(s=>empty(a,s)&&!opens(a,s,p,next)).sort((x,y)=>span(x,near)-span(y,near))[0]
+export const missing=(a,side)=>[['q',1],['r',2],['b',2],['n',2],['p',8]].map(([t,n])=>t.repeat(Math.max(0,n-Object.entries(a.board).filter(([s,p])=>p===side+t&&!(a.decoys||[]).some(d=>d.square===s)&&!hollow(a).includes(s)).length))).join('')
+const feints=(a,side)=>{const c=table(a,side),busy=[...(a.armor||[]),...(a.ice||[]),...(a.zombies||[]),...(a.bombs||[]).filter(b=>!b.ground)].map(v=>v.square);return plain(a,side).filter(m=>{const p=a.board[m.from];return p[1]!=='k'&&!a.board[m.to]&&!m.victim&&!m.castle&&!m.rook&&!m.swap&&!m.exit&&!m.push&&!m.promotion&&!busy.includes(m.from)&&!c.walls.duds?.has(m.from)&&!c.foes.some(f=>{const bd=resolve(a.board,m),k=kingOf(bd,f);return k&&attacked(bd,c.walls,k,[side])})})}
 const reinforce=(a,side,type)=>{
- const bd=a.board,c=table(a,side),at=Object.entries(setup()),row=[at.filter(([,p])=>p[0]===side&&p[1]!=='p'),at.filter(([,p])=>p===side+'p')].map(l=>l.map(([s])=>s).filter(s=>!c.walls.has(s))).find(l=>l.length)||[]
- return row.filter(s=>!bd[s]&&!(a.portals||[]).some(p=>p.squares.includes(s))&&!c.foes.some(f=>{const k=kingOf(bd,f);return k&&attacked({...bd,[s]:side+type},c.walls,k,[side])}))
+ const bd=a.board,c=table(a,side)
+ return rows(a,side).filter(s=>!bd[s]&&!(a.portals||[]).some(p=>p.squares.includes(s))&&!c.foes.some(f=>{const k=kingOf(bd,f);return k&&attacked({...bd,[s]:side+type},c.walls,k,[side])}))
 }
 export function aims(a,side,id,from){
  const bd=a.board,c=table(a,side)
  if(id===REINFORCE)return reinforce(a,side,'p')
+ if(id===FEINT){const l=feints(a,side);return [...new Set(l.filter(m=>!from||m.from===from).map(m=>from?m.to:m.from))]}
+ if(id===MEDIC)return missing(a,side)?rows(a,side).filter(s=>empty(a,s)&&!(a.medics||[]).some(m=>m.square===s)):[]
+ if(id===INSURE)return Object.keys(bd).filter(s=>bd[s][0]===side&&bd[s][1]!=='k'&&!c.walls.duds.has(s))
  if(id===HOLE)return ALL.filter(s=>!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s)))
  if(id===WALL){const free=aims(a,side,HOLE),next=s=>straight.map(([x,y])=>step(s,x,y)).filter(q=>free.includes(q));return from?next(from):free.filter(s=>next(s).length)}
  // It flies away from his own side and stops at the first enemy it meets, so whoever stands behind is safe.
@@ -351,6 +364,7 @@ export function blast(a,squares){
 export function targets(a,side,ids,from){
  if(ids.length<2)return aims(a,side,ids[0],from)
  const bd=a.board,c=table(a,side),is=(x,y)=>isDuo(ids,x,y)
+ if(is(MEDIC,REINFORCE)){const l=[...new Set(missing(a,side))];return l.length?l.map(t=>reinforce(a,side,t)).reduce((x,y)=>x.filter(s=>y.includes(s))):[]}
  if(ids.includes(REINFORCE))return reinforce(a,side,recruit(ids))
  if(is(HOLE,HOLE)){const free=aims(a,side,HOLE);return free.filter(s=>quad(s).every(q=>free.includes(q)))}
  if(is(REBORN,DOUBLE)){const s=a.fallen?.[side],p=s&&bd[s];return !s||c.walls.has(s)||p&&(kin(p[0],side)||p[1]==='k'||c.armored.has(s))||c.foes.some(f=>{const k=kingOf(bd,f);return k&&attacked({...bd,[s]:side+'r'},c.walls,k,[side])})?[]:[s]}
@@ -373,6 +387,8 @@ function usablePair(a,side,ids){
  const [id]=duo(ids),foes=foesOf(a,side),own=list=>(list||[]).some(v=>v.side===side)
  if(id===COIN)return !a.extra&&!a.bonus&&!inCheck(a,side)
  if(id===FAKE)return foes.some(f=>count(a,f)>1)
+ if(id===FEIGN)return !a.spare?.[side]
+ if(id===INSURE&&own(a.policies))return false
  if(id===YOINK)return foes.some(f=>count(a,f)>0)
  if(id===HOLE&&own((a.holes||[]).filter(h=>!h.wall))||id===PORTAL&&own(a.portals)||id===GHOST&&own(a.ghosts))return false
  return targets(a,side,ids).length>0
@@ -381,6 +397,8 @@ export function usable(a,side,id){
  const mineIn=list=>(list||[]).some(v=>v.side===side),foes=foesOf(a,side)
  if(id===NOPE)return !!(a.undo?.color?!kin(a.undo.color,side):a.nope)
  if(id===MIRROR)return mirrored(a,side)!=null
+ if(id===FEIGN)return !a.spare?.[side]
+ if(id===FEINT&&(a.extra||a.bonus||mineIn(a.ghosts)||mineFakes(a,side).length||inCheck(a,side))||id===MEDIC&&mineIn(a.medics)||id===INSURE&&mineIn(a.policies))return false
  if([FAKE,YOINK,SABOTAGE,PEEK].includes(id))return foes.some(f=>count(a,f)>0)
  if(id===REDO)return a.past?.[side]?.alive===a.alive.length
  if(id===TIMER)return !!a.timed&&!a.veil

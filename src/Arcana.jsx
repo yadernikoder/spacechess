@@ -1,3 +1,5 @@
+import Tags from './Tags'
+import {FEINT,FEIGN,MEDIC,INSURE} from './cards.mjs'
 import Draft from './Draft'
 import {REINFORCE} from './cards.mjs'
 import {FlakePop,Frosted} from './Snow'
@@ -419,6 +421,8 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   const t=setTimeout(()=>{
    if(cast.id===GOLDEN)sfx('shine')
    else if(cast.id===REBORN)sfx('reborn')
+   else if(cast.id===MEDIC||cast.id===INSURE)sfx(cast.id===MEDIC?'bell':'coins')
+   else if(cast.id===FEINT||cast.id===FEIGN)sfx('poof',0,1.2)
    else if(cast.id===REINFORCE){sfx('slam',0,1.3);sfx('promotion',120);burst(to.x,to.y,'#ffe08a',60,360);dust(to.x,to.y,'#e8d9b0',30)}
    else if(cast.id!==WALL&&cast.id!==SHRINK&&cast.id!==LIGHTNING)voice({[REDO]:4,[FROZEN]:7,[NOPE]:8,[GHOST]:9,[FAKE]:9,[-1]:9,[PORTAL]:11,[HOLE]:12,[ARMOR]:13}[cast.id]||5)
    if(cast.id===REBORN){table.current?.quake?.(.3);burst(to.x,to.y,'#8dffb0',60,360);if(cast.felled)sfx('capture')}
@@ -450,6 +454,10 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   return ()=>timers.forEach(clearTimeout)
  },[lurch?.n])
  // What the wheel's rule just gave somebody.
+ const back=raw.comeback,greeted=useRef(back?.n||0)
+ useEffect(()=>{
+  if(!back||back.n<=greeted.current)return;greeted.current=back.n;const t=setTimeout(()=>{const p=spot(back.square,.5),c=back.why==='medic'?'#ff8a94':'#c8b2ff';sfx(back.why==='medic'?'shine':'reborn');ring(p.x,p.y,c,p.size*2.200,0,.6);burst(p.x,p.y,c,60,360)},lead+TRAVEL+80);return ()=>clearTimeout(t)
+ },[back?.n])
  const boon=raw.boon,given=useRef(boon?.n||0)
  useEffect(()=>{
   if(!boon||boon.n<=given.current)return;given.current=boon.n;const q=last?.exit||last?.to,p=q&&spot(q,.6),wait=lead+TRAVEL+120
@@ -619,10 +627,13 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   const size=document.querySelector('.aDeck')?.offsetWidth/.72||150,read=(q,by)=>{const out=[];document.querySelectorAll(q).forEach((el,i,all)=>{const r=el.getBoundingClientRect();out[by?all.length-1-i:i]={x:r.left+r.width/2,y:r.top+r.height/2,scale:el.offsetWidth/size}});return out}
   places.current={mine:read('.aFan .cTilt'),theirs:read('.aBacks>*',true)}
  })
- function release(chosen){
+ const [patient,treat]=useState(null),sick=patient?.key===turnKey&&spell!=null?patient:null
+ function release(chosen,piece){
+  if(!piece&&aiming&&chosen&&ready2&&pairIds.includes(MEDIC)){const list=[...new Set(ctx.missing)];if(list.length>1){treat({key:turnKey,square:chosen,list});return}piece=list[0]}
+  treat(null)
   if(reach&&!Number.isInteger(chosen)||aiming&&!chosen||!ready2)return
   launch.current={at:held(spell),spent:arc?spell:null}
-  const body={use:spell,...(coined?{boost:slots.filter(i=>i!==spell)}:{}),...(reach?{pick:chosen}:{}),...(linking?{squares:chosen}:aiming?{square:chosen}:{})}
+  const body={use:spell,...(coined?{boost:slots.filter(i=>i!==spell)}:{}),...(reach?{pick:chosen}:{}),...(linking?{squares:chosen}:aiming?{square:chosen}:{}),...(piece?{piece}:{})}
   pick('')
   if(arc)return send('move',body)
   localMove(body)
@@ -1058,13 +1069,15 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  <small>{i%8===0?s[1]:''}{i>=56?s[0]:''}</small></button>
  })}{sides>0&&flat&&<Sides k={sides-1}/>}</div>
  <Arrows stage={stage} at={squareAt} spot={spot} wipe={ply+!!end} cancel={()=>{if(!plan)return false;think(null);return true}}/>
+ {sick&&!promote&&<div className="aPromote" onClick={()=>treat(null)}>{sick.list.map(t=><button key={t} aria-label={pieces[t]} onClick={e=>{e.stopPropagation();release(sick.square,t)}}><Piece p={{type:t,color:side}}/></button>)}</div>}
+ {!end&&(state.medics||state.policies)&&<Tags spot={spot} tags={[...(state.policies||[]).map(p=>({kind:'coin',...p})),...(state.medics||[]).map(m=>({kind:'medic',...m,color:m.side}))]}/>}
  {promote&&<div className="aPromote" onClick={()=>ask(null)}>{promote.map(m=><button key={m.promotion} aria-label={pieces[m.promotion]} onClick={()=>{ask(null);commit(m)}}><Piece p={{type:m.promotion,color:side}}/></button>)}</div>}
  {end&&<div className="aEnd" role="status" style={after?{animationDelay:lead+TRAVEL+500+after+'ms'}:null}><strong>{end.split(' by ')[0]}</strong>{room?.paid?.side===room?.side&&room?.paid?.n>0&&<em className="earned">+<Brook n={room.paid.n}/></em>}{end.includes(' by ')&&<span>{end.split(' by ')[1]}</span>}<Accuracy acc={position.acc} seats={['w','b'].map(c=>[c,who(c)])}/>{arc?<>{!room.solo&&<Rematch mine={!!room.again?.includes(room.side)} theirs={room.again?.replace(room.side,'').length||0} busy={busy} ask={()=>send('rematch')}/>}{room.solo&&<button className="primary" onClick={()=>location.reload()}>Play again</button>}<a className="primary" href={location.pathname}>Leave</a></>:<button className="primary" onClick={()=>location.reload()}>Play again</button>}</div>}
  </div>
  <div className="aSide aTale">{(!arc||room.ready)&&<Moves n={position.round} hot={!!(position.crack||position.edge)}/>}{(!arc||room.ready)&&<ModTag mod={position.mod}/>}<h2 aria-live="polite">{title}</h2>
  {message&&<p role="status">{message}</p>}
  {arc&&!room.ready&&<button className="primary" onClick={invite}>Copy invite link</button>}{arc&&!room.ready&&party}
- <ol>{log.slice(-6).reverse().map(m=><li key={m.ply} className={m.color}><Piece p={{type:m.man||'p',color:m.color}}/><div>{m.ids.length>0&&<b>{m.ids.map((id,i)=><i key={i} style={{color:hues[id]}}>{i>0&&' + '}{deck[id][0]}</i>)}</b>}<span>{m.say||m.late?m.say||'Too slow':m.unseen?'Moved unseen':m.hidden?'Hidden card':m.place?m.place:m.spell?m.coin?(m.coin==='heads'?'Two moves':'Turn skipped'):m.card!=null?deck[m.card][0]:names[m.color]:m.from+' → '+(m.exit||m.to)}{m.promotion?' = '+pieces[m.promotion]:''}</span></div>{(graded[m.ply]||m.grade&&(room||game).ratings)?<em className="graded" style={{color:tints[graded[m.ply]||m.grade]}}><Mark grade={graded[m.ply]||m.grade} marks={marks}/>{graded[m.ply]||m.grade}</em>:m.grade&&!(room||game).ratings&&<em>{m.grade}</em>}</li>)}</ol></div>
+ <ol>{log.filter(m=>!m.spell).slice(-6).reverse().map(m=><li key={m.ply} className={m.color}><Piece p={{type:m.man||'p',color:m.color}}/><div><span>{m.say||m.late?m.say||'Too slow':m.unseen?'Moved unseen':m.hidden?'Hidden card':m.place?m.place:m.spell?m.coin?(m.coin==='heads'?'Two moves':'Turn skipped'):m.card!=null?deck[m.card][0]:names[m.color]:m.from+' → '+(m.exit||m.to)}{m.promotion?' = '+pieces[m.promotion]:''}</span></div>{(graded[m.ply]||m.grade&&(room||game).ratings)?<em className="graded" style={{color:tints[graded[m.ply]||m.grade]}}><Mark grade={graded[m.ply]||m.grade} marks={marks}/>{graded[m.ply]||m.grade}</em>:m.grade&&!(room||game).ratings&&<em>{m.grade}</em>}</li>)}</ol></div>
  </div>
  <div className={'aHand'+(phase==='wait'||end?' resting':'')}>
  <div className="aFan" key={owner}>{!end&&cards.map((c,i)=>{
