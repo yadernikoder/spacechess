@@ -1,3 +1,5 @@
+import Draft from './Draft'
+import {REINFORCE} from './cards.mjs'
 import {FlakePop} from './Snow'
 import {pelt} from './tricks'
 import {useWire} from './wire'
@@ -313,6 +315,7 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
     if(id===YOINK)setTimeout(()=>sfx('yoink'),late);if(id===SABOTAGE)sfx('burn',late+150,.9)
     cast.with?.forEach((w,k)=>throwCard(w,color,{to:p,delay:(k+1)*90,shift:(k+1)*.62,down:color!==side,from:color===side?own||{x:innerWidth/2,y:innerHeight}:chair(color)}))
     if(id===LIGHTNING)setTimeout(()=>{thunder();storm({key:++counter.current,x:p.x,y:p.y,size:p.size});table.current?.wave?.();burst(p.x,p.y,'#bfe4ff',90,620);dust(p.x,p.y,'#3a3348',50)},late)
+    if(id===REINFORCE)setTimeout(()=>{sfx('slam',0,1.3);sfx('promotion',120);burst(p.x,p.y,'#ffe08a',60,360)},late)
     if(id===GOLDEN||id===REBORN)setTimeout(()=>sfx(id===GOLDEN?'shine':'reborn'),late)
     if(id===WALL)setTimeout(()=>{sfx('bricks');for(const q of cast.squares||[]){const w=spot(q,.1);dust(w.x,w.y,'#c98a68',34)}},late)
     if(id===ZOMBIE)setTimeout(()=>{burst(p.x,p.y,'#9be04f',70,300);dust(p.x,p.y,'#4d7f28',40)},late)
@@ -370,7 +373,7 @@ export default function Trio({party,code,start,send,profile,audio,toggleAudio,le
    {due&&v.turn===side&&!v.end&&!v.market&&<Fuse due={due}/>}</div>
   {decree&&<Decree key={decree.key} offer={decree.offer} hand={decree.hand} home={()=>{const el=document.querySelector('.tSelf .tHead');return el?centre(el):{x:80,y:innerHeight}}} effect={(kind,at)=>{if(kind==='land')sfx('whoosh');if(kind==='open')sfx('page');if(kind==='stamp')sfx('stamp');if(kind==='home'){sfx('coins');if(at)burst(at.x,at.y,'#ffcf4a',50,320)}}} answer={yes=>{answered.current=decree.key;if(!yes)sfx('tear');ask('move',{rule:yes})}} done={()=>present(null)}/>}
   {v.drawn!=null&&!v.end&&<Drawn key={'d'+v.stir?.n} id={v.drawn} color="w" hand={hand} busy={busy} place={putDown} pull={el=>pullFrom(el,m=>hands.current?.('near',m))}/>}
-  {stall&&v.market&&(v.market.lot!=null?<Auction key={'a'+v.market.n} market={v.market} ends={ends} busy={busy||!alive} buyer={side} choose={still} seats={seats} bid={n=>trade({bid:n})} leave={()=>trade({out:true})}/>
+  {stall&&v.market&&(v.market.draft?<Draft market={v.market} ends={ends} busy={busy||!alive} buyer={side} seats={seats.map(p=>({...p,tint:TINT[p.color]}))} spots={wares} pick={i=>{sfx('draw');trade({buy:i})}}/>:v.market.lot!=null?<Auction key={'a'+v.market.n} market={v.market} ends={ends} busy={busy||!alive} buyer={side} choose={still} seats={seats} bid={n=>trade({bid:n})} leave={()=>trade({out:true})}/>
    :<Market key={v.market.n} market={v.market} ends={ends} busy={busy||!alive} buyer={side} choose={still} seats={seats} spots={wares} buy={i=>{sfx('coins');trade({buy:i})}} swap={(_,k)=>{sfx('burn');sfx('coins',300,1.15);trade({swap:k})}} burn={i=>{sfx('burn');sfx('coins',300,1.15);trade({burn:i})}} leave={()=>trade({out:true})}/>)}
   {bolt&&<Bolt key={bolt.key} x={bolt.x} y={bolt.y} size={bolt.size} seed={bolt.key}/>}{ready&&<Wheel mod={v.mod} mods={v.mods}/>}
   {gavel&&<Sold sold={gavel} seats={SIDES.map(c=>({color:c,name:room.players[c]?.name}))}/>}

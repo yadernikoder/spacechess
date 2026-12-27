@@ -1,6 +1,7 @@
 import {Chess} from '../chess.js'
-import {initial,publicArc,playArc,expire,actor,opinion,adjudge,stamp,weigh} from './arcana.mjs'
-import {COIN,TOSS,GAVEL,SPINNING} from '../src/cards.mjs'
+import {house,drafted,initial,publicArc,playArc,expire,actor,opinion,adjudge,stamp,weigh} from './arcana.mjs'
+import {PICK} from '../src/draft.mjs'
+import {ARRIVE,COIN,TOSS,GAVEL,SPINNING} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
 import {film,record} from './history.mjs'
 import {deeds,reward} from './social.mjs'
@@ -21,9 +22,9 @@ export async function handleGame(db,id,body,after){
  }
  // The same two again, on the same terms, with the colors changed round.
  async function again(s){
-  const ms=s.ms||0,next=crypto.randomUUID().slice(0,8).toUpperCase(),begin=Date.now()+(s.arc?0:7000),clock=ms?{w:ms,b:ms,start:begin}:null,ids={w:s.ids.b,b:s.ids.w},players={w:s.players.b,b:s.players.w}
+  const ms=s.ms||0,next=crypto.randomUUID().slice(0,8).toUpperCase(),begin=Date.now()+(s.arc?0:7000),clock=ms?{w:ms,b:ms,start:s.arc&&house.draft?0:begin}:null,ids={w:s.ids.b,b:s.ids.w},players={w:s.players.b,b:s.players.w}
   for(const c of ['w','b'])players[c]={...players[c],elo:await db.prepare('select elo from ratings where id=?').bind(ids[c]).first('elo')??1200}
-  await db.prepare('insert into games values(?,?,0)').bind(next,JSON.stringify({evaluation:s.evaluation,ratings:s.ratings,cheats:s.cheats,casual:s.casual,signed:true,ms,arc:s.arc?initial(!!ms,s.arc.open===true,s.arc.preget===true,s.arc.mods||[]):null,w:ids.w,b:ids.b,ids,players,clock,begin,moves:[]})).run()
+  await db.prepare('insert into games values(?,?,0)').bind(next,JSON.stringify({evaluation:s.evaluation,ratings:s.ratings,cheats:s.cheats,casual:s.casual,signed:true,ms,arc:s.arc?drafted(initial(!!ms,s.arc.open===true,s.arc.preget===true,s.arc.mods||[])):null,w:ids.w,b:ids.b,ids,players,clock,begin,moves:[]})).run()
   return next
  }
  if(action==='create'){
@@ -31,7 +32,7 @@ export async function handleGame(db,id,body,after){
  const clock=ms?{w:ms,b:ms,start:0}:null
  const players={w:await player()}
  const flags={evaluation:body.evaluation===true||cheats===true,ratings:body.ratings===true||(body.ratings==null&&(cheats===true||casual===true))}
- const arc=body.arcana===true?initial(!!clock,body.open===true,body.preget===true,body.mods):null
+ const arc=body.arcana===true?drafted(initial(!!clock,body.open===true,body.preget===true,body.mods)):null
  const code=crypto.randomUUID().slice(0,8).toUpperCase()
  await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({...flags,arc,ms,signed:true,w:key,clock,players,ids:{w:id},moves:[],cheats:cheats===true,casual:casual===true&&cheats!==true})).run()
  return Response.json({...flags,arc:arc?publicArc({arc,moves:[]},'w'):null,code,clock,players,side:'w',moves:[],ready:false,cheats:cheats===true,casual:casual===true&&cheats!==true})
@@ -44,7 +45,7 @@ export async function handleGame(db,id,body,after){
  let changed=false,delta,actual,frosty=0
  const held=s.arc&&structuredClone(s.arc.hands)
  const spun=s.arc?.mod?.n||0,sold=s.arc?.sold?.n||0,open=!s.end
- if(action==='join'&&!s.b&&s.w!==key){s.b=key;s.players??={};s.ids??={};s.ids.b=id;s.players.b=await player();s.begin=Date.now()+(s.arc?0:7000);if(s.clock)s.clock.start=s.begin;changed=true}
+ if(action==='join'&&!s.b&&s.w!==key){s.b=key;s.players??={};s.ids??={};s.ids.b=id;s.players.b=await player();s.begin=Date.now()+(s.arc?0:7000);if(s.arc?.market)s.arc.market.ends=Date.now()+PICK+ARRIVE;if(s.clock)s.clock.start=s.begin;changed=true}
  const side=s.w===key?'w':s.b===key?'b':null
  if(!side)return error(s.b?'Lobby full':'Join the lobby first')
  const foe=side==='w'?'b':'w',line=c=>s.b?wire(after,code,c,s.ids?.[c]):undefined,whisper=async bits=>{const t=await line(foe);if(t)after.news.push(news(t,{code,...bits}))}

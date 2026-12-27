@@ -1,6 +1,6 @@
 // Looking for somebody to play with. Whoever looks is a short-lived row in the limits, and so is the table he is called to.
-import {initial} from './arcana.mjs'
-import {initial as table} from './trio.mjs'
+import {house,drafted,initial} from './arcana.mjs'
+import {drafted as seated,initial as table} from './trio.mjs'
 import {parse} from '../src/skins.mjs'
 import {seatsOf} from '../src/trio.mjs'
 const KINDS={chess:2,arcana:2,three:3,duo:4},WAIT=9000,MS=600000
@@ -30,12 +30,12 @@ async function person(db,id){
 }
 async function pair(db,kind,[w,b],now){
  const code=crypto.randomUUID().slice(0,8).toUpperCase(),cards=kind==='arcana',begin=now+(cards?4000:8000)
- await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({paired:true,evaluation:false,ratings:false,cheats:false,casual:false,signed:true,ms:MS,arc:cards?initial(true):null,w,b,ids:{w,b},players:{w:await person(db,w),b:await person(db,b)},clock:{w:MS,b:MS,start:begin},begin,moves:[]})).run()
+ await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({paired:true,evaluation:false,ratings:false,cheats:false,casual:false,signed:true,ms:MS,arc:cards?drafted(initial(true)):null,w,b,ids:{w,b},players:{w:await person(db,w),b:await person(db,b)},clock:{w:MS,b:MS,start:cards&&house.draft?0:begin},begin,moves:[]})).run()
  return code
 }
 async function many(db,kind,ids,now){
  const code='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase(),mode=kind==='duo'?'duo':undefined,seats=seatsOf(mode),players={}
  for(const [i,c] of seats.entries()){const {elo,...p}=await person(db,ids[i]);players[c]=p}
- await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({trio:true,paired:true,mode,ids:Object.fromEntries(seats.map((c,i)=>[c,ids[i]])),players,ms:MS,clock:{...Object.fromEntries(seats.map(c=>[c,MS])),start:now+4000},a:table(true,mode)})).run()
+ await db.prepare('insert into games values(?,?,0)').bind(code,JSON.stringify({trio:true,paired:true,mode,ids:Object.fromEntries(seats.map((c,i)=>[c,ids[i]])),players,ms:MS,clock:{...Object.fromEntries(seats.map(c=>[c,MS])),start:house.draft?0:now+4000},a:seated(table(true,mode))})).run()
  return code
 }

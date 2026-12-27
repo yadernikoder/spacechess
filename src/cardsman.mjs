@@ -14,7 +14,7 @@ export const handWorth=hand=>[...hand].map(cardWorth).sort((a,b)=>b-a).reduce((n
 export const moneyWorth=n=>1.4*Math.min(n,60)+.9*Math.max(0,Math.min(n,150)-60)+.3*Math.max(0,n-150)
 // What the shop could do for somebody with this hand and this much money.
 export function deals(arc,side){
- const m=arc.market,hand=arc.hands[side],money=arc.coins?.[side]||0;if(!m||under(arc.rule?.[side],CHESS))return []
+ const m=arc.market,hand=arc.hands[side],money=arc.coins?.[side]||0;if(!m||m.draft||under(arc.rule?.[side],CHESS))return []
  const gain=(id,price)=>{const base=handWorth(hand)+moneyWorth(money),next=hand.length<5?handWorth([...hand,id]):Math.max(handWorth(hand),...hand.map((_,i)=>handWorth(hand.map((v,k)=>k===i?id:v)))+0);return next+moneyWorth(money-price)-base}
  return m.cards.map((c,i)=>({i,gain:c.sold||c.price>money?-Infinity:gain(c.id,c.price)}))
 }

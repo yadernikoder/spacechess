@@ -3,6 +3,9 @@ import {DatabaseSync} from 'node:sqlite'
 import {serve} from './trio-service.mjs'
 import {plain} from '../src/trio.mjs'
 import {rescue} from './trio.mjs'
+import {house as NoDraft} from './arcana.mjs'
+import {house as NoDraft3} from './trio.mjs'
+NoDraft.draft=NoDraft3.draft=false
 const lite=new DatabaseSync(':memory:');lite.exec('create table accounts(id text primary key);create table sessions(digest text,player text,expires int);create table games(code text primary key,state text,rev int);create table limits(bucket text primary key,attempts int,expires int);create table matches(id text primary key,w text,b text,ended int,info text,film text);create table lockers(player text primary key,brooks int default 0,data text)')
 const db={prepare:q=>({bind:(...v)=>({first:async f=>{const r=lite.prepare(q).get(...v);return f?r?.[f]:r},all:async()=>lite.prepare(q).all(...v),run:async()=>({meta:{changes:lite.prepare(q).run(...v).changes}})})})}
 const real=Date.now;let skew=0;Date.now=()=>real()+skew

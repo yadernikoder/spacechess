@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {ChevronLeft,ChevronRight,X} from 'lucide-react'
-import {ARMOR,BOOMERANG,COIN,DOUBLE,EQUALS,retired,FROZEN,GOLDEN,HOLE,PORTAL,PRESIDENT,SNIPER,SHRINK,DECOY,YEET,BOMB,GHOST,FAKE,YOINK,SWAP,FRIENDLY,REBORN,TIMER,deck} from './cards.mjs'
+import {ARMOR,BOOMERANG,COIN,DOUBLE,EQUALS,retired,REINFORCE,FROZEN,GOLDEN,HOLE,PORTAL,PRESIDENT,SNIPER,SHRINK,DECOY,YEET,BOMB,GHOST,FAKE,YOINK,SWAP,FRIENDLY,REBORN,TIMER,deck} from './cards.mjs'
 import {Stage,borrow,films,gradeFilms,thrown,volleyFilm,useFilm} from './Demo'
 import {Mark} from './motion'
 import {marks,tints} from './Memes'
@@ -48,6 +48,8 @@ const combos=[
  {ids:[HOLE,HOLE],film:films.bigHole,text:'One hole that covers 4 squares.'},
  {ids:[ARMOR,SWAP],film:films.plates,text:'Both pieces get plot armor.'},
  {ids:[REBORN,DOUBLE],film:films.rookBack,text:'It comes back as a rook.'},
+ {ids:[REINFORCE,DOUBLE],film:films.rookHelp,text:'A rook joins you instead of a pawn.'},
+ {ids:[REINFORCE,DOUBLE,DOUBLE],film:films.queenHelp,text:'A queen joins you instead of a pawn.'},
  {ids:[REBORN,PORTAL],film:films.elsewhere,text:'It comes back on any empty square of your half.'},
  {ids:[FRIENDLY,REBORN],film:films.recycle,text:'The piece you captured gets back up as itself, where the other one came from.'},
  {ids:[TIMER,GHOST],film:films.longGhost,text:'The piece stays invisible as long as his clock is hidden.'},

@@ -2,7 +2,8 @@ import {Chess} from '../chess.js'
 import {balance,judge,TOP} from '../src/plan.mjs'
 import {accuracy,book,cardWorth,deals,mark} from '../src/cardsman.mjs'
 import {ROT} from '../src/cards.mjs'
-import {has,held,goal,sinks,cracks,rim,volley,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,extensions,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,spans,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,MELT,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,SHRINK,DECOY,BOMB,YEET,COPY,WHEEL,duo,castable,targets,edit,blast,quad,queenOf,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,GAVEL,RAISE,LIGHTNING,WALL,ZOMBIE,agenda,MODS,CHECKS,MONEY,INFINITE,SPINNING,tie,seam,BOUNTY,allowed,prowl,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
+import {rounds as snake,lay as spread,take as draftCard,hurry} from '../src/draft.mjs'
+import {REINFORCE,recruit,dealt,has,held,goal,sinks,cracks,rim,volley,draw,resolve,options,canPlay,situation,load,isSpell,passed,REDO,TIMER,GOLDEN,COIN,YOINK,SABOTAGE,extensions,grabs,reaches,PEEK,look,isFake,disguise,secret,aimed,spans,aims,between,MIRROR,FROZEN,FAKE,GHOST,NOPE,BOOMERANG,SWAP,BAN,MUDDLE,CHESS,MELT,PAY,GIFT,SPAN,CASH,PACIFIST,ONWARD,OPENED,TINY,HUNGRY,TIRED,DRUNK,POTATO,BLIND,PEACE,SOLO,GUARDS,BUTTER,REBORN,rebirth,SHRINK,DECOY,BOMB,YEET,COPY,WHEEL,duo,castable,targets,edit,blast,quad,queenOf,dues,parts,under,payOf,giftOf,eats,stumble,rollPrice,BULLET,HURRY,TOSS,PORTAL,HOLE,ARMOR,DOUBLE,PRESIDENT,FRIENDLY,askPrice,VISIT,HAGGLE,GAVEL,RAISE,LIGHTNING,WALL,ZOMBIE,agenda,MODS,CHECKS,MONEY,INFINITE,SPINNING,tie,seam,BOUNTY,allowed,prowl,ARRIVE,RUN,STAKES,betGoal,betPays} from '../src/cards.mjs'
 
 // White starts with three random cards. Black starts with two and draws his third on his first turn.
 // With preget every card is drawn at the end of one's own turn instead, in the open, so both start with three.
@@ -222,7 +223,7 @@ export function casts(a,side,hand,board,now,skip=[]){
  hand.forEach((id,i)=>{
   if(!isSpell(id)||skip.includes(id)||hand.indexOf(id)<i&&!hand.some((v,k)=>k!==i&&duo([id,v])))return
   if(id===NOPE){if(a.undo&&a.undo.color!==side)list.push({use:i});return}
-  for(const more of [[],...hand.map((_,k)=>[k]).filter(([k])=>k!==i)]){
+  const doubles=hand.flatMap((v,k)=>v===DOUBLE?[k]:[]);for(const more of [[],...hand.map((_,k)=>[k]).filter(([k])=>k!==i),...(id===REINFORCE&&doubles.length>1?[doubles.slice(0,2)]:[])]){
    const ids=[id,...more.map(k=>hand[k])];if(more.length&&duo(ids)?.[0]!==id||!castable(board,ids,now))continue
    const base={use:i,...(more.length?{boost:more}:{})}
    if(spans(id))for(const x of aims(board,id,now))for(const y of aims(board,id,now,x))list.push({...base,squares:[x,y]})
@@ -305,7 +306,8 @@ function propose(a,side){
 }
 // Three different cards slide onto the table, each with its own price.
 // How often the dealer holds an auction. The checks turn it off.
-export const house={strip:true,judge:true,shop:true,dark:true,lots:true,trouble:.2,drunk:.2}
+export const house={draft:true,strip:true,judge:true,shop:true,dark:true,lots:true,trouble:.2,drunk:.2}
+export const drafted=a=>house.draft?spread(a,snake(['w','b'],a.preget),dealt(a.timed,a.open)):a
 function visit(a){
  if(a.bare)return
  const rounds=Math.min(a.moved.w,a.moved.b)
@@ -360,6 +362,7 @@ function offerBid(s,side,{bid:sum,out,market:n}){
  if(m.out[foe]||(a.coins?.[foe]||0)<=sum||under(a.rule?.[foe],CHESS))hammer(s)
 }
 function haggle(s,side,body){
+ if(s.arc.market.draft)return draftCard(s.arc,side,body.buy)
  if(s.arc.market.lot!=null)return offerBid(s,side,body)
  const {buy:i,burn,market:n,swap,out}=body,a=s.arc,m=a.market
  if(i==null&&burn==null&&!out&&swap==null)return 'The dealer is here'
@@ -568,6 +571,7 @@ const LOST='Something moved'
 export function appraise(s,side,body,time){
  try{
   const a=s.arc,hand=a.hands[side].map(look)
+  if(a.market?.draft)return null
   if(a.market){
    const list=deals(a,side),best=Math.max(0,...list.map(d=>d.gain));if(body.buy!=null)return {score:mark(best*2,(list[body.buy]?.gain||0)*2),weight:.5}
    return body.out&&a.market.lot==null&&best>12?{score:mark(best*2,0),weight:.5}:null
@@ -639,7 +643,7 @@ export function expire(s,now=Date.now()){
  const a=s.arc;if(a)tidy(a)
  if(!s.end&&a?.market){
   if(a.market.ends&&now<a.market.ends+800)return false
-  a.market.lot!=null?hammer(s):pack(s);a.rev=(a.rev||0)+1;weigh(s)
+  a.market.draft?hurry(a):a.market.lot!=null?hammer(s):pack(s);a.rev=(a.rev||0)+1;weigh(s)
   return true
  }
  if(s.end||!a?.due||now<a.due+800)return false
@@ -809,6 +813,7 @@ function act(s,side,body){
   }
   if(id===WALL){a.holes=[...(a.holes||[]),...body.squares.map(square=>({square,side,left:3,wall:true}))];Object.assign(a.cast,{square:body.squares[0],squares:[...body.squares]});finish(s,at(a))}
   if(id===ZOMBIE){a.zombies=[...(a.zombies||[]),{square:body.square,side,left:ROT}];a.cast.square=body.square;finish(s,at(a))}
+  if(id===REINFORCE){const type=recruit(ids);a.fen=edit(board,b=>b.put({type,color:side},body.square)).fen();Object.assign(a.cast,{square:body.square,now:type});finish(s,at(a))}
   if(id===ARMOR){a.armor={square:body.square,side};a.cast.square=body.square}
   if(id===HOLE){a.holes=[...(a.holes||[]),...(is(HOLE,HOLE)?quad(body.square):[body.square]).map(square=>({square,side,left:3}))];a.cast.square=body.square;finish(s,at(a))}
   if(id===PORTAL){a.portals=[...(a.portals||[]),{squares:[...body.squares],side,left:3}];Object.assign(a.cast,{square:body.squares[0],squares:[...body.squares]});if(is(PORTAL,BOMB))a.bombs=[...(a.bombs||[]),{square:body.squares[1],fuse:2,by:side,ground:true}]}

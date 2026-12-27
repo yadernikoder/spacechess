@@ -1,11 +1,12 @@
 import {lay as setTable,kin,made,mate,shore,ALL,xy,SIDES,FULL,HOME,setup,moves,plain,resolve,eaten,usable,aims,between,rebirth,chooses,mirrored,inCheck,kingOf,attacked,table,dues,stumble,depth,look,targets,blast,quad,queenOf,hollow,castable,prowl,tie3,seam3} from '../src/trio.mjs'
+import {rounds as snake,lay as spread,take as draftCard,hurry,leave as unseat} from '../src/draft.mjs'
 import {judge} from './trio-bot.mjs'
 import {accuracy,book,call,stakes,cardWorth,mark} from '../src/cardsman.mjs'
 import {ROT} from '../src/cards.mjs'
-import {retired,has,held,sinks,cracks,dayCard,under,parts,payOf,giftOf,rollPrice,askPrice,betGoal,betPays,PAY,SPAN,CASH,MELT,LIGHTNING,WALL,ZOMBIE,agenda,spans,CHECKS,MONEY,INFINITE,SPINNING,BOUNTY,allowed,HAGGLE,ARRIVE,RAISE,GAVEL,HURRY,RUN,STAKES,BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT,OPENED,POTATO,BLIND,FLIP,MUDDLE,COPY,WHEEL,SHRINK,DECOY,BOMB,YEET,SWAP,duo,extensions,deck,volley,isSpell,isFake,disguise,secret,aimed,REDO,TIMER,FISH,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,HOLE,ARMOR,PEEK,REBORN} from '../src/cards.mjs'
+import {REINFORCE,recruit,dealt,has,held,sinks,cracks,dayCard,under,parts,payOf,giftOf,rollPrice,askPrice,betGoal,betPays,PAY,SPAN,CASH,MELT,LIGHTNING,WALL,ZOMBIE,agenda,spans,CHECKS,MONEY,INFINITE,SPINNING,BOUNTY,allowed,HAGGLE,ARRIVE,RAISE,GAVEL,HURRY,RUN,STAKES,BAN,CHESS,BULLET,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,DRUNK,PEACE,SOLO,GUARDS,BUTTER,RENT,OPENED,POTATO,BLIND,FLIP,MUDDLE,COPY,WHEEL,SHRINK,DECOY,BOMB,YEET,SWAP,duo,extensions,deck,volley,isSpell,isFake,disguise,secret,aimed,REDO,TIMER,FISH,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,HOLE,ARMOR,PEEK,REBORN} from '../src/cards.mjs'
 const any=l=>l[Math.floor(Math.random()*l.length)]
 // The same deck as at the small table: he may well hold two of a kind.
-const pool=a=>[...deck.keys()].flatMap(id=>retired(id)||id===TIMER&&!a.timed?[]:id<7||id===DOUBLE?[id,id]:[id]).flatMap(id=>id===dayCard()?[id,id]:[id])
+const pool=a=>dealt(a.timed)
 const earn=(a,side,n)=>{a.coins={...a.coins,[side]:(a.coins?.[side]||0)+n}}
 // Under the Chess rule a card is money, and so is one that finds no room.
 const draw=(a,side)=>{if(a.bare)return;const h=a.hands[side];if(under(a.rule?.[side],CHESS))earn(a,side,MELT);else if(h.length<FULL)h.push(any(pool(a)));else earn(a,side,CASH)}
@@ -94,6 +95,7 @@ function hammer(a){
  a.sold={n:++a.n,id:m.lot,bids:{...Object.fromEntries(SIDES.map(c=>[c,0])),...m.bids},winner};pack(a);if(a.due)a.due+=GAVEL
 }
 export function haggle(a,side,body){
+ if(a.market.draft)return draftCard(a,side,body.buy)
  const m=a.market,rest=a.alive.filter(c=>c!==side),cash=c=>a.coins?.[c]||0
  if(body.market==null)return 'The dealer is here'
  if(m.n!==body.market||m.out[side]||!a.alive.includes(side))return 'You are out'
@@ -153,7 +155,7 @@ function lay(a,side,i){
 export function expire(a,now){
  setTable(a.mode);if(a.portals?.some(p=>p.inf))a.portals=a.portals.filter(p=>!p.inf);joinSides(a)
  if(a.end)return false
- if(a.market){if(now<a.market.ends+800)return false;a.market.lot!=null?hammer(a):pack(a);rouse(a);return true}
+ if(a.market){if(now<a.market.ends+800)return false;if(a.market.draft){hurry(a);return true}a.market.lot!=null?hammer(a):pack(a);rouse(a);return true}
  if(!a.due||now<a.due+800)return false
  const side=a.turn;if(a.undo&&a.undo.color!==side)delete a.undo
  a.last=null;event(a,-2,side);pass(a,side);return true
@@ -215,7 +217,8 @@ export function eliminate(a,side,why,more){
  delete a.undo
  for(const k of ['rule','offer','bets','drawn'])if(a[k])a[k]={...a[k],[side]:undefined}
  if(a.alive.every(c=>kin(c,a.alive[0]))){a.end={winner:a.alive[0],...(a.mode?{team:SIDES.filter(c=>kin(c,a.alive[0]))}:{})};delete a.market;delete a.due;return}
- if(a.market){if(a.market.bids)delete a.market.bids[side];if(a.alive.every(c=>a.market.out[c]))a.market.lot!=null?hammer(a):pack(a)}
+ if(a.market?.draft)unseat(a,side)
+ else if(a.market){if(a.market.bids)delete a.market.bids[side];if(a.alive.every(c=>a.market.out[c]))a.market.lot!=null?hammer(a):pack(a)}
  if(a.turn===side)pass(a,side)
 }
 const perish=(a,s,p)=>{forget(a,s);a.fallen={...a.fallen,[p[0]]:s};const bet=a.bets?.[p[0]]?.active;if(bet?.kind==='clean')bet.lost=true}
@@ -281,7 +284,9 @@ function crumble(a,next){
  a.holes=[...(a.holes||[]).filter(h=>!ring.includes(h.square)),...ring.map(square=>({square,side:'edge',edge:true,left:1}))]
 }
 // When only one side still has men and everybody else is down to his king, the cards, the money and the tricks are put away.
-export const house={strip:true}
+export const house={strip:true,draft:true}
+// The same table with the cards still on it, waiting to be picked.
+export const drafted=a=>house.draft?spread(a,snake(SIDES),pool(a)):a
 const lonely=a=>{if(!house.strip)return false;const armed=a.alive.filter(c=>Object.keys(a.board).some(s=>a.board[s][0]===c&&a.board[s][1]!=='k'&&!(a.decoys||[]).some(d=>d.square===s)));return !armed.length||armed.every(c=>kin(c,armed[0]))&&a.alive.some(c=>!kin(c,armed[0]))}
 function strip(a){
  a.board={...a.board};for(const d of a.decoys||[])delete a.board[d.square]
@@ -603,6 +608,7 @@ function cast(a,side,body,held,hand,acted){
    fake(queen);if(is(DECOY,GHOST))put('ghosts',{square,side,left:3})
   }else{fake(square);if(is(DECOY,DECOY)){const q=any(aims({...a,decoys:[]},side,DECOY));if(q){a.board={...a.board,[q]:side+'q'};fake(q)}}}
  }
+ if(id===REINFORCE){a.board={...a.board,[square]:side+recruit(ids)};Object.assign(a.cast,{square,now:recruit(ids)})}
  if(id===REBORN){
   const p=a.board[square];a.cast.square=square;a.cast.felled=p
   forget(a,square);if(p)a.fallen={...a.fallen,[p[0]]:square}

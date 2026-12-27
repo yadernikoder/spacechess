@@ -1,5 +1,5 @@
 // Arcana for three on a T: a bar of 14 by 8 with a stem of 8 by 3. Red sits at the foot, Blue on the left, Green on the right.
-import {has,under,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,PEACE,SOLO,GUARDS,RENT,FEE,RATE,deck,volley,loaded,extensions,isSpell,grabs,look,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,SNIPER,SHRINK,DECOY,YEET,BOMB,COPY,WHEEL,MOVES,LIGHTNING,WALL,ZOMBIE,duo,isDuo} from './cards.mjs'
+import {REINFORCE,recruit,has,under,BAN,PACIFIST,ONWARD,TINY,HUNGRY,TIRED,PEACE,SOLO,GUARDS,RENT,FEE,RATE,deck,volley,loaded,extensions,isSpell,grabs,look,REDO,PASS,TIMER,FISH,CASTLE,GOLDEN,COIN,YOINK,SABOTAGE,DOUBLE,MIRROR,FROZEN,BOOMERANG,SWAP,FAKE,GHOST,NOPE,PRESIDENT,PORTAL,FRIENDLY,COPYCAT,HOLE,ARMOR,PEEK,REBORN,SNIPER,SHRINK,DECOY,YEET,BOMB,COPY,WHEEL,MOVES,LIGHTNING,WALL,ZOMBIE,duo,isDuo} from './cards.mjs'
 // Four sit round a plus in two teams, Red with Gold and Blue with Green. The boss sits alone at the foot of the T.
 export const FULL=5,LAST=11
 export let SIDES=['r','b','g'],ALL=[],HOME=[]
@@ -302,8 +302,14 @@ export function between(x,y){
  return way.includes(null)?null:way
 }
 export function rebirth(bd,s,side){return {...bd,[s]:side+'p'}}
+// Where help may arrive: the squares his officers started on, or where the pawns did once those are gone.
+const reinforce=(a,side,type)=>{
+ const bd=a.board,c=table(a,side),at=Object.entries(setup()),row=[at.filter(([,p])=>p[0]===side&&p[1]!=='p'),at.filter(([,p])=>p===side+'p')].map(l=>l.map(([s])=>s).filter(s=>!c.walls.has(s))).find(l=>l.length)||[]
+ return row.filter(s=>!bd[s]&&!(a.portals||[]).some(p=>p.squares.includes(s))&&!c.foes.some(f=>{const k=kingOf(bd,f);return k&&attacked({...bd,[s]:side+type},c.walls,k,[side])}))
+}
 export function aims(a,side,id,from){
  const bd=a.board,c=table(a,side)
+ if(id===REINFORCE)return reinforce(a,side,'p')
  if(id===HOLE)return ALL.filter(s=>!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s)))
  if(id===WALL){const free=aims(a,side,HOLE),next=s=>straight.map(([x,y])=>step(s,x,y)).filter(q=>free.includes(q));return from?next(from):free.filter(s=>next(s).length)}
  // It flies away from his own side and stops at the first enemy it meets, so whoever stands behind is safe.
@@ -345,6 +351,7 @@ export function blast(a,squares){
 export function targets(a,side,ids,from){
  if(ids.length<2)return aims(a,side,ids[0],from)
  const bd=a.board,c=table(a,side),is=(x,y)=>isDuo(ids,x,y)
+ if(ids.includes(REINFORCE))return reinforce(a,side,recruit(ids))
  if(is(HOLE,HOLE)){const free=aims(a,side,HOLE);return free.filter(s=>quad(s).every(q=>free.includes(q)))}
  if(is(REBORN,DOUBLE)){const s=a.fallen?.[side],p=s&&bd[s];return !s||c.walls.has(s)||p&&(kin(p[0],side)||p[1]==='k'||c.armored.has(s))||c.foes.some(f=>{const k=kingOf(bd,f);return k&&attacked({...bd,[s]:side+'r'},c.walls,k,[side])})?[]:[s]}
  if(is(REBORN,PORTAL))return a.fallen?.[side]?ALL.filter(s=>depth(side,s)>1&&depth(side,s)<6&&!bd[s]&&!c.walls.has(s)&&!(a.portals||[]).some(p=>p.squares.includes(s))&&!c.foes.some(f=>[1,-1].some(k=>bd[beside(s,side,k)]===f+'k'))):[]

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
+import {house as NoDraft} from './arcana.mjs'
+import {house as NoDraft3} from './trio.mjs'
+NoDraft.draft=NoDraft3.draft=false
 const endpoint=process.argv[2]
 const users=['w','b'].map(s=>({username:'qa_'+s+randomBytes(5).toString('hex'),password:randomBytes(24).toString('hex')}))
 console.log('Temporary test users',users.map(u=>u.username))

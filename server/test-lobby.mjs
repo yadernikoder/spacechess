@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import {handleGame} from './game.mjs'
+import {house as NoDraft} from './arcana.mjs'
+import {house as NoDraft3} from './trio.mjs'
+NoDraft.draft=NoDraft3.draft=false
 let row,code
 (await import('./arcana.mjs')).house.lots=0
 const limits={},bank=[]

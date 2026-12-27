@@ -67,6 +67,8 @@ export const films={
  bigHole:{men:{r:['r','b']},frames:[...pick({r:[1,0]}),{at:{r:[1,0]},used:true,hole:[[1,2],[2,2],[1,3],[2,3]],ms:900},{at:{r:[1,1]},used:true,hole:[[1,2],[2,2],[1,3],[2,3]],no:[1,2],ms:1500}]},
  plates:{men:{r:['r','w'],n:['n','w']},frames:[...pick({r:[1,4],n:[3,1]}),{at:{r:[1,4],n:[3,1]},used:true,armor:'r'},{at:{r:[3,1],n:[1,4]},used:true,armor:'r',ms:900},{at:{r:[3,1],n:[1,4]},used:true,armor:'n',ms:1300}]},
  rookBack:{men:{r:['r','w']},frames:[...pick({}),{at:{r:[2,2]},used:true,ms:1900}]},
+ rookHelp:{men:{r:['r','w'],n:['n','w']},frames:[...pick({n:[3,4]}),{at:{n:[3,4]},used:true,marks:[[1,4],[2,4],[4,4]],ms:900},{at:{n:[3,4],r:[1,4]},used:true,ms:1900}]},
+ queenHelp:{men:{q:['q','w'],n:['n','w']},frames:[...pick({n:[3,4]},3),{at:{n:[3,4]},used:true,marks:[[1,4],[2,4],[4,4]],ms:900},{at:{n:[3,4],q:[2,4]},used:true,ms:1900}]},
  elsewhere:{men:{p:['p','w']},frames:[...pick({}),{at:{},used:true,marks:[[2,1]]},{at:{p:[1,3]},used:true,ms:1700}]},
  recycle:{men:{r:['r','w'],n:['n','w']},frames:[...pick({r:[1,4],n:[1,1]}),{at:{r:[1,4],n:[1,1]},used:true,marks:[[1,1]]},{at:{r:[1,1],n:[1,4]},used:true,tag:'+2',ms:1700}]},
  longGhost:{men:{n:['n','w']},frames:[...pick({n:[1,4]}),{at:{n:[1,4]},used:true,ghost:'n'},{at:{n:[2,2]},used:true,ghost:'n'},{at:{n:[3,0]},used:true,ghost:'n',ms:1400}]},
@@ -104,6 +106,7 @@ export const films={
  29:solo({r:['r','b']},{r:[2,0]},{at:{r:[2,0]},hole:[[2,2]]},{at:{r:[2,1]},hole:[[2,2]],ms:700},{at:{r:[2,1]},hole:[[2,2]],shake:'r',no:[2,2],ms:1600}),
  30:(()=>{const s={n:[2,4],r:[2,0]};return solo({n:['n','w'],r:['r','b']},s,{at:s,armor:'n'},{at:{n:[2,4],r:[2,3]},armor:'n'},{at:{n:[2,4],r:[2,3]},armor:'n',shake:'r',no:[2,3],ms:1600})})(),
  31:swapCards({h1:3,h2:5},hers,{at:{h1:hers.h1,h2:[2.5,.45]},ms:2000},{at:hers,ms:900}),
+ 41:solo({r:['r','w'],n:['n','w'],p:['p','w']},{r:[0,4],n:[3,4]},{at:{r:[0,4],n:[3,4]},marks:[[1,4],[2,4],[4,4]],ms:1000},{at:{r:[0,4],n:[3,4],p:[2,4]},ms:900},{at:{r:[0,4],n:[3,4],p:[2,3]},ms:1500}),
  32:solo({n:['n','w'],r:['r','b'],p:['p','w']},{n:[2,2],r:[2,0]},{at:{r:[2,2]},ms:900},{at:{r:[2,2]},marks:[[2,2]]},{at:{p:[2,2]},ms:1800})
 }
 

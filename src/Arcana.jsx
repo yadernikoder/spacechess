@@ -1,3 +1,5 @@
+import Draft from './Draft'
+import {REINFORCE} from './cards.mjs'
 import {FlakePop,Frosted} from './Snow'
 import {useDeeper,blend} from './scale'
 import {onPace} from './pace'
@@ -417,6 +419,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   const t=setTimeout(()=>{
    if(cast.id===GOLDEN)sfx('shine')
    else if(cast.id===REBORN)sfx('reborn')
+   else if(cast.id===REINFORCE){sfx('slam',0,1.3);sfx('promotion',120);burst(to.x,to.y,'#ffe08a',60,360);dust(to.x,to.y,'#e8d9b0',30)}
    else if(cast.id!==WALL&&cast.id!==SHRINK&&cast.id!==LIGHTNING)voice({[REDO]:4,[FROZEN]:7,[NOPE]:8,[GHOST]:9,[FAKE]:9,[-1]:9,[PORTAL]:11,[HOLE]:12,[ARMOR]:13}[cast.id]||5)
    if(cast.id===REBORN){table.current?.quake?.(.3);burst(to.x,to.y,'#8dffb0',60,360);if(cast.felled)sfx('capture')}
    if(cast.id===LIGHTNING){thunder();storm({key:++counter.current,x:to.x,y:to.y,size:to.size});table.current?.quake?.(1);burst(to.x,to.y,'#bfe4ff',90,620);burst(to.x,to.y,'#ffffff',40,380);dust(to.x,to.y,'#3a3348',50)}
@@ -699,7 +702,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  const wares=useRef([]),bought=useRef(null),[known,reveal]=useState(null),[spied,suspect]=useState(null)
  const lively=!end&&!tossing&&!raw.market&&(!arc||room.ready)
  // He waits for the last move to land, takes the middle of the screen, and is gone when the game says so.
- const visitor=end?null:position.market||null,[stall,pitch]=useState(null),stock=useRef(visitor),[customer,serve]=useState(null)
+ const visitor=end||arc&&!room.ready?null:position.market||null,[stall,pitch]=useState(null),stock=useRef(visitor),[customer,serve]=useState(null)
  if(visitor)stock.current=visitor
  const patience=useMemo(()=>visitor?Date.now()+visitor.endsIn:null,[position]),lastEnds=useRef(patience)
  if(patience)lastEnds.current=patience
@@ -713,7 +716,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  const stockHand=()=>arc||buyer===owner?hand:raw.hands[buyer].map(look)
  // The first click pays and takes it off the table. With a full hand the second one says what goes for it.
  function deal3(i){
-  const c=stock.current.cards[i],body={buy:i,market:stock.current.n},p=wares.current[i];sfx('coins')
+  const c=stock.current.cards[i],body={buy:i,market:stock.current.n},p=wares.current[i];sfx(stock.current.draft?'draw':'coins')
   if(p){burst(p.x,p.y,'#ffcf4a',34,280);if(stockHand().length<5)bought.current={id:c.id,x:p.x,y:p.y}}
   if(arc)send('move',body);else localMove(body,buyer)
  }
@@ -742,7 +745,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
   position.market.cards.forEach((c,i)=>{
    if(!c.sold||was.cards[i].sold||c.sold===owner)return
    // He got there first.
-   const p=wares.current[i];sfx('coins');if(!p)return
+   const p=wares.current[i];sfx(position.market.draft?'draw':'coins');if(!p||position.market.draft)return
    burst(p.x,p.y,'#ffcf4a',34,280);sfx('yoink')
    const home=document.querySelector('.aBacks'),to=()=>home?centre(home):{x:innerWidth/2,y:80}
    hands.current?.('far',[{t:0,at:()=>p,pose:'pinch',prop:'card'},{t:420,at:to,pose:'pinch',prop:'card'},{t:540,at:to,pose:'open'}])
@@ -1000,7 +1003,7 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  const veneer=played.length?last?.mask||deck[played.at(-1)][2]:null,mark2=last&&[last.from,last.to,last.exit]
  const locked=!dreaming&&(busy||!!deal||phase!=='play'||!!end||!!promote||!!risen||unveiling)
  const flipped=arc?room.side==='b':false,turned=flipped!==(!end&&!!under(position.rule,FLIP))
- const title=end||(raw.market?raw.market.lot!=null?'Auction':'Black market':null)||(arc&&!room.ready?'Lobby '+room.code:names[acting]+(tossing?' flips a coin':raw.burner?' has a full hand':mine&&ctx.trapped?' is trapped':board.inCheck()?' in check':' to move'))
+ const title=end||(raw.market&&(!arc||room.ready)?raw.market.draft?'Card draft':raw.market.lot!=null?'Auction':'Black market':null)||(arc&&!room.ready?'Lobby '+room.code:names[acting]+(tossing?' flips a coin':raw.burner?' has a full hand':mine&&ctx.trapped?' is trapped':board.inCheck()?' in check':' to move'))
  const picks=!end&&phase==='play'?position.law?.picks:null
  const loser=end&&/^(White|Black) wins/.test(end)?end.startsWith('White')?'b':'w':null
  const who=c=>room?.players?.[c]?.name||names[c]
@@ -1084,7 +1087,8 @@ export default function Arcana({party,addBot,profileOf,room,busy,message,send,in
  {risen&&<Drawn key={risen.id+':'+position.price+':'+ply} id={risen.id} color={risen.color} hand={arc||risen.color===owner?hand:raw.hands[risen.color].map(look)} busy={busy} place={placeCard} pull={pull}/>}
  {stall&&stock.current?.lot!=null&&!stall.leaving&&<Auction key={'a'+stall.n} market={arc?position.market||stock.current:publicArc(game,buyer).market||stock.current} ends={lastEnds.current} busy={busy} buyer={buyer} choose={serve} leave={leaveShop} bid={placeBid} seats={seating(buyer)}/>}
  {unveiling&&<Sold sold={raw.sold} seats={seating(owner)}/>}
- {stall&&stock.current&&stock.current.lot==null&&<Market key={stall.n} market={stock.current} ends={lastEnds.current} leaving={stall.leaving} busy={busy} buyer={buyer} choose={serve} buy={deal3} swap={makeRoom} burn={burnWare} leave={leaveShop} spots={wares}
+ {stall&&stock.current?.draft&&<Draft market={stock.current} ends={lastEnds.current} leaving={stall.leaving} busy={busy} buyer={buyer} pick={deal3} seats={seating(buyer)} spots={wares}/>}
+ {stall&&stock.current&&!stock.current.draft&&stock.current.lot==null&&<Market key={stall.n} market={stock.current} ends={lastEnds.current} leaving={stall.leaving} busy={busy} buyer={buyer} choose={serve} buy={deal3} swap={makeRoom} burn={burnWare} leave={leaveShop} spots={wares}
   seats={[owner,rival].map(c=>({color:c,name:who(c),mine:!arc||c===owner,coins:c===owner?position.coins:arc?position.foeCoins:raw.coins?.[c]||0,hand:c===owner?hand:arc?null:raw.hands[c].map(look),banned:!!under(c===owner?position.rule:arc?null:raw.rule?.[c],CHESS)}))}/>}
  <Guard quiet><Memes on={!!(room||game).ratings} last={last} ply={ply} fen={position.fen} end={end} hold={after} lead={lead+(last?.ids?.length?250:0)} spot={spot} stage={stage} report={(n,g)=>grade(v=>({...v,[n]:g}))}/></Guard>
  {bolt&&<Bolt key={bolt.key} x={bolt.x} y={bolt.y} size={bolt.size} seed={bolt.key}/>}{(!arc||room.ready)&&<Wheel mod={position.mod} mods={position.mods}/>}

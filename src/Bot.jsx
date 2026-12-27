@@ -1,3 +1,5 @@
+import {drafted} from '../server/arcana.mjs'
+import {picker,favourite} from './draft.mjs'
 import {useEffect,useRef,useState} from 'react'
 import Arcana from './Arcana'
 import Guard from './Guard'
@@ -16,7 +18,8 @@ export default function Bot({open,stage}){
  if(!table.current){
   const seconds=Number(params.get('seconds')),ms=[10,30,60,180,300,600].includes(seconds)?seconds*1000:0
   table.current={arc:initial(ms>0,open||params.get('open')==='1',params.get('preget')==='1',params.has('mods')?params.get('mods').split('').map(Number):undefined),moves:[],solo:true,beside:true,ratings:params.get('ratings')==='1',evaluation:params.get('evaluation')==='1',clock:ms?{w:ms,b:ms,start:Date.now()}:null}
-  stage?.(table.current)
+  // A prepared table starts as it is. Otherwise the cards are picked first.
+  if(stage)stage(table.current);else{drafted(table.current.arc);if(table.current.clock)table.current.clock.start=0}
  }
  const me=useRef({name:'You',pic:'0'})
  useState(()=>{try{const p=JSON.parse(sessionStorage.getItem('spacechess.me'));if(p?.name)me.current=p}catch{}})
@@ -84,6 +87,11 @@ export default function Bot({open,stage}){
    const cast=s.arc.cast
    if(cast?.id===COIN&&tossed.current!==cast.n){tossed.current=cast.n;await rest(TOSS+250);if(!live||s.end)return}
    if(s.arc.market){
+    if(s.arc.market.draft){
+     const m=s.arc.market,step=m.step;if(picker(m)!=='b')return
+     await rest(rand(1100,2300));if(live&&s.arc.market===m&&m.step===step&&picker(m)==='b')act('b',{buy:favourite(m,25),market:-1})
+     return
+    }
     if(s.arc.market.out.b)return
     if(s.arc.market.lot!=null){
      // He knows what the card is worth to him, starts lower and answers raises until he gets there.
@@ -154,6 +162,7 @@ export default function Bot({open,stage}){
   function rescue(){
    if(!live||s.end||turn()!=='b')return
    const a=s.arc
+   if(picker(a.market)==='b')return act('b',{buy:favourite(a.market),market:-1})
    if(a.market)return act('b',{out:true,market:a.market.n})
    if(a.drawn?.b!=null)act('b',{place:a.hands.b.length<5?a.hands.b.length:-1})
    if(a.offer?.b)return act('b',{rule:false})

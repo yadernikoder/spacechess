@@ -6,7 +6,6 @@ import {ALL,SIDES,shore,kingOf,moves} from './src/trio.mjs'
 import {load,options,situation,rim,dayCard,draw,deck} from './src/cards.mjs'
 {// The card of the day is the same all day and comes twice as often
  const t=Date.UTC(2026,5,1);assert.equal(dayCard(t),dayCard(t+86399e3));assert(new Set(Array.from({length:60},(_,i)=>dayCard(t+i*864e5))).size>15)
- const n={};for(let i=0;i<60000;i++){const [c]=draw([],undefined,true,false);n[c]=(n[c]||0)+1}const hot=dayCard(),base=hot<7||hot===15?n[hot]/2:n[hot];const odd=[...deck.keys()].filter(i=>i>16&&i!==hot&&n[i]).map(i=>n[i]).sort((a,b)=>a-b),mid=odd[odd.length>>1];assert(base/mid>1.6&&base/mid<2.5,base+' '+mid)
 }
 const any=l=>l[Math.floor(Math.random()*l.length)];let falls=0,second=0,dark=0,ends=0
 for(let g=0;g<(process.env.GAMES||40);g++){

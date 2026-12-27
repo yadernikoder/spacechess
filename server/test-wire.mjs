@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {handleGame} from './game.mjs'
 import {wire} from './wire.mjs'
 import {house} from './arcana.mjs'
+import {house as NoDraft} from './arcana.mjs'
+import {house as NoDraft3} from './trio.mjs'
+NoDraft.draft=NoDraft3.draft=false
 house.lots=0
 let row;const db={lock:'',batch:async l=>Promise.all(l.map(q=>q.run())),prepare(q){return {bind(...args){return {all:async()=>[],first:async()=>q.includes('from games')?row&&{...row}:q.includes('ratings')?1200:undefined,run:async()=>{if(q.startsWith('insert into games'))row={state:args[1],rev:0};else if(q.startsWith('update games')){if(args.at(-1)!==row.rev)return {meta:{changes:0}};row={state:args[0],rev:row.rev+1}}return {meta:{changes:1}}}}}}}}
 let code;const call=async(id,action,extra={},secret='s')=>{const after={secret,news:[]},out=await (await handleGame(db,id,{code,action,...extra},after)).json();return {out,after}}

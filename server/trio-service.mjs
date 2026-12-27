@@ -1,6 +1,7 @@
 // Lobbies for three. Same accounts and the same tables as everywhere else, but a server of its own.
-import {initial,play,view,eliminate,expire} from './trio.mjs'
+import {house,drafted,initial,play,view,eliminate,expire} from './trio.mjs'
 import {act,boss,shop} from './trio-bot.mjs'
+import {picker,favourite} from '../src/draft.mjs'
 import {seatsOf,plain} from '../src/trio.mjs'
 import {COIN,TOSS,SPINNING} from '../src/cards.mjs'
 import {parse,EMOTES} from '../src/skins.mjs'
@@ -46,7 +47,7 @@ export async function serve(db,req,ip,after){
  const SIDES=seatsOf(s.mode),held=s.a&&structuredClone(s.a.hands)
  let side=SIDES.find(c=>s.ids[c]===id),changed=false
  // As soon as every chair is taken, the cards are dealt.
- function begin(){if(SIDES.every(c=>s.ids[c])){s.a=initial(!!s.clock,s.mode,s.mods);if(s.clock)s.clock.start=now+3000}}
+ function begin(){if(SIDES.every(c=>s.ids[c])){s.a=drafted(initial(!!s.clock,s.mode,s.mods));if(s.clock)s.clock.start=s.a.market?0:now+3000}}
  if(action==='join'&&!side){
   // Whoever comes first sits down as the partner.
   side=(s.mode==='duo'?['y','b','g','r']:SIDES).find(c=>!s.ids[c]);if(!side)return error('Lobby full')
@@ -87,7 +88,7 @@ export async function serve(db,req,ip,after){
    s.again=[...new Set([...(s.again||[]),side])];changed=true
    if(SIDES.every(c=>s.ids[c]==='bot'||s.again.includes(c))){
     const from=s.mode==='duo'?{r:'g',b:'r',y:'b',g:'y'}:s.mode==='boss'?{r:'r',b:'g',g:'b'}:{r:'g',b:'r',g:'b'},ms=s.ms||0,next='T'+crypto.randomUUID().replace(/-/g,'').slice(0,7).toUpperCase(),turn=o=>Object.fromEntries(SIDES.map(c=>[c,o[from[c]]]))
-    await sql('insert into games values(?,?,0)',next,JSON.stringify({trio:true,ratings:s.ratings,ids:turn(s.ids),players:turn(s.players),ms,mode:s.mode,clock:ms?clockOf(s.mode,ms,now+3000):null,mods:s.mods,a:initial(!!ms,s.mode,s.mods)})).run();s.next=next
+    await sql('insert into games values(?,?,0)',next,JSON.stringify({trio:true,ratings:s.ratings,ids:turn(s.ids),players:turn(s.players),ms,mode:s.mode,clock:ms?clockOf(s.mode,ms,house.draft?0:now+3000):null,mods:s.mods,a:drafted(initial(!!ms,s.mode,s.mods))})).run();s.next=next
    }
   }
  }
@@ -123,14 +124,15 @@ export async function serve(db,req,ip,after){
   }
  }else if(action==='move'||action==='resign')return error(a?'Game finished':'Waiting for players')
  // The computer takes its time, and whoever asks next finds its move made.
- const bots=a&&!a.end?SIDES.filter(c=>s.ids[c]==='bot'&&a.alive.includes(c)):[],bot=a?.market?bots.find(c=>!a.market.out[c]):bots.find(c=>c===a.turn)
+ const bots=a&&!a.end?SIDES.filter(c=>s.ids[c]==='bot'&&a.alive.includes(c)):[],bot=a?.market?bots.find(c=>a.market.draft?picker(a.market)===c:!a.market.out[c]):bots.find(c=>c===a.turn)
  if(bot&&(a.market?!a.market.out[bot]:a.turn===bot)){
-  const shopping=!!a.market,key=[bot,a.ply,a.wrath?.n||0,a.cast?.n||0,shopping?a.market.n:0].join(':'),hurry=t&&t[bot]<15000||a.due
+  const shopping=!!a.market,key=[bot,a.ply,a.wrath?.n||0,a.cast?.n||0,shopping?a.market.n+'.'+(a.market.step||0):0].join(':'),hurry=t&&t[bot]<15000||a.due
   const wait=()=>s.think={key,at:now+(shopping?2600+Math.random()*2500:hurry?600:1300+Math.random()*1500)+(!shopping&&a.last?.ids?.length?900:0)+(a.cast?.id===COIN&&!shopping?TOSS:0)+Math.max(0,(s.spin||0)-now)}
   if(s.think?.key!==key){wait();if(t?.start>now)s.think.at+=t.start-now;changed=true}
   else if(now>=s.think.at){
    const ply=a.ply;changed=true
-   if(shopping){try{shop(a,bot)}catch{play(a,bot,{out:true,market:a.market?.n})}wait()}
+   if(a.market?.draft){play(a,bot,{buy:favourite(a.market,25),market:-1});delete s.think}
+   else if(shopping){try{shop(a,bot)}catch{play(a,bot,{out:true,market:a.market?.n})}wait()}
    else{
     try{s.players[bot].boss?boss(a):act(a,bot)}catch(e){console.error('Bot stumbled',e?.message);const m=plain(a,bot)[0];if(m)play(a,bot,{slots:[],move:m})}
     spend(bot,ply);if(a.cast?.id===COIN&&a.cast.color===bot&&t?.start)t.start+=TOSS;delete s.think
