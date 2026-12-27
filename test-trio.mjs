@@ -134,7 +134,7 @@ const go=(a,from,sq,slots=[],more)=>play(a,a.turn,{slots,move:{from,to:sq,...mor
   }
   if(a.end)a.end.winner?ends++:draws++
  }
- for(const [i,c] of deck.entries())if(![10,NOPE].includes(i))assert(seen[i],'never played '+c[0]);console.log('Random games passed',{ends,draws,outs,longest,...tally,ms:Date.now()-at})
+ for(const [i,c] of deck.entries())if(![10,40,NOPE].includes(i))assert(seen[i],'never played '+c[0]);console.log('Random games passed',{ends,draws,outs,longest,...tally,ms:Date.now()-at})
 }
 {// The new pack: cards, pairs and rules
  const C=await import('./src/cards.mjs'),TR=await import('./src/trio.mjs'),{SNIPER,SHRINK,DECOY,YEET,BOMB,GHOST,COPY,WHEEL,POTATO,BLIND,OPENED,TIMER}=C

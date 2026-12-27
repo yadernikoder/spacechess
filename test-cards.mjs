@@ -158,7 +158,7 @@ console.log('Equals, Yoink, Sabotage and Double passed')
 {// Random starting hands
  const seen=new Set(),pairs=new Set()
  for(let i=0;i<4000;i++){const {hands}=initial(i%2>0);assert.equal(hands.w.length,3);assert.equal(hands.b.length,2);for(const id of [...hands.w,...hands.b]){assert(id!==FISH);if(!(i%2))assert(id!==TIMER);seen.add(id)}pairs.add(hands.w.join())}
- assert.equal(seen.size,deck.length-1);assert(pairs.size>500)
+ assert(!seen.has(40)); assert.equal(seen.size,deck.length-2);assert(pairs.size>500)
 }
 console.log('Random starts passed')
 {// Mirror, Frozen, Boomerang, Swap, Fake, Ghost, Nope

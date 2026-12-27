@@ -48,6 +48,8 @@ export const REDO=7,PASS=8,TIMER=9,FISH=10,CASTLE=11,GOLDEN=12,COIN=13,EQUALS=14
 export const MIRROR=18,FROZEN=19,BOOMERANG=20,SWAP=21,FAKE=22,GHOST=23,NOPE=24
 export const PRESIDENT=25,PORTAL=26,FRIENDLY=27,COPYCAT=28,HOLE=29,ARMOR=30,PEEK=31,REBORN=32
 export const SNIPER=33,SHRINK=34,DECOY=35,YEET=36,BOMB=37,LIGHTNING=38,WALL=39,ZOMBIE=40,ROT=3
+// Cards that are no longer dealt, sold or shown. They keep their numbers, so old games and replays still work.
+export const retired=id=>id===FISH||id===ZOMBIE
 // A fake is stored as 100 plus the card it pretends to be. Players are only ever told the pretence.
 export const look=v=>v%100,isFake=v=>v>=100
 export const disguise=()=>{const l=[0,2,3,4,5,6,14,15,16];return 100+l[Math.floor(Math.random()*l.length)]}
@@ -86,13 +88,13 @@ export function seam(board,m){
 const around=[-1,0,1].flatMap(x=>[-1,0,1].map(y=>[x,y])).filter(([x,y])=>x||y)
 // One card is everybody's favourite for a day and turns up twice as often.
 export function dayCard(now=Date.now()){
- const list=[...deck.keys()].filter(id=>id!==FISH&&id!==TIMER&&id!==PEEK);let n=Math.floor(now/864e5)
+ const list=[...deck.keys()].filter(id=>!retired(id)&&id!==TIMER&&id!==PEEK);let n=Math.floor(now/864e5)
  n=Math.imul(n^n>>>15,0x2c1b3c6d);n=Math.imul(n^n>>>12,0x297a2d39);return list[((n^n>>>15)>>>0)%list.length]
 }
 // Movement cards come up twice as often as the special ones.
 export function draw(hand,discard,timed,open){
  const next=hand.filter((_,i)=>i!==discard)
- const pool=[...deck.keys()].flatMap(id=>id===FISH||id===TIMER&&!timed||id===PEEK&&open?[]:id<7||id===DOUBLE?[id,id]:[id]),hot=dayCard();pool.push(...pool.filter(id=>id===hot))
+ const pool=[...deck.keys()].flatMap(id=>retired(id)||id===TIMER&&!timed||id===PEEK&&open?[]:id<7||id===DOUBLE?[id,id]:[id]),hot=dayCard();pool.push(...pool.filter(id=>id===hot))
  if(next.length<5)next.push(pool[Math.floor(Math.random()*pool.length)])
  return next
 }

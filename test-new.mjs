@@ -63,5 +63,5 @@ for(let g=0;g<N;g++){
  }
  tick(s.end?'ended':'long')
 }
-console.log(seen);for(const k of ['walk','rose','ate own','ate enemy','trip','check cards','bounty','over the border','wheel 0','wheel 1','wheel 2','spell Lightning','spell Wall','spell Zombie'])assert(seen[k],k)
+console.log(seen);for(const k of ['trip','check cards','bounty','over the border','wheel 0','wheel 1','wheel 2','spell Lightning','spell Wall'])assert(seen[k],k)
 console.log('New things passed')

@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {ChevronLeft,ChevronRight,X} from 'lucide-react'
-import {ARMOR,BOOMERANG,COIN,DOUBLE,EQUALS,FISH,FROZEN,GOLDEN,HOLE,PORTAL,PRESIDENT,SNIPER,SHRINK,DECOY,YEET,BOMB,GHOST,FAKE,YOINK,SWAP,FRIENDLY,REBORN,TIMER,deck} from './cards.mjs'
+import {ARMOR,BOOMERANG,COIN,DOUBLE,EQUALS,retired,FROZEN,GOLDEN,HOLE,PORTAL,PRESIDENT,SNIPER,SHRINK,DECOY,YEET,BOMB,GHOST,FAKE,YOINK,SWAP,FRIENDLY,REBORN,TIMER,deck} from './cards.mjs'
 import {Stage,borrow,films,gradeFilms,thrown,volleyFilm,useFilm} from './Demo'
 import {Mark} from './motion'
 import {marks,tints} from './Memes'
@@ -9,7 +9,7 @@ import {Face,hues} from './Card'
 import {calm} from './spells'
 import {sfx} from './sfx'
 const kind=id=>['*','&'].includes(deck[id][1])?deck[id][1]==='&'?2:3:deck[id][1]==='k'?1:0
-const order=[...deck.keys()].filter(id=>id!==FISH).sort((a,b)=>kind(a)-kind(b)||a-b)
+const order=[...deck.keys()].filter(id=>!retired(id)).sort((a,b)=>kind(a)-kind(b)||a-b)
 const split=(list,n)=>Array.from({length:Math.ceil(list.length/n)},(_,i)=>list.slice(i*n,i*n+n))
 const LINKS=[0,2,3,4,5,6,EQUALS],folk={r:'rook',b:'bishop',n:'knight',q:'queen',k:'king'},way={n:'jumps like a knight',b:'slides like a bishop',r:'slides like a rook'}
 // Every way to stack different cards in one move, shortest first. A hand holds five.
